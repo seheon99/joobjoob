@@ -70,7 +70,7 @@ Hibernate가 엔티티와 스키마가 일치하는지 검증한다. 이미 적�
 
 ## 서비스 데이터 모델
 
-[DBML ERD](docs/erd.dbml)를 dbdiagram.io에서 열 수 있다. [V2 마이그레이션](src/main/resources/db/migration/V2__service_data_model.sql)이
+[V2 마이그레이션](src/main/resources/db/migration/V2__service_data_model.sql)이
 PostgreSQL에 사용자·인증·세션, RSS·뉴스레터·구독, 원본 문서의 메타데이터, 소식과 사용자별 소비 상태를 저장한다.
 원본 RSS XML과 뉴스레터 MIME은 오브젝트 스토리지에 저장하고 DB에는 참조 키를 기록한다.
 
