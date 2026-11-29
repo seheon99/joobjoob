@@ -68,6 +68,18 @@ curl localhost:8080/actuator/health/readiness
 `src/main/resources/db/migration/V<번호>__<설명>.sql` 형식(Flyway 기본 규칙)으로 추가한다 (예: `V2__create_feed.sql`). 애플리케이션 시작 시 Flyway가 적용하고,
 Hibernate가 엔티티와 스키마가 일치하는지 검증한다. 이미 적용된 마이그레이션 파일은 수정하지 않는다.
 
+## 서비스 데이터 모델
+
+[DBML ERD](docs/erd.dbml)를 dbdiagram.io에서 열 수 있다. [V2 마이그레이션](src/main/resources/db/migration/V2__service_data_model.sql)이
+PostgreSQL에 사용자·인증·세션, RSS·뉴스레터·구독, 원본 문서의 메타데이터, 소식과 사용자별 소비 상태를 저장한다.
+원본 RSS XML과 뉴스레터 MIME은 오브젝트 스토리지에 저장하고 DB에는 참조 키를 기록한다.
+
+챙긴 목록 조회는 인증된 세션의 사용자 ID를 `list_picked_items(user_id)`에 전달한다. `sort_at`은 발행 시각을 우선하고
+발행 시각이 없으면 수집 시각을 사용한다. 정렬 방향은 `user_preferences.feed_order`를 따르며, 동률이면 `item_id` 오름차순을 적용한다.
+
+서비스 코드에서 사용자와 기본 설정을 같은 트랜잭션으로 생성하고 뉴스레터 구독과 수신함은 연결된 계정에만 허용한다.
+원본 객체 삭제와 출처 삭제 후 고아가 된 개인 소식 정리도 서비스 코드에서 처리한다.
+
 ## 배포
 
 `.github/workflows/release-api.yml`이 담당한다.
