@@ -1,6 +1,6 @@
 # joobjoob API
 
-joobjoob의 백엔드 애플리케이션. 모노레포에서 `apps/web`과 별도로 운영한다.
+joobjoob의 백엔드 애플리케이션.
 
 ## 기술 스택
 
@@ -30,19 +30,13 @@ src/main/java/kr/seheon/joobjoob/
   `@ApplicationModuleListener`로 받은 이벤트는 `event_publication` 테이블에 기록되어 실패 시 재시도된다.
 - 모듈 경계 위반은 `ModularityTests`가 잡는다 (`ApplicationModules.verify()`).
 
-## 설정과 비밀정보
+## 환경변수
 
-- `application.yaml`에는 비밀정보를 두지 않는다. DB 접속 정보는 환경변수로만 주입한다.
-
-  | 환경변수 | 예시 |
-  | --- | --- |
-  | `DATABASE_URL` | `jdbc:postgresql://db:5432/joobjoob` |
-  | `DATABASE_USERNAME` | `joobjoob` |
-  | `DATABASE_PASSWORD` | (secret) |
-
-  그 밖의 설정도 Spring Boot 규칙대로 환경변수로 덮어쓸 수 있다 (예: `SERVER_PORT=8081`).
-- **로컬·테스트**: Testcontainers가 PostgreSQL을 띄우고 `@ServiceConnection`으로 연결한다. 환경변수 설정이 필요 없다.
-- **배포**: 위 환경변수가 반드시 필요하다. 없으면 시작 시 실패한다.
+| 환경변수 | 예시 |
+| --- | --- |
+| `DATABASE_URL` | `jdbc:postgresql://db:5432/joobjoob` |
+| `DATABASE_USERNAME` | `joobjoob` |
+| `DATABASE_PASSWORD` | (secret) |
 
 ## 로컬 실행
 
@@ -61,21 +55,4 @@ src/main/java/kr/seheon/joobjoob/
 curl localhost:8080/actuator/health            # {"status":"UP", ...}
 curl localhost:8080/actuator/health/liveness
 curl localhost:8080/actuator/health/readiness
-```
-
-## DB 마이그레이션
-
-`src/main/resources/db/migration/V<번호>__<설명>.sql` 형식(Flyway 기본 규칙)으로 추가한다 (예: `V2__create_feed.sql`). 애플리케이션 시작 시 Flyway가 적용하고,
-Hibernate가 엔티티와 스키마가 일치하는지 검증한다. 이미 적용된 마이그레이션 파일은 수정하지 않는다.
-
-## 배포
-
-`.github/workflows/release-api.yml`이 담당한다.
-
-- `apps/api/**`가 바뀐 PR: `./gradlew build`(테스트 포함) 후 Docker 이미지를 빌드만 한다 (dry-run).
-- `main` push / `v*.*.*` 태그: 테스트 후 `ghcr.io/seheon99/joobjoob-api` 이미지를 push·서명하고,
-  SSH로 서버의 `JOOBJOOB_API_IMAGE_DIGEST`를 갱신해 `joobjoob-api` compose 서비스를 재시작한다.
-
-```bash
-docker build -t joobjoob-api apps/api
 ```
