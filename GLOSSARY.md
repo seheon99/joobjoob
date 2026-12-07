@@ -1,0 +1,162 @@
+# joobjoob
+
+joobjoob (줍줍) gathers a user's RSS feeds and newsletters into one feed, and the user decides about each article one at a time.
+
+Terms are in English. Where the UI shows a term, its Korean label is given as _UI_.
+
+## Language
+
+### Sources and articles
+
+**Source**:
+Anything that produces articles for a user. A source is either an RSS feed or a newsletter.
+_Avoid_: Channel, publisher, provider
+
+**Newsletter**:
+A publication that sends letters by email.
+_Avoid_: Mailing list
+
+**Mail**:
+Any email received at a personal address, whether or not it comes from a newsletter.
+_Avoid_: Message, inbox item
+
+**Letter**:
+A content email from a catalog newsletter. A letter becomes zero or more articles. Confirmations, and mail from newsletters outside the catalog, are just Mail.
+_Avoid_: Issue, edition
+
+**Article**:
+The unit a user decides about. It is either one RSS entry or one piece extracted from a letter.
+_UI_: 소식
+_Avoid_: Story, item, post
+
+**Ad**:
+An article extracted from a sponsor block in a letter. It is treated like any other article, except that it carries a label.
+_UI_: 광고
+_Avoid_: Sponsored item, promo
+
+**Card**:
+How an article is shown in the swipe UI. "Card" is used only in the UI, never in the domain.
+
+### Deciding
+
+**Feed**:
+A user's articles that are still Received, in the order they're shown.
+_UI_: 피드
+_Avoid_: Inbox, queue, backlog, stack
+
+**Received**:
+The state of an article nobody has decided about yet. Every article starts here.
+
+**Picked**:
+The state of an article the user chose to keep.
+_UI_: 챙기기 (action), 챙긴 소식 (list)
+_Avoid_: Saved, stored, bookmarked
+
+**Discarded**:
+The state of an article the user deliberately let go. A discard is a valid decision.
+_UI_: 버리기 (action), 버린 소식 (list)
+_Avoid_: Skipped, deleted, dismissed
+
+**Hold**:
+Moving an article to the back of the feed, for the current session only, without deciding about it. A held article stays Received.
+_UI_: 보류
+_Avoid_: Defer, snooze, postpone
+
+**Undo**:
+Reversing the user's last Pick, Discard or Hold in the current session. Undoing a Pick or a Discard returns the article to Received.
+_UI_: 직전 선택 되돌리기
+
+**Read**:
+A mark the user sets by hand on a Picked article. Opening the original never sets it. It doesn't change the article's state.
+_UI_: 읽은 소식 (list)
+_Avoid_: Opened, visited
+
+**Library**:
+Where a user reviews their decided articles. It has three lists: Picked and not Read (챙긴 소식), Read (읽은 소식), and Discarded (버린 소식).
+_UI_: 보관함
+_Avoid_: Archive, bookmarks
+
+### Measuring
+
+**Inflow**:
+The articles that became available to a user in a week, including any imported backlog.
+_Avoid_: Unique items, incoming
+
+**Consumption**:
+Decisions that move an article from Received to Picked or Discarded. Undoing a Pick or a Discard takes that decision back out.
+_Avoid_: Processed, handled, cleared
+
+**CIR**:
+Consumption divided by inflow, for one user over one week.
+_Avoid_: Clear rate, completion rate
+
+**WCBU**:
+Weekly consumption-balanced users, the North Star metric.
+
+### People
+
+**User**:
+Any person using joobjoob.
+_Avoid_: Reader, customer, member
+
+**Guest User**:
+A user identified only by a guest token.
+_Avoid_: Anonymous user, visitor
+
+**Account User**:
+A user signed in with Google or Apple.
+_Avoid_: Member, registered user
+
+**Guest merge**:
+Moving a Guest User's articles and decisions into an Account User when the guest links Google or Apple. For each article, the most recent change wins.
+_Avoid_: Migration, import
+
+**Operator**:
+The person who runs joobjoob: they maintain the catalog and its parsers, reprocess letters, and handle requests.
+_Avoid_: Admin, manager
+
+### Subscribing
+
+**Catalog**:
+The sources the operator offers, both newsletters and RSS feeds. A newsletter can only be subscribed to if it's in the catalog. An RSS feed can be subscribed to whether or not it is.
+_Avoid_: Directory, marketplace
+
+**Subscription**:
+A user's relationship with one source.
+_UI_: 구독
+_Avoid_: Follow, signup
+
+**Manual signup**:
+A subscription to a newsletter where the user fills in the newsletter's own signup form, because joobjoob can't (for example, because of a captcha).
+
+**Stale**:
+A newsletter subscription that hasn't received a letter within twice the newsletter's usual interval. It doesn't apply to RSS feeds.
+_Avoid_: Dead, inactive, broken
+
+**Historical import**:
+The older articles from an RSS feed that are brought in when a subscription starts. They count as inflow in the week they're imported.
+_Avoid_: Backfill, sync
+
+**Lookback period**:
+How far back a historical import reaches, chosen by the user when subscribing. It defaults to none.
+_Avoid_: Import range, history window
+
+**Personal address**:
+An Account User's own mail address at joobjoob, made of their handle. It never changes once issued.
+_Avoid_: Inbox address, alias, forwarding address
+
+**Handle**:
+Everything before the at-sign of a personal address: a front part the user writes, followed by a random part the user picks from the options offered. The handle is unique and never changes. The front part on its own isn't unique.
+_Avoid_: Username, local part
+
+**Display name**:
+An optional name that is passed to newsletters that ask for one. It is separate from the handle.
+_Avoid_: Username, nickname
+
+**Newsletter request**:
+A user asking the operator to add a newsletter that isn't in the catalog. It applies to newsletters only.
+_Avoid_: Source request, suggestion
+
+**Reprocessing**:
+The operator running letters through their parser again. It may only rewrite articles that are still Received.
+_Avoid_: Retry, re-ingest
