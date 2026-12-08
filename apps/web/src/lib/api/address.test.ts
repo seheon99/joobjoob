@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import {
-  getAddress,
-  getAddressOptions,
-  issueAddress,
-  renameAddress,
-} from "./address";
+import { getAddress } from "./get-address";
+import { getAddressOptions } from "./get-address-options";
 import { TOKEN_KEY } from "./get-guest-token";
+import { issueAddress } from "./issue-address";
+import { renameAddress } from "./rename-address";
 
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "account" : null),

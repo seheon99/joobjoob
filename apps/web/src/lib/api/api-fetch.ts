@@ -1,8 +1,9 @@
 import { getGuestToken } from "./get-guest-token";
+import type { ApiStorage } from "./types";
 
 export async function apiFetch(
   path: string,
-  storage: Pick<Storage, "getItem" | "setItem">,
+  storage: ApiStorage,
   init: RequestInit = {},
 ): Promise<Response> {
   const headers = new Headers(init.headers);

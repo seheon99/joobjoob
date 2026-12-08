@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Subheading } from "@/components/base/heading";
-import { getMail, type Mail } from "@/lib/api/mail";
+import { getMail } from "@/lib/api/mail";
+import type { Mail } from "@/lib/api/types";
 import { formatDate } from "@/lib/format-date";
 
 /** The mail list: mail at the personal address that didn't become articles. Hidden while it's empty. */

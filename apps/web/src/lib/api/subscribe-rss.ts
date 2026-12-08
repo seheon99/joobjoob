@@ -1,8 +1,9 @@
 import { apiFetch } from "./api-fetch";
+import type { ApiStorage } from "./types";
 
 export async function subscribeRss(
   url: string,
-  storage: Pick<Storage, "getItem" | "setItem">,
+  storage: ApiStorage,
 ): Promise<{ url: string; title: string }> {
   const response = await apiFetch("/v1/rss-subscriptions", storage, {
     method: "POST",

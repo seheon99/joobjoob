@@ -1,11 +1,12 @@
 import { apiFetch } from "./api-fetch";
 import { TOKEN_KEY } from "./get-guest-token";
+import type { ApiStorage } from "./types";
 
 /** Links Google or Apple to the current user, or signs in to the account it already belongs to. */
 export async function signIn(
   provider: "google" | "apple",
   idToken: string,
-  storage: Pick<Storage, "getItem" | "setItem">,
+  storage: ApiStorage,
 ): Promise<void> {
   const response = await apiFetch(`/v1/sessions/${provider}`, storage, {
     method: "POST",

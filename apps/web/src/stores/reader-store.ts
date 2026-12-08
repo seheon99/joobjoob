@@ -1,31 +1,14 @@
 import { createStore } from "zustand/vanilla";
-import type { Article, Decision, LibraryEntry } from "@/lib/reader/types";
+import type { Article, Decision } from "@/lib/reader/types";
 
 // shortcut: decisions live in memory until the server accepts them (#65).
 type Decided = Record<string, { state: "picked" | "discarded"; at: string }>;
-type Snapshot = { decided: Decided; held: string[] };
+export type Snapshot = { decided: Decided; held: string[] };
 type ReaderStore = Snapshot & {
   history: Snapshot[];
   decide: (feed: Article[], action: Decision, id: string) => boolean;
   undo: () => void;
 };
-
-export function arrangeFeed(articles: Article[], { decided, held }: Snapshot) {
-  const received = articles.filter((a) => !decided[a.id]);
-  return [
-    ...received.filter((a) => !held.includes(a.id)),
-    ...held.flatMap((id) => received.filter((a) => a.id === id)),
-  ];
-}
-
-export function libraryGroups(articles: Article[], { decided }: Snapshot) {
-  const list = (state: string): LibraryEntry[] =>
-    articles
-      .filter((a) => decided[a.id]?.state === state)
-      .map((article) => ({ article, at: decided[article.id].at }))
-      .sort((x, y) => (y.at ?? "").localeCompare(x.at ?? ""));
-  return { picked: list("picked"), discarded: list("discarded") };
-}
 
 export function createReaderStore() {
   return createStore<ReaderStore>((set, get) => ({

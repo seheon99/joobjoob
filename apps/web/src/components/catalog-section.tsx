@@ -3,12 +3,9 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/base/button";
 import { Subheading } from "@/components/base/heading";
 import { Text } from "@/components/base/text";
-import {
-  type CatalogNewsletter,
-  getCatalog,
-  type SubscriptionState,
-  subscribeNewsletter,
-} from "@/lib/api/newsletters";
+import { getCatalog } from "@/lib/api/get-catalog";
+import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
+import type { CatalogNewsletter, SubscriptionState } from "@/lib/api/types";
 
 export const STATE_LABEL: Record<SubscriptionState, string> = {
   REQUESTED: "신청 중",

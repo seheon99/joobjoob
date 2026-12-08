@@ -12,7 +12,8 @@ import { Text } from "@/components/base/text";
 import { CatalogSection } from "@/components/catalog-section";
 import { MailSection } from "@/components/mail-section";
 import { SubscriptionSection } from "@/components/subscription-section";
-import { FEED_KEY, useFeed } from "@/hooks/use-feed";
+import { useFeed } from "@/hooks/use-feed";
+import { FEED_KEY } from "@/lib/api/get-feed";
 import { subscribeRss } from "@/lib/api/subscribe-rss";
 
 export default function Subscriptions() {

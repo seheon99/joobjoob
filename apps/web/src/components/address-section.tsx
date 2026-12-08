@@ -6,13 +6,11 @@ import { Subheading } from "@/components/base/heading";
 import { Input } from "@/components/base/input";
 import { Radio, RadioField, RadioGroup } from "@/components/base/radio";
 import { Text } from "@/components/base/text";
-import {
-  type AddressState,
-  getAddress,
-  getAddressOptions,
-  issueAddress,
-  renameAddress,
-} from "@/lib/api/address";
+import { getAddress } from "@/lib/api/get-address";
+import { getAddressOptions } from "@/lib/api/get-address-options";
+import { issueAddress } from "@/lib/api/issue-address";
+import { renameAddress } from "@/lib/api/rename-address";
+import type { AddressState } from "@/lib/api/types";
 
 const FRONT = /^[a-z0-9]{3,20}$/;
 

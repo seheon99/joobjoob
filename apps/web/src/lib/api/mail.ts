@@ -1,14 +1,5 @@
 import { apiFetch } from "./api-fetch";
-
-type ApiStorage = Pick<Storage, "getItem" | "setItem">;
-
-/** Mail sent to the personal address that didn't become articles. */
-export type Mail = {
-  id: string;
-  from: string;
-  subject: string | null;
-  receivedAt: string;
-};
+import type { ApiStorage, Mail } from "./types";
 
 export async function getMail(storage: ApiStorage): Promise<Mail[]> {
   const response = await apiFetch("/v1/mail", storage);

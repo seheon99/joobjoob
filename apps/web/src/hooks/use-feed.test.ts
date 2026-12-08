@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
+import { getFeed } from "@/lib/api/get-feed";
 import { TOKEN_KEY } from "@/lib/api/get-guest-token";
 import type { Decision } from "@/lib/reader/types";
-import {
-  arrangeFeed,
-  createReaderStore,
-  libraryGroups,
-} from "@/stores/reader-store";
-import { getFeed } from "./use-feed";
+import { arrangeFeed } from "@/stores/arrange-feed";
+import { libraryGroups } from "@/stores/library-groups";
+import { createReaderStore } from "@/stores/reader-store";
 
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "stored" : null),

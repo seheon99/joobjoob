@@ -6,15 +6,15 @@ import { Subheading } from "@/components/base/heading";
 import { Input } from "@/components/base/input";
 import { Text } from "@/components/base/text";
 import { STATE_LABEL } from "@/components/catalog-section";
-import { subscribeNewsletter } from "@/lib/api/newsletters";
-import {
-  createNewsletterRequest,
-  getSubscriptions,
-  markUnsubscribed,
-  type NewsletterRequest,
-  type NewsletterSubscription,
-  type SubscriptionListItem,
-} from "@/lib/api/subscriptions";
+import { createNewsletterRequest } from "@/lib/api/create-newsletter-request";
+import { getSubscriptions } from "@/lib/api/get-subscriptions";
+import { markUnsubscribed } from "@/lib/api/mark-unsubscribed";
+import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
+import type {
+  NewsletterRequest,
+  NewsletterSubscription,
+  SubscriptionListItem,
+} from "@/lib/api/types";
 import { formatDate } from "@/lib/format-date";
 
 const REQUEST_LABEL: Record<NewsletterRequest["status"], string> = {

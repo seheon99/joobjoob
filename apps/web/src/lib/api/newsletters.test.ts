@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
+import { getCatalog } from "./get-catalog";
 import { TOKEN_KEY } from "./get-guest-token";
-import {
-  type CatalogNewsletter,
-  getCatalog,
-  subscribeNewsletter,
-} from "./newsletters";
+import { subscribeNewsletter } from "./subscribe-newsletter";
+import type { CatalogNewsletter } from "./types";
 
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "account" : null),
