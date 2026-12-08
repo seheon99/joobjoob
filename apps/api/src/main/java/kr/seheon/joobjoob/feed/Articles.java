@@ -69,11 +69,13 @@ public class Articles {
 	/**
 	 * Records a letter's pieces as {@code recipient}'s private articles and makes each one Received. Every piece is
 	 * keyed by its index in the letter, so receiving the same mail again creates nothing new. All pieces share the
-	 * letter's received time; ids grow in insertion order, which keeps the letter's own order in the feed.
+	 * letter's received time; ids grow in insertion order, which keeps the letter's own order in the feed. With
+	 * {@code rewrite} (reprocessing), a piece seen before is rewritten from the new parse while it's still Received.
 	 */
+	// shortcut: pieces a new parse no longer finds are kept as they are; delete them by hand if a fix shrinks a letter.
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void receiveFromLetter(UUID recipient, UUID mail, Instant receivedAt, String sourceTitle,
-			String parserVersion, List<LetterArticle> articles) {
+			String parserVersion, List<LetterArticle> articles, boolean rewrite) {
 		Timestamp received = Timestamp.from(receivedAt);
 		for (int index = 0; index < articles.size(); index++) {
 			LetterArticle article = articles.get(index);
@@ -83,6 +85,9 @@ public class Articles {
 				.query(Integer.class)
 				.single() > 0;
 			if (known) {
+				if (rewrite) {
+					rewrite(recipient, mail, key, article, sourceTitle, parserVersion);
+				}
 				continue;
 			}
 			UUID id = jdbc.sql("""
@@ -104,6 +109,34 @@ public class Articles {
 				.params(recipient, received, id)
 				.update();
 		}
+	}
+
+	private void rewrite(UUID recipient, UUID mail, String key, LetterArticle article, String sourceTitle,
+			String parserVersion) {
+		byte[] urlHash = sha256(article.url());
+		jdbc.sql("""
+				with rewritten as (
+				    update articles a set title = :title, summary = :summary, url = :url, url_hash = :hash, ad = :ad,
+				                          parser_version = :version, source_title = :source
+				    from article_occurrences o, user_article_states s
+				    where o.mail_id = :mail and o.article_key = :key and a.id = o.article_id
+				      and s.article_id = a.id and s.user_id = :user and s.state = 'received'
+				    returning a.id
+				)
+				update user_article_states set url_hash = :hash
+				where user_id = :user and article_id in (select id from rewritten)
+				""")
+			.param("title", article.title())
+			.param("summary", article.summary())
+			.param("url", article.url())
+			.param("hash", urlHash)
+			.param("ad", article.ad())
+			.param("version", parserVersion)
+			.param("source", sourceTitle)
+			.param("mail", mail)
+			.param("key", key)
+			.param("user", recipient)
+			.update();
 	}
 
 	private static byte[] sha256(String value) {

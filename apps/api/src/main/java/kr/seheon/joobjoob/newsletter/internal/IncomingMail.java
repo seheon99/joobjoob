@@ -1,6 +1,8 @@
 package kr.seheon.joobjoob.newsletter.internal;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import kr.seheon.joobjoob.feed.Articles;
 import kr.seheon.joobjoob.feed.LetterArticle;
 import kr.seheon.joobjoob.mail.MailReceived;
@@ -12,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Decides what each received mail becomes: a catalog newsletter's letter becomes articles and moves to Processed (or
@@ -39,6 +42,21 @@ class IncomingMail {
 
 	@ApplicationModuleListener
 	void on(MailReceived mail) {
+		process(mail, false);
+	}
+
+	/**
+	 * Runs a recorded mail through the catalog again, by the operator's hand only. Unlike first receipt, it rewrites
+	 * the letter's articles that are still Received. Returns false when the mail is gone, e.g. its user withdrew.
+	 */
+	@Transactional
+	boolean reprocess(UUID mail) {
+		Optional<MailReceived> received = mails.received(mail);
+		received.ifPresent(found -> process(found, true));
+		return received.isPresent();
+	}
+
+	private void process(MailReceived mail, boolean rewrite) {
 		NewsletterSource source = newsletters.sender(mail.listId(), mail.from()).orElse(null);
 		if (source == null) {
 			log.info("event=newsletter_unknown_sender sender={} list_id={} account={} message_id={}", mail.from(),
@@ -64,7 +82,7 @@ class IncomingMail {
 			return;
 		}
 		articles.receiveFromLetter(mail.user(), mail.mail(), mail.receivedAt(), source.name(), source.parserVersion(),
-				pieces);
+				pieces, rewrite);
 		mails.markParsed(mail.mail(), source.id());
 		subscriptions.letterParsed(mail.user(), source.id());
 	}
