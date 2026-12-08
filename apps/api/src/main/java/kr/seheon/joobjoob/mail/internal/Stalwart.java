@@ -11,20 +11,26 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The Stalwart mail server, reached over JMAP with the service account's API key. Properties are optional so the app
- * starts without Stalwart; mail calls then fail.
+ * The Stalwart mail server, reached over JMAP as the admin that its {@code STALWART_RECOVERY_ADMIN} pins. Properties
+ * are optional so the app starts without Stalwart; mail calls then fail.
  */
 @Component
 @EnableConfigurationProperties(Stalwart.Properties.class)
 public class Stalwart {
+
+	private static final Logger log = LoggerFactory.getLogger(Stalwart.class);
 
 	private static final List<String> USING = List.of("urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail",
 			"urn:stalwart:jmap");
@@ -40,12 +46,79 @@ public class Stalwart {
 	Stalwart(Properties properties) {
 		this.properties = properties;
 		this.client = RestClient.builder().baseUrl(properties.url() == null ? "http://stalwart.invalid" : properties.url())
-			.defaultHeaders(headers -> headers.setBearerAuth(properties.apiKey() == null ? "" : properties.apiKey()))
+			.defaultHeaders(headers -> {
+				if (properties.admin() != null && properties.admin().contains(":")) {
+					String[] admin = properties.admin().split(":", 2);
+					headers.setBasicAuth(admin[0], admin[1]);
+				}
+			})
 			.build();
 	}
 
 	public String domain() {
 		return properties.domain();
+	}
+
+	/** Once the app is up, creates the mail domain and the ingest webhook in Stalwart when they're missing. */
+	@EventListener(ApplicationReadyEvent.class)
+	void setUp() {
+		if (properties.url() == null || properties.url().isBlank()) {
+			return;
+		}
+		try {
+			ensureDomain();
+			if (properties.webhookUrl() != null && !properties.webhookUrl().isBlank()) {
+				ensureWebhook(properties.webhookUrl());
+			}
+		}
+		catch (RuntimeException e) {
+			// The periodic reconcile still syncs mail; the next start retries the setup.
+			log.error("event=stalwart_setup_failed", e);
+		}
+	}
+
+	void ensureDomain() {
+		JsonNode ids = call(List.of(List.of("x:Domain/query", Map.of("filter", Map.of("name", properties.domain())), "0")))
+			.at("/0/1/ids");
+		if (!ids.isEmpty()) {
+			return;
+		}
+		JsonNode result = call(List.of(List.of("x:Domain/set",
+				Map.of("create", Map.of("d", Map.of("name", properties.domain()))), "0")))
+			.path(0)
+			.path(1);
+		if (result.at("/created/d/id").isMissingNode()) {
+			throw new IllegalStateException("Stalwart did not create the domain: " + result);
+		}
+		log.info("event=stalwart_domain_created domain={}", properties.domain());
+	}
+
+	/** Makes Stalwart post every mail ingested into an Inbox or Junk to {@code url}, unless it already does. */
+	public void ensureWebhook(String url) {
+		JsonNode hooks = call(List.of(List.of("x:WebHook/query", Map.of(), "0"),
+				List.of("x:WebHook/get",
+						Map.of("#ids", Map.of("resultOf", "0", "name", "x:WebHook/query", "path", "/ids"), "properties",
+								List.of("url")),
+						"1")))
+			.at("/1/1/list");
+		for (JsonNode hook : hooks) {
+			if (url.equals(hook.path("url").asString())) {
+				return;
+			}
+		}
+		JsonNode result = call(List.of(
+				List.of("x:WebHook/set", Map.of("create", Map.of("w", Map.of("url", url, "events",
+						Map.of("message-ingest.ham", true, "message-ingest.spam", true), "eventsPolicy", "include",
+						"httpAuth", Map.of("@type", "Unauthenticated"), "httpHeaders", Map.of(), "signatureKey",
+						Map.of("@type", "None")))), "0"),
+				// A new webhook never fires until the settings are reloaded.
+				List.of("x:Action/set", Map.of("create", Map.of("a", Map.of("@type", "ReloadSettings"))), "1")))
+			.path(0)
+			.path(1);
+		if (result.at("/created/w/id").isMissingNode()) {
+			throw new IllegalStateException("Stalwart did not create the webhook: " + result);
+		}
+		log.info("event=stalwart_webhook_created url={}", url);
 	}
 
 	/**
@@ -274,7 +347,7 @@ public class Stalwart {
 	}
 
 	@ConfigurationProperties("joobjoob.mail.stalwart")
-	record Properties(String url, String apiKey, String domain) {
+	record Properties(String url, String admin, String domain, String webhookUrl) {
 	}
 
 }

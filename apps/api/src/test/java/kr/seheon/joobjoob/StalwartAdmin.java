@@ -24,15 +24,10 @@ public class StalwartAdmin {
 
 	private final GenericContainer<?> container;
 
-	private final String domain;
-
 	private final RestClient client;
 
-	private String apiKey;
-
-	StalwartAdmin(GenericContainer<?> container, String domain) {
+	StalwartAdmin(GenericContainer<?> container) {
 		this.container = container;
-		this.domain = domain;
 		String[] admin = RECOVERY_ADMIN.split(":");
 		this.client = RestClient.builder()
 			.baseUrl(baseUrl())
@@ -80,23 +75,6 @@ public class StalwartAdmin {
 			.at("/0/1/list/0");
 	}
 
-	/** Creates the domain, a service account with the Admin role and its API key once, and returns the key. */
-	public synchronized String apiKey() {
-		if (apiKey == null) {
-			String domainId = created(jmap("[[\"x:Domain/set\",{\"create\":{\"d\":{\"name\":\"%s\"}}},\"0\"]]"
-				.formatted(domain)), "d");
-			String serviceId = created(jmap("""
-					[["x:Account/set",{"create":{"s":{"@type":"User","name":"joobjoob-api","domainId":"%s",
-					  "roles":{"@type":"Admin"}}}},"0"]]""".formatted(domainId)), "s");
-			// The recovery admin can't own an API key, so it creates one for the service account it impersonates.
-			apiKey = jmap("""
-					[["x:ApiKey/set",{"accountId":"%s","create":{"k":{"description":"joobjoob api",
-					  "permissions":{"@type":"Inherit"},"allowedIps":{}}}},"0"]]""".formatted(serviceId))
-				.at("/0/1/created/k/secret")
-				.asString();
-		}
-		return apiKey;
-	}
 
 	/** Delivers a mail over plain SMTP, the way any sender on the internet would. */
 	public void deliver(String to, String from, String messageId, String listId, String subject) {
@@ -151,21 +129,6 @@ public class StalwartAdmin {
 				 ["x:Action/set",{"create":{"a":{"@type":"ReloadSettings"}}},"1"]]""".formatted(score));
 	}
 
-	/** Makes Stalwart call {@code url} for every mail ingested into an Inbox or Junk. */
-	public void registerWebhook(String url) {
-		created(jmap("""
-				[["x:WebHook/set",{"create":{"w":{"url":"%s",
-				  "events":{"message-ingest.ham":true,"message-ingest.spam":true},"eventsPolicy":"include",
-				  "httpAuth":{"@type":"Unauthenticated"},"httpHeaders":{},"signatureKey":{"@type":"None"}}}},"0"],
-				 ["x:Action/set",{"create":{"a":{"@type":"ReloadSettings"}}},"1"]]""".formatted(url)), "w");
-	}
 
-	private static String created(JsonNode responses, String key) {
-		JsonNode id = responses.at("/0/1/created/" + key + "/id");
-		if (id.isMissingNode()) {
-			throw new IllegalStateException("Stalwart did not create " + key + ": " + responses);
-		}
-		return id.asString();
-	}
 
 }

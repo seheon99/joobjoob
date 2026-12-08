@@ -58,7 +58,7 @@ class StalwartResyncTests {
 		server.start();
 		try {
 			var stalwart = new Stalwart(new Stalwart.Properties(
-					"http://localhost:" + server.getAddress().getPort(), "key", "example.org"));
+					"http://localhost:" + server.getAddress().getPort(), "admin:secret", "example.org", null));
 
 			Stalwart.Changes everything = stalwart.everything("a", Set.of("inbox"));
 

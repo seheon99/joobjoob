@@ -34,9 +34,15 @@ services:
     networks:
     - private-joobjoob-database-net
   joobjoob-mail:
-    image: stalwartlabs/stalwart:v1
+    image: stalwartlabs/stalwart:v1.2.4
     init: true
     restart: unless-stopped
+    # STALWART_RECOVERY_ADMIN=admin:<password>, the same value as the API's STALWART_ADMIN.
+    env_file:
+    - ./mail/.env
+    configs:
+    - source: stalwart-config
+      target: /etc/stalwart/config.json
     ports:
     - '25:25'
     - 192.168.0.42:8888:8080
@@ -45,6 +51,10 @@ services:
     - joobjoob-mail-etc:/etc/stalwart
     networks:
     - private-joobjoob-mail-net
+configs:
+  # With a config file present Stalwart skips its setup wizard; the API creates the domain and webhook.
+  stalwart-config:
+    content: '{"@type":"RocksDb","path":"/var/lib/stalwart/"}'
 networks:
   public-traefik-net:
     external: true
