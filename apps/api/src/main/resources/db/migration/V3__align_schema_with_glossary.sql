@@ -21,12 +21,13 @@ ALTER TRIGGER items_owner_immutable ON articles RENAME TO articles_owner_immutab
 ALTER TABLE item_occurrences RENAME TO article_occurrences;
 ALTER TABLE article_occurrences RENAME COLUMN item_id TO article_id;
 ALTER TABLE article_occurrences RENAME COLUMN item_key TO article_key;
+ALTER TABLE article_occurrences RENAME COLUMN message_id TO mail_id;
 ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_pkey TO article_occurrences_pkey;
 ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_item_id_fkey TO article_occurrences_article_id_fkey;
 ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_snapshot_id_fkey TO article_occurrences_snapshot_id_fkey;
-ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_message_id_fkey TO article_occurrences_message_id_fkey;
+ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_message_id_fkey TO article_occurrences_mail_id_fkey;
 ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_snapshot_id_item_key_key TO article_occurrences_snapshot_id_article_key_key;
-ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_message_id_item_key_key TO article_occurrences_message_id_article_key_key;
+ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_message_id_item_key_key TO article_occurrences_mail_id_article_key_key;
 ALTER TABLE article_occurrences RENAME CONSTRAINT item_occurrences_exactly_one_source TO article_occurrences_exactly_one_source;
 ALTER INDEX item_occurrences_item_id_idx RENAME TO article_occurrences_article_id_idx;
 
@@ -50,33 +51,32 @@ ALTER INDEX user_items_item_id_idx RENAME TO user_article_states_article_id_idx;
 ALTER TABLE newsletter_messages DROP CONSTRAINT newsletter_messages_sender_fk;
 ALTER TABLE newsletter_messages RENAME COLUMN newsletter_id TO source_id;
 ALTER TABLE newsletter_messages ALTER COLUMN source_id TYPE text USING source_id::text;
-ALTER INDEX newsletter_messages_newsletter_received_idx RENAME TO newsletter_messages_source_received_idx;
 
 ALTER TABLE newsletter_subscriptions DROP CONSTRAINT newsletter_subscriptions_newsletter_id_fkey;
 ALTER TABLE newsletter_subscriptions RENAME COLUMN newsletter_id TO source_id;
 ALTER TABLE newsletter_subscriptions ALTER COLUMN source_id TYPE text USING source_id::text;
 ALTER INDEX newsletter_subscriptions_newsletter_id_idx RENAME TO newsletter_subscriptions_source_id_idx;
+COMMENT ON COLUMN newsletter_subscriptions.source_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
+
+-- newsletter_messages -> mails (message_id stays: it is the RFC 5322 Message-ID header)
+ALTER TABLE newsletter_messages RENAME TO mails;
+ALTER TABLE mails RENAME CONSTRAINT newsletter_messages_pkey TO mails_pkey;
+ALTER TABLE mails RENAME CONSTRAINT newsletter_messages_mailbox_id_fkey TO mails_mailbox_id_fkey;
+ALTER TABLE mails RENAME CONSTRAINT newsletter_messages_mailbox_id_message_id_key TO mails_mailbox_id_message_id_key;
+ALTER TABLE mails RENAME CONSTRAINT newsletter_messages_processing_status_check TO mails_processing_status_check;
+ALTER TABLE mails RENAME CONSTRAINT newsletter_messages_content_size_check TO mails_content_size_check;
+ALTER TABLE mails RENAME CONSTRAINT newsletter_messages_content_hash_length TO mails_content_hash_length;
+ALTER INDEX newsletter_messages_mailbox_received_idx RENAME TO mails_mailbox_received_idx;
+ALTER INDEX newsletter_messages_newsletter_received_idx RENAME TO mails_source_received_idx;
+ALTER INDEX newsletter_messages_status_received_idx RENAME TO mails_status_received_idx;
+ALTER TRIGGER newsletter_messages_mailbox_immutable ON mails RENAME TO mails_mailbox_immutable;
+COMMENT ON COLUMN mails.source_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
+
+-- mailboxes.local_part -> handle
+ALTER TABLE mailboxes RENAME COLUMN local_part TO handle;
+ALTER TABLE mailboxes RENAME CONSTRAINT mailboxes_local_part_key TO mailboxes_handle_key;
 
 DROP TABLE newsletters;
-
--- Postgres 18 names NOT NULL constraints <table>_<column>_not_null; follow the renames above.
-DO $$
-DECLARE
-    c record;
-BEGIN
-    FOR c IN
-        SELECT n.conrelid::regclass AS tbl, n.conname, format('%s_%s_not_null', n.conrelid::regclass, a.attname) AS new_name
-        FROM pg_constraint n JOIN pg_attribute a ON a.attrelid = n.conrelid AND a.attnum = n.conkey[1]
-        WHERE n.contype = 'n'
-          AND n.conrelid::regclass::text IN ('articles', 'article_occurrences', 'user_article_states',
-                                             'newsletter_messages', 'newsletter_subscriptions')
-    LOOP
-        IF c.conname <> c.new_name THEN
-            EXECUTE format('ALTER TABLE %s RENAME CONSTRAINT %I TO %I', c.tbl, c.conname, c.new_name);
-        END IF;
-    END LOOP;
-END;
-$$;
 
 CREATE FUNCTION check_article_occurrence_owner() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -91,8 +91,8 @@ BEGIN
         FOR KEY SHARE OF s, f;
     ELSE
         SELECT b.user_id INTO source_owner
-        FROM newsletter_messages m JOIN mailboxes b ON b.id = m.mailbox_id
-        WHERE m.id = NEW.message_id
+        FROM mails m JOIN mailboxes b ON b.id = m.mailbox_id
+        WHERE m.id = NEW.mail_id
         FOR KEY SHARE OF m, b;
     END IF;
     IF NOT FOUND THEN
@@ -110,7 +110,7 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER article_occurrences_owner_check AFTER INSERT OR UPDATE OF article_id, snapshot_id, message_id ON article_occurrences
+CREATE TRIGGER article_occurrences_owner_check AFTER INSERT OR UPDATE OF article_id, snapshot_id, mail_id ON article_occurrences
     FOR EACH ROW EXECUTE FUNCTION check_article_occurrence_owner();
 
 CREATE FUNCTION check_user_article_state_owner() RETURNS trigger
@@ -130,13 +130,13 @@ $$;
 CREATE TRIGGER user_article_states_owner_check AFTER INSERT OR UPDATE OF user_id, article_id ON user_article_states
     FOR EACH ROW EXECUTE FUNCTION check_user_article_state_owner();
 
-CREATE FUNCTION list_picked_articles(reader_id uuid) RETURNS SETOF user_article_states
+CREATE FUNCTION list_picked_articles(target_user_id uuid) RETURNS SETOF user_article_states
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT uas.*
     FROM user_article_states uas
     LEFT JOIN user_preferences p ON p.user_id = uas.user_id
-    WHERE uas.user_id = reader_id AND uas.state = 'picked'
+    WHERE uas.user_id = target_user_id AND uas.state = 'picked'
     ORDER BY
         CASE WHEN p.feed_order = 'oldest_first' THEN uas.sort_at END ASC,
         CASE WHEN p.feed_order IS DISTINCT FROM 'oldest_first' THEN uas.sort_at END DESC,

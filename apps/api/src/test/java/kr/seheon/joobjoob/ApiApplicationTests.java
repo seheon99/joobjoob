@@ -91,11 +91,10 @@ class ApiApplicationTests {
 	@Test
 	void newsletterOccurrencesStayPrivateAndSourcesAreCatalogIds() {
 		UUID owner = insertId("insert into users (linked_at) values (now())");
-		UUID mailbox = insertId("insert into mailboxes (user_id, local_part) values (?, 'test-owner')", owner);
-		assertThat(jdbc.queryForObject("select to_regclass('newsletters') is null", Boolean.class)).isTrue();
+		UUID mailbox = insertId("insert into mailboxes (user_id, handle) values (?, 'test-owner')", owner);
 		jdbc.update("insert into newsletter_subscriptions (user_id, source_id) values (?, 'example-weekly')", owner);
 		UUID received = insertId("""
-			insert into newsletter_messages (mailbox_id, source_id, message_id, from_address, received_at)
+			insert into mails (mailbox_id, source_id, message_id, from_address, received_at)
 			values (?, 'example-weekly', '<first@example.org>', 'news@example.org', now())
 			""", mailbox);
 		String article = """
@@ -104,12 +103,12 @@ class ApiApplicationTests {
 			""";
 		UUID sharedArticle = insertId(article, (UUID) null);
 		UUID privateArticle = insertId(article, owner);
-		String occurrence = "insert into article_occurrences (article_id, message_id, article_key) values (?, ?, 'first')";
+		String occurrence = "insert into article_occurrences (article_id, mail_id, article_key) values (?, ?, 'first')";
 		assertThatThrownBy(() -> jdbc.update(occurrence, sharedArticle, received))
 			.isInstanceOf(DataIntegrityViolationException.class);
 		jdbc.update(occurrence, privateArticle, received);
 
-		assertThat(jdbc.queryForObject("select source_id from newsletter_messages where id = ?", String.class, received))
+		assertThat(jdbc.queryForObject("select source_id from mails where id = ?", String.class, received))
 			.isEqualTo("example-weekly");
 	}
 

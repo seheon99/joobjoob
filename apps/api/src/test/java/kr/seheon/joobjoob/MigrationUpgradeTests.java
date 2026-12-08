@@ -15,12 +15,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class MigrationUpgradeTests {
 
 	@Container
-	static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18");
+	static PostgreSQLContainer postgres = new PostgreSQLContainer(TestcontainersConfiguration.POSTGRES_IMAGE);
 
 	@Test
 	void v3KeepsDataFromADatabaseAlreadyAtV2() {
-		var dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-		var jdbc = new JdbcTemplate(dataSource);
+		DriverManagerDataSource dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+		JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 		Flyway.configure().dataSource(dataSource).target("2").load().migrate();
 
 		UUID user = jdbc.queryForObject("insert into users default values returning id", UUID.class);
@@ -49,7 +49,8 @@ class MigrationUpgradeTests {
 		assertThat(jdbc.queryForObject("""
 			select count(*) from information_schema.columns where table_name = 'user_article_states' and column_name = 'archived_at'
 			""", Integer.class)).isZero();
-		assertThat(jdbc.queryForObject("select source_id from newsletter_messages", String.class)).isEqualTo(newsletter.toString());
+		assertThat(jdbc.queryForObject("select source_id from mails where mailbox_id = ?", String.class, mailbox)).isEqualTo(newsletter.toString());
+		assertThat(jdbc.queryForObject("select handle from mailboxes where id = ?", String.class, mailbox)).isEqualTo("upgrade");
 		assertThat(jdbc.queryForObject("select source_id from newsletter_subscriptions", String.class)).isEqualTo(newsletter.toString());
 		assertThat(jdbc.queryForObject("select to_regclass('newsletters') is null", Boolean.class)).isTrue();
 	}
