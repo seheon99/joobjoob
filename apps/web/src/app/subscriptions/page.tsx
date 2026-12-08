@@ -1,5 +1,6 @@
 "use client";
 import { type FormEvent, useState } from "react";
+import { AccountSection } from "@/components/account-section";
 import { Avatar } from "@/components/base/avatar";
 import { Button } from "@/components/base/button";
 import { Field, Label } from "@/components/base/fieldset";
@@ -143,6 +144,7 @@ export default function Subscriptions() {
           </ul>
         )}
       </section>
+      <AccountSection />
     </section>
   );
 }

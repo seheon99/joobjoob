@@ -13,6 +13,19 @@ spring:
     events:
       republish-outstanding-events-on-restart: true
 
+joobjoob:
+  identity:
+    providers:
+      google:
+        issuers: https://accounts.google.com,accounts.google.com
+        # Empty audiences reject every ID token, so sign-in stays off until client IDs are set.
+        audiences: ${GOOGLE_CLIENT_IDS:}
+        jwk-set-uri: ${GOOGLE_JWK_SET_URI:https://www.googleapis.com/oauth2/v3/certs}
+      apple:
+        issuers: https://appleid.apple.com
+        audiences: ${APPLE_CLIENT_IDS:}
+        jwk-set-uri: ${APPLE_JWK_SET_URI:https://appleid.apple.com/auth/keys}
+
 management:
   endpoints:
     web:

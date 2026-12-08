@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test, vi } from "vitest";
+import { TOKEN_KEY } from "./get-guest-token";
+import { logOut } from "./log-out";
+import { signIn } from "./sign-in";
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const items = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+}
+
+test("signing in sends the ID token with the guest token and keeps the new session token", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "guest" });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ token: "account" }));
+
+  await signIn("google", "id-token", storage);
+
+  const [url, init] = fetchMock.mock.calls[0];
+  assert.equal(url, "/v1/sessions/google");
+  assert.equal(init?.method, "POST");
+  assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer guest");
+  assert.deepEqual(JSON.parse(String(init?.body)), { idToken: "id-token" });
+  assert.equal(storage.getItem(TOKEN_KEY), "account");
+});
+
+test("a failed sign-in keeps the guest token", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "guest" });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(null, { status: 401 }),
+  );
+
+  await assert.rejects(signIn("apple", "bad", storage));
+  assert.equal(storage.getItem(TOKEN_KEY), "guest");
+});
+
+test("logging out revokes the session and continues as a new guest", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "account" });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({ token: "guest" }, { status: 201 }));
+
+  await logOut(storage);
+
+  const [url, init] = fetchMock.mock.calls[0];
+  assert.equal(url, "/v1/logout");
+  assert.equal(
+    new Headers(init?.headers).get("Authorization"),
+    "Bearer account",
+  );
+  assert.equal(fetchMock.mock.calls[1][0], "/v1/guest-tokens");
+  assert.equal(storage.getItem(TOKEN_KEY), "guest");
+});
