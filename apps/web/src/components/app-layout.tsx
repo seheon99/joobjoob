@@ -1,12 +1,11 @@
 "use client";
 import { Cog6ToothIcon } from "@heroicons/react/24/outline";
 import { usePathname } from "next/navigation";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect } from "react";
 import { Button } from "@/components/base/button";
 import { Heading } from "@/components/base/heading";
 import { Link } from "@/components/base/link";
-import { Text } from "@/components/base/text";
-import { libraryGroups } from "@/lib/reader/state/library-groups";
+import { useFeed } from "@/hooks/use-feed";
 import { useReaderStore } from "@/stores/use-reader-store";
 
 const tabs = [
@@ -18,17 +17,27 @@ const tabs = [
 export function AppLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const activeTab = tabs.findIndex(([href]) => href === path);
-  const data = useReaderStore((s) => s.data);
-  const error = useReaderStore((s) => s.storageError);
+  const { feed, sources } = useFeed();
+  useEffect(() => {
+    // The feed now lives on the server; drop reader state older builds persisted.
+    try {
+      for (const key of [
+        "joobjoob-reader-v1",
+        "seug-reader-v1",
+        "moa-reader-v1",
+      ])
+        window.localStorage.removeItem(key);
+    } catch {}
+  }, []);
+  const picked = useReaderStore(
+    (s) => Object.values(s.decided).filter((d) => d.state === "picked").length,
+  );
   const [title, count] =
     path === "/library"
-      ? (() => {
-          const { bookmarked, stored } = libraryGroups(data);
-          return ["보관함", bookmarked.length + stored.length];
-        })()
+      ? ["보관함", picked]
       : path === "/subscriptions"
-        ? ["구독", data.sources.length]
-        : ["받은 항목", data.queue.length];
+        ? ["구독", sources.length]
+        : ["피드", feed.length];
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-105 flex-col pb-[env(safe-area-inset-bottom)]">
@@ -55,14 +64,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <main
         className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" ? "" : "overflow-y-auto"} px-6 pt-2 pb-4 max-[420px]:px-5 max-[420px]:pb-3`}
       >
-        {error && (
-          <Text
-            role="alert"
-            className="mb-4 rounded-xl border border-red-700/30 bg-red-700/5 px-4 py-3 text-red-700!"
-          >
-            {error}
-          </Text>
-        )}
         {children}
       </main>
       <nav

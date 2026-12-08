@@ -1,0 +1,237 @@
+package kr.seheon.joobjoob.rss.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import kr.seheon.joobjoob.TestcontainersConfiguration;
+import org.apache.hc.client5.http.DnsResolver;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.web.client.RestClient;
+
+@Import({ TestcontainersConfiguration.class, RssSubscriptionTests.StubDns.class })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class RssSubscriptionTests {
+
+	static final String RSS = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<rss version="2.0"><channel><title>Stub &amp; Feed</title>
+			<item><title>Older</title><link>https://example.org/older</link><description>&lt;p&gt;Old &lt;b&gt;news&lt;/b&gt;&lt;/p&gt;</description>
+			<pubDate>Mon, 01 Jun 2026 09:00:00 GMT</pubDate></item>
+			<item><title>Newer</title><link>/newer</link><guid>newer-guid</guid><pubDate>Tue, 02 Jun 2026 09:00:00 +0900</pubDate></item>
+			<item><title>No link</title></item>
+			</channel></rss>
+			""";
+
+	static final HttpServer STUB = startStub();
+
+	@LocalServerPort
+	int port;
+
+	@Autowired
+	JdbcTemplate jdbc;
+
+	@AfterAll
+	static void stopStub() {
+		STUB.stop(0);
+	}
+
+	@Test
+	void subscribingImportsTheFeedIntoOnlyTheSubscribersFeed() {
+		String reader = issueToken();
+		String other = issueToken();
+
+		Map<String, Object> subscription = subscribe(reader, "http://feed.test/feed.xml#top");
+		assertThat(subscription).containsEntry("url", "http://feed.test/feed.xml").containsEntry("title", "Stub & Feed");
+
+		List<Map<String, Object>> articles = feed(reader);
+		assertThat(articles).extracting(a -> a.get("title")).containsExactly("Newer", "Older");
+		assertThat(articles).extracting(a -> a.get("url"))
+			.containsExactly("http://feed.test/newer", "https://example.org/older");
+		assertThat(articles.get(1)).containsEntry("summary", "Old news")
+			.containsEntry("publishedAt", "2026-06-01T09:00:00Z")
+			.containsEntry("source", Map.of("kind", "rss", "title", "Stub & Feed"));
+		assertThat(feed(other)).isEmpty();
+
+		subscribe(reader, "http://feed.test/feed.xml");
+		assertThat(feed(reader)).hasSize(2);
+
+		subscribe(other, "http://feed.test/feed.xml");
+		assertThat(feed(other)).extracting(a -> a.get("title")).containsExactly("Newer", "Older");
+		assertThat(feed(reader)).hasSize(2);
+
+		String follower = issueToken();
+		subscribe(follower, "http://feed.test/moved");
+		assertThat(feed(follower)).extracting(a -> a.get("url"))
+			.containsExactly("http://feed.test/newer", "https://example.org/older");
+	}
+
+	@Test
+	void catalogFeedArticlesAreSharedNotDuplicated() {
+		jdbc.update("insert into rss_feeds (title, feed_url) values ('Catalog', 'http://feed.test/catalog.xml')");
+		Integer shared = sharedArticles();
+		String first = issueToken();
+		String second = issueToken();
+
+		subscribe(first, "http://feed.test/catalog.xml");
+		subscribe(second, "http://feed.test/catalog.xml");
+		subscribe(second, "http://feed.test/catalog.xml");
+
+		assertThat(feed(first)).hasSize(2);
+		assertThat(feed(second)).hasSize(2);
+		assertThat(sharedArticles()).isEqualTo(shared + 2);
+	}
+
+	private Integer sharedArticles() {
+		return jdbc.queryForObject("select count(*) from articles where owner_id is null", Integer.class);
+	}
+
+	@Test
+	void urlsReachingNonPublicAddressesAreRejected() {
+		String reader = issueToken();
+
+		for (String url : List.of("http://127.0.0.1/feed.xml", "http://localhost/feed.xml",
+				"http://feed.test/to-literal", "http://feed.test/to-internal", "http://internal.test/feed.xml",
+				"http://feed.test:8080/feed.xml")) {
+			assertThat(subscribeStatus(reader, url)).as(url).isEqualTo(400);
+		}
+		assertThat(feed(reader)).isEmpty();
+		String detail = client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", "http://127.0.0.1/feed.xml"))
+			.exchange((req, res) -> res.bodyTo(new ParameterizedTypeReference<Map<String, Object>>() {}))
+			.get("detail")
+			.toString();
+		assertThat(detail).isEqualTo("올바른 HTTP 또는 HTTPS 피드 주소를 입력해 주세요.");
+	}
+
+	@Test
+	void feedsThatCantBeReadAreRejectedWithoutSubscribing() {
+		String reader = issueToken();
+
+		assertThat(subscribeStatus(reader, "http://feed.test/not-a-feed")).isEqualTo(502);
+		assertThat(subscribeStatus(reader, "http://feed.test/missing")).isEqualTo(502);
+		assertThat(feed(reader)).isEmpty();
+	}
+
+	private Map<String, Object> subscribe(String token, String url) {
+		return client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + token)
+			.body(Map.of("url", url))
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+	}
+
+	private int subscribeStatus(String token, String url) {
+		return client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + token)
+			.body(Map.of("url", url))
+			.exchange((req, res) -> res.getStatusCode().value());
+	}
+
+	private List<Map<String, Object>> feed(String token) {
+		Map<String, List<Map<String, Object>>> body = client().get()
+			.uri("/v1/feed")
+			.header("Authorization", "Bearer " + token)
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+		return body.get("articles");
+	}
+
+	private String issueToken() {
+		return client().post()
+			.uri("/v1/guest-tokens")
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, String>>() {})
+			.get("token");
+	}
+
+	private RestClient client() {
+		return RestClient.create("http://localhost:" + port);
+	}
+
+	private static HttpServer startStub() {
+		try {
+			HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+			server.createContext("/", exchange -> {
+				String path = exchange.getRequestURI().getPath();
+				String location = switch (path) {
+					case "/moved" -> "/feed.xml";
+					case "/to-literal" -> "http://127.0.0.1/feed.xml";
+					case "/to-internal" -> "http://internal.test/feed.xml";
+					default -> null;
+				};
+				byte[] body = switch (path) {
+					case "/feed.xml", "/catalog.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
+					case "/not-a-feed" -> "<html><body>hello</body></html>".getBytes(StandardCharsets.UTF_8);
+					default -> new byte[0];
+				};
+				if (location != null) {
+					exchange.getResponseHeaders().add("Location", location);
+				}
+				int status = location != null ? 302 : body.length > 0 ? 200 : 404;
+				exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
+				exchange.getResponseBody().write(body);
+				exchange.close();
+			});
+			server.start();
+			return server;
+		}
+		catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Routes feed.test to the loopback stub; every other host goes through the real public-address check. */
+	@TestConfiguration(proxyBeanMethods = false)
+	static class StubDns {
+
+		@Bean
+		@Primary
+		DnsResolver stubDnsResolver() {
+			PublicDnsResolver real = new PublicDnsResolver(host -> host.equals("internal.test")
+					? new InetAddress[] { InetAddress.ofLiteral("10.0.0.1") } : InetAddress.getAllByName(host));
+			return new DnsResolver() {
+
+				@Override
+				public List<InetSocketAddress> resolve(String host, int port) throws UnknownHostException {
+					return host.equals("feed.test")
+							? List.of(new InetSocketAddress(InetAddress.getLoopbackAddress(), STUB.getAddress().getPort()))
+							: real.resolve(host, port);
+				}
+
+				@Override
+				public InetAddress[] resolve(String host) throws UnknownHostException {
+					return real.resolve(host);
+				}
+
+				@Override
+				public String resolveCanonicalHostname(String host) throws UnknownHostException {
+					return real.resolveCanonicalHostname(host);
+				}
+
+			};
+		}
+
+	}
+
+}
