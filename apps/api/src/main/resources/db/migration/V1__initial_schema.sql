@@ -96,19 +96,19 @@ CREATE INDEX rss_snapshots_feed_hash_idx ON rss_snapshots (feed_id, content_hash
 
 CREATE TABLE newsletter_subscriptions (
     user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    source_id text NOT NULL,
+    newsletter_id text NOT NULL,
     subscribed_at timestamptz NOT NULL DEFAULT now(),
     unsubscribed_at timestamptz,
     external_status text,
-    PRIMARY KEY (user_id, source_id),
+    PRIMARY KEY (user_id, newsletter_id),
     CONSTRAINT newsletter_subscriptions_external_status_check CHECK (
         external_status IN ('subscribing', 'action_required', 'active', 'unsubscribing', 'unsubscribed', 'failed')
     )
 );
-CREATE INDEX newsletter_subscriptions_source_id_idx ON newsletter_subscriptions (source_id);
-COMMENT ON COLUMN newsletter_subscriptions.source_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
+CREATE INDEX newsletter_subscriptions_newsletter_id_idx ON newsletter_subscriptions (newsletter_id);
+COMMENT ON COLUMN newsletter_subscriptions.newsletter_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
 
-CREATE TABLE mailboxes (
+CREATE TABLE personal_addresses (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     user_id uuid NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
     handle text NOT NULL UNIQUE,
@@ -118,8 +118,8 @@ CREATE TABLE mailboxes (
 -- message_id is the RFC 5322 Message-ID header.
 CREATE TABLE mails (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
-    mailbox_id uuid NOT NULL REFERENCES mailboxes (id) ON DELETE CASCADE,
-    source_id text,
+    personal_address_id uuid NOT NULL REFERENCES personal_addresses (id) ON DELETE CASCADE,
+    newsletter_id text,
     message_id text NOT NULL,
     from_address text NOT NULL,
     subject text,
@@ -128,17 +128,17 @@ CREATE TABLE mails (
     raw_object_key text,
     content_hash bytea,
     content_size bigint,
-    processing_status text NOT NULL DEFAULT 'received',
+    processing_status text NOT NULL DEFAULT 'pending',
     retain_until timestamptz,
-    UNIQUE (mailbox_id, message_id),
-    CONSTRAINT mails_processing_status_check CHECK (processing_status IN ('received', 'parsed', 'failed')),
+    UNIQUE (personal_address_id, message_id),
+    CONSTRAINT mails_processing_status_check CHECK (processing_status IN ('pending', 'parsed', 'failed')),
     CONSTRAINT mails_content_size_check CHECK (content_size >= 0),
     CONSTRAINT mails_content_hash_length CHECK (octet_length(content_hash) = 32)
 );
-CREATE INDEX mails_mailbox_received_idx ON mails (mailbox_id, received_at);
-CREATE INDEX mails_source_received_idx ON mails (source_id, received_at);
+CREATE INDEX mails_personal_address_received_idx ON mails (personal_address_id, received_at);
+CREATE INDEX mails_newsletter_received_idx ON mails (newsletter_id, received_at);
 CREATE INDEX mails_status_received_idx ON mails (processing_status, received_at);
-COMMENT ON COLUMN mails.source_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
+COMMENT ON COLUMN mails.newsletter_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
 
 CREATE TABLE articles (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -164,7 +164,7 @@ CREATE TABLE article_occurrences (
     observed_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (snapshot_id, article_key),
     UNIQUE (mail_id, article_key),
-    CONSTRAINT article_occurrences_exactly_one_source CHECK (num_nonnulls(snapshot_id, mail_id) = 1)
+    CONSTRAINT article_occurrences_exactly_one_origin CHECK (num_nonnulls(snapshot_id, mail_id) = 1)
 );
 CREATE INDEX article_occurrences_article_id_idx ON article_occurrences (article_id);
 
@@ -175,7 +175,7 @@ CREATE TABLE user_article_states (
     sort_at timestamptz NOT NULL,
     state text NOT NULL DEFAULT 'received',
     read_at timestamptz,
-    -- Set by the server on each decision (no trigger, so guest merge can copy it).
+    -- Set by the server on each Pick, Discard, Undo or Read; guest merge compares it (so no trigger).
     changed_at timestamptz NOT NULL DEFAULT now(),
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, article_id),
@@ -184,9 +184,10 @@ CREATE TABLE user_article_states (
 );
 CREATE INDEX user_article_states_user_url_hash_idx ON user_article_states (user_id, url_hash);
 CREATE INDEX user_article_states_user_state_sort_idx ON user_article_states (user_id, state, sort_at, article_id);
+CREATE INDEX user_article_states_user_state_changed_idx ON user_article_states (user_id, state, changed_at);
 CREATE INDEX user_article_states_article_id_idx ON user_article_states (article_id);
 
--- Keep the ownership paths stable once subscriptions, occurrences or deliveries can reference them.
+-- Keep the ownership paths stable once subscriptions, occurrences or article states can reference them.
 CREATE FUNCTION reject_ownership_change() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -200,11 +201,11 @@ CREATE TRIGGER rss_feeds_owner_immutable BEFORE UPDATE ON rss_feeds
 CREATE TRIGGER rss_snapshots_feed_immutable BEFORE UPDATE ON rss_snapshots
     FOR EACH ROW WHEN (OLD.feed_id IS DISTINCT FROM NEW.feed_id)
     EXECUTE FUNCTION reject_ownership_change();
-CREATE TRIGGER mailboxes_owner_immutable BEFORE UPDATE ON mailboxes
+CREATE TRIGGER personal_addresses_owner_immutable BEFORE UPDATE ON personal_addresses
     FOR EACH ROW WHEN (OLD.user_id IS DISTINCT FROM NEW.user_id)
     EXECUTE FUNCTION reject_ownership_change();
-CREATE TRIGGER mails_mailbox_immutable BEFORE UPDATE ON mails
-    FOR EACH ROW WHEN (OLD.mailbox_id IS DISTINCT FROM NEW.mailbox_id)
+CREATE TRIGGER mails_personal_address_immutable BEFORE UPDATE ON mails
+    FOR EACH ROW WHEN (OLD.personal_address_id IS DISTINCT FROM NEW.personal_address_id)
     EXECUTE FUNCTION reject_ownership_change();
 CREATE TRIGGER articles_owner_immutable BEFORE UPDATE ON articles
     FOR EACH ROW WHEN (OLD.owner_id IS DISTINCT FROM NEW.owner_id)
@@ -230,30 +231,30 @@ CREATE TRIGGER rss_subscriptions_owner_check AFTER INSERT OR UPDATE OF user_id, 
 CREATE FUNCTION check_article_occurrence_owner() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
-    source_owner uuid;
+    origin_owner uuid;
     article_owner uuid;
 BEGIN
     IF NEW.snapshot_id IS NOT NULL THEN
-        SELECT f.owner_id INTO source_owner
+        SELECT f.owner_id INTO origin_owner
         FROM rss_snapshots s JOIN rss_feeds f ON f.id = s.feed_id
         WHERE s.id = NEW.snapshot_id
         FOR KEY SHARE OF s, f;
     ELSE
-        SELECT b.user_id INTO source_owner
-        FROM mails m JOIN mailboxes b ON b.id = m.mailbox_id
+        SELECT a.user_id INTO origin_owner
+        FROM mails m JOIN personal_addresses a ON a.id = m.personal_address_id
         WHERE m.id = NEW.mail_id
-        FOR KEY SHARE OF m, b;
+        FOR KEY SHARE OF m, a;
     END IF;
     IF NOT FOUND THEN
-        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'Article occurrence requires an existing source';
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'Article occurrence requires an existing origin';
     END IF;
 
     SELECT owner_id INTO article_owner FROM articles WHERE id = NEW.article_id FOR KEY SHARE;
     IF NOT FOUND THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'Article occurrence requires an existing article';
     END IF;
-    IF article_owner IS DISTINCT FROM source_owner THEN
-        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'Article and source owners must match';
+    IF article_owner IS DISTINCT FROM origin_owner THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'Article and origin owners must match';
     END IF;
     RETURN NEW;
 END;
@@ -270,7 +271,7 @@ BEGIN
         WHERE id = NEW.article_id AND (owner_id IS NULL OR owner_id = NEW.user_id)
         FOR KEY SHARE
     ) THEN
-        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'Private articles can only be delivered to their owner';
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'Private articles can only be accessed by their owner.';
     END IF;
     RETURN NEW;
 END;
@@ -284,10 +285,6 @@ LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT uas.*
     FROM user_article_states uas
-    LEFT JOIN user_preferences p ON p.user_id = uas.user_id
     WHERE uas.user_id = target_user_id AND uas.state = 'picked'
-    ORDER BY
-        CASE WHEN p.feed_order = 'oldest_first' THEN uas.sort_at END ASC,
-        CASE WHEN p.feed_order IS DISTINCT FROM 'oldest_first' THEN uas.sort_at END DESC,
-        uas.article_id;
+    ORDER BY uas.changed_at DESC, uas.article_id;
 END;

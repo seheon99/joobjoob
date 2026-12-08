@@ -62,20 +62,20 @@ class ApiApplicationTests {
 
 		String subscribe = "insert into rss_subscriptions (user_id, feed_id) values (?, ?)";
 		String occurrence = "insert into article_occurrences (article_id, snapshot_id, article_key) values (?, ?, ?)";
-		String delivery = """
+		String addState = """
 			insert into user_article_states (user_id, article_id, url_hash, sort_at)
 			values (?, ?, sha256('article'::bytea), now())
 			""";
 		jdbc.update(subscribe, owner, feed);
 		jdbc.update(occurrence, article, snapshot, "valid");
-		jdbc.update(delivery, owner, article);
-		jdbc.update(delivery, other, shared);
+		jdbc.update(addState, owner, article);
+		jdbc.update(addState, other, shared);
 
 		assertThatThrownBy(() -> jdbc.update(subscribe, other, feed))
 			.isInstanceOf(DataIntegrityViolationException.class);
 		assertThatThrownBy(() -> jdbc.update(occurrence, shared, snapshot, "invalid"))
 			.isInstanceOf(DataIntegrityViolationException.class);
-		assertThatThrownBy(() -> jdbc.update(delivery, other, article))
+		assertThatThrownBy(() -> jdbc.update(addState, other, article))
 			.isInstanceOf(DataIntegrityViolationException.class);
 		assertThatThrownBy(() -> jdbc.update("update rss_feeds set owner_id = null where id = ?", feed))
 			.isInstanceOf(DataIntegrityViolationException.class);
@@ -89,15 +89,15 @@ class ApiApplicationTests {
 	}
 
 	@Test
-	void newsletterOccurrencesStayPrivateAndSourcesAreCatalogIds() {
+	void newsletterOccurrencesStayPrivateAndNewslettersAreCatalogIds() {
 		UUID owner = insertId("insert into users (linked_at) values (now())");
-		UUID mailbox = insertId("insert into mailboxes (user_id, handle) values (?, 'test-owner')", owner);
+		UUID address = insertId("insert into personal_addresses (user_id, handle) values (?, 'test-owner')", owner);
 		assertThat(jdbc.queryForObject("select to_regclass('newsletters') is null", Boolean.class)).isTrue();
-		jdbc.update("insert into newsletter_subscriptions (user_id, source_id) values (?, 'example-weekly')", owner);
-		UUID received = insertId("""
-			insert into mails (mailbox_id, source_id, message_id, from_address, received_at)
+		jdbc.update("insert into newsletter_subscriptions (user_id, newsletter_id) values (?, 'example-weekly')", owner);
+		UUID mail = insertId("""
+			insert into mails (personal_address_id, newsletter_id, message_id, from_address, received_at)
 			values (?, 'example-weekly', '<first@example.org>', 'news@example.org', now())
-			""", mailbox);
+			""", address);
 		String article = """
 			insert into articles (owner_id, title, url, url_hash)
 			values (?, 'Article', 'https://example.org/article', sha256('article'::bytea))
@@ -105,43 +105,48 @@ class ApiApplicationTests {
 		UUID sharedArticle = insertId(article, (UUID) null);
 		UUID privateArticle = insertId(article, owner);
 		String occurrence = "insert into article_occurrences (article_id, mail_id, article_key) values (?, ?, 'first')";
-		assertThatThrownBy(() -> jdbc.update(occurrence, sharedArticle, received))
+		assertThatThrownBy(() -> jdbc.update(occurrence, sharedArticle, mail))
 			.isInstanceOf(DataIntegrityViolationException.class);
-		jdbc.update(occurrence, privateArticle, received);
+		jdbc.update(occurrence, privateArticle, mail);
 
-		assertThat(jdbc.queryForObject("select source_id from mails where id = ?", String.class, received))
-			.isEqualTo("example-weekly");
+		assertThat(jdbc.queryForMap("select newsletter_id, processing_status from mails where id = ?", mail))
+			.containsEntry("newsletter_id", "example-weekly")
+			.containsEntry("processing_status", "pending");
 	}
 
 	@Test
-	void pickedArticlesFollowFeedOrderAndRetainIndependentTimestamps() {
+	void pickedArticlesListMostRecentlyChangedFirstAndIgnoreFeedOrder() {
 		UUID user = insertId("insert into users default values");
 		UUID other = insertId("insert into users default values");
-		jdbc.update("insert into user_preferences (user_id) values (?)", user);
+		jdbc.update("insert into user_preferences (user_id, feed_order) values (?, 'oldest_first')", user);
 		String article = "insert into articles (title, url, url_hash) values ('Article', 'https://example.org/article', sha256('article'::bytea))";
-		UUID older = insertId(article);
-		UUID newer = insertId(article);
-		UUID received = insertId(article);
+		UUID earlier = insertId(article);
+		UUID later = insertId(article);
+		UUID undecided = insertId(article);
 
+		// sort_at runs opposite to changed_at, so only changed_at can produce the expected order.
 		jdbc.update("""
-			insert into user_article_states (user_id, article_id, url_hash, sort_at, state, read_at)
-			values (?, ?, sha256('article'::bytea), '2026-01-01 UTC', 'picked', now()),
-			       (?, ?, sha256('article'::bytea), '2026-01-02 UTC', 'picked', null),
-			       (?, ?, sha256('article'::bytea), '2026-01-03 UTC', default, null),
-			       (?, ?, sha256('article'::bytea), '2026-01-03 UTC', 'picked', null)
-			""", user, older, user, newer, user, received, other, received);
+			insert into user_article_states (user_id, article_id, url_hash, sort_at, state, read_at, changed_at)
+			values (?, ?, sha256('article'::bytea), '2026-01-02 UTC', 'picked', now(), '2026-02-01 UTC'),
+			       (?, ?, sha256('article'::bytea), '2026-01-01 UTC', 'picked', null, '2026-02-02 UTC'),
+			       (?, ?, sha256('article'::bytea), '2026-01-03 UTC', default, null, default),
+			       (?, ?, sha256('article'::bytea), '2026-01-03 UTC', 'picked', null, default)
+			""", user, earlier, user, later, user, undecided, other, undecided);
 
 		String picked = "select article_id from list_picked_articles(?)";
-		assertThat(jdbc.queryForList(picked, UUID.class, user)).containsExactly(newer, older);
-		jdbc.update("update user_preferences set feed_order = 'oldest_first' where user_id = ?", user);
-		assertThat(jdbc.queryForList(picked, UUID.class, user)).containsExactly(older, newer);
-		assertThatThrownBy(() -> jdbc.update("update user_article_states set state = 'archived' where article_id = ?", older))
+		assertThat(jdbc.queryForList(picked, UUID.class, user)).containsExactly(later, earlier);
+		jdbc.update("update user_preferences set feed_order = 'newest_first' where user_id = ?", user);
+		assertThat(jdbc.queryForList(picked, UUID.class, user)).containsExactly(later, earlier);
+		assertThatThrownBy(() -> jdbc.update("update user_article_states set state = 'archived' where article_id = ?", earlier))
 			.isInstanceOf(DataIntegrityViolationException.class);
-		jdbc.update("update user_article_states set state = 'discarded' where article_id = ?", older);
-		assertThat(jdbc.queryForList(picked, UUID.class, user)).containsExactly(newer);
+		jdbc.update("update user_article_states set state = 'discarded' where article_id = ?", earlier);
+		assertThat(jdbc.queryForList(picked, UUID.class, user)).containsExactly(later);
 		assertThat(jdbc.queryForObject("""
-			select read_at is not null and changed_at is not null from user_article_states where article_id = ?
-			""", Boolean.class, older)).isTrue();
+			select read_at is not null from user_article_states where article_id = ?
+			""", Boolean.class, earlier)).isTrue();
+		assertThat(jdbc.queryForObject("""
+			select changed_at is not null from user_article_states where user_id = ? and article_id = ?
+			""", Boolean.class, user, undecided)).isTrue();
 	}
 
 	private UUID insertId(String sql, Object... args) {

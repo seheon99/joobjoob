@@ -108,7 +108,7 @@ A user signed in with Google or Apple.
 _Avoid_: Member, registered user
 
 **Guest merge**:
-Moving a Guest User's articles and decisions into an Account User when the guest links Google or Apple. For each article, the most recent change wins.
+Moving a Guest User's articles and decisions into an Account User when the guest links Google or Apple. For each article, the most recent change wins, where a change is a Pick, Discard, Undo or Read.
 _Avoid_: Migration, import
 
 **Operator**:
