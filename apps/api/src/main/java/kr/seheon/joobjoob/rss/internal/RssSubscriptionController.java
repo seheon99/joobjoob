@@ -3,6 +3,7 @@ package kr.seheon.joobjoob.rss.internal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import kr.seheon.joobjoob.feed.Articles;
@@ -10,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -22,6 +24,10 @@ class RssSubscriptionController {
 	}
 
 	private record Feed(UUID id, UUID ownerId) {
+	}
+
+	/** One of the caller's RSS subscriptions; {@code id} is the feed's. */
+	record RssSubscription(UUID id, String url, String title) {
 	}
 
 	private final FeedDownloader downloader;
@@ -38,6 +44,16 @@ class RssSubscriptionController {
 		this.articles = articles;
 		this.jdbc = jdbc;
 		this.transaction = transaction;
+	}
+
+	/** The RSS feeds the caller is subscribed to, oldest subscription first. */
+	@GetMapping("/v1/rss-subscriptions")
+	Map<String, List<RssSubscription>> subscriptions(@AuthenticationPrincipal UUID user) {
+		return Map.of("subscriptions", jdbc.sql("""
+				select f.id, f.feed_url as url, f.title from rss_subscriptions s join rss_feeds f on f.id = s.feed_id
+				where s.user_id = ? and s.unsubscribed_at is null
+				order by s.subscribed_at, f.id
+				""").param(user).query(RssSubscription.class).list());
 	}
 
 	/**

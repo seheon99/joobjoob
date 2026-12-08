@@ -131,6 +131,32 @@ class RssSubscriptionTests {
 		assertThat(feed(reader)).isEmpty();
 	}
 
+	@Test
+	void theCallerSeesOnlyTheirOwnRssSubscriptions() {
+		String reader = issueToken();
+		String other = issueToken();
+		subscribe(reader, "http://feed.test/feed.xml");
+		subscribe(reader, "http://feed.test/feed.xml");
+
+		List<Map<String, Object>> subscriptions = rssSubscriptions(reader);
+
+		assertThat(subscriptions).singleElement().satisfies(s -> {
+			assertThat(s).containsEntry("url", "http://feed.test/feed.xml").containsEntry("title", "Stub & Feed");
+			assertThat(s.get("id")).asString().isNotBlank();
+		});
+		assertThat(rssSubscriptions(reader).getFirst().get("id")).isEqualTo(subscriptions.getFirst().get("id"));
+		assertThat(rssSubscriptions(other)).isEmpty();
+	}
+
+	private List<Map<String, Object>> rssSubscriptions(String token) {
+		Map<String, List<Map<String, Object>>> body = client().get()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + token)
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+		return body.get("subscriptions");
+	}
+
 	private Map<String, Object> subscribe(String token, String url) {
 		return client().post()
 			.uri("/v1/rss-subscriptions")

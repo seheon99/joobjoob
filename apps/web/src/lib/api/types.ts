@@ -67,3 +67,9 @@ export type Mail = {
   subject: string | null;
   receivedAt: string;
 };
+
+/** A mail with its bodies; `html` is shown only in a sandboxed frame, `text` as plain text. */
+export type ReadMail = Mail & { html: string | null; text: string | null };
+
+/** One of the caller's RSS subscriptions; `id` is the feed's. */
+export type RssSubscription = { id: string; url: string; title: string };

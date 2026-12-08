@@ -6,6 +6,7 @@ import { Button } from "@/components/base/button";
 import { Heading } from "@/components/base/heading";
 import { Link } from "@/components/base/link";
 import { useFeed } from "@/hooks/use-feed";
+import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
 import { useReaderStore } from "@/stores/use-reader-store";
 
 const tabs = [
@@ -17,7 +18,8 @@ const tabs = [
 export function AppLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const activeTab = tabs.findIndex(([href]) => href === path);
-  const { feed, sources } = useFeed();
+  const { feed } = useFeed();
+  const { subscriptions } = useRssSubscriptions();
   useEffect(() => {
     // The feed now lives on the server; drop reader state older builds persisted.
     try {
@@ -36,7 +38,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     path === "/library"
       ? ["보관함", picked]
       : path === "/subscriptions"
-        ? ["구독", sources.length]
+        ? ["구독", subscriptions.length]
         : ["피드", feed.length];
 
   return (

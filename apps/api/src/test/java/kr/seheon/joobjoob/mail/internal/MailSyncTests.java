@@ -77,6 +77,53 @@ class MailSyncTests {
 	}
 
 	@Test
+	void aUserReadsTheirOwnMailButNotAnotherUsers() {
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+		var other = userWithAddress();
+		stalwart.deliverRaw(user.address(), "news@weekly.test", """
+				From: news@weekly.test
+				To: %s
+				Subject: Please confirm
+				Message-ID: <read-1@weekly.test>
+				MIME-Version: 1.0
+				Content-Type: multipart/alternative; boundary="b"
+
+				--b
+				Content-Type: text/plain; charset=utf-8
+
+				Confirm at https://weekly.test/confirm
+				--b
+				Content-Type: text/html; charset=utf-8
+
+				<p><a href="https://weekly.test/confirm">Confirm</a></p>
+				--b--
+				""".formatted(user.address()));
+		await().atMost(WAIT).until(() -> mails(user).size() == 1);
+		String id = (String) mails(user).getFirst().get("id");
+
+		Map<String, Object> mail = client().get()
+			.uri("/v1/mail/{id}", id)
+			.header("Authorization", "Bearer " + user.token())
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+
+		assertThat(mail).containsEntry("id", id)
+			.containsEntry("from", "news@weekly.test")
+			.containsEntry("subject", "Please confirm")
+			.containsKey("receivedAt");
+		assertThat((String) mail.get("html")).contains("<a href=\"https://weekly.test/confirm\">Confirm</a>");
+		assertThat((String) mail.get("text")).contains("Confirm at https://weekly.test/confirm");
+		for (String path : List.of("/v1/mail/" + id, "/v1/mail/" + UUID.randomUUID())) {
+			int status = client().get()
+				.uri(path)
+				.header("Authorization", "Bearer " + other.token())
+				.exchange((req, res) -> res.getStatusCode().value());
+			assertThat(status).isEqualTo(404);
+		}
+	}
+
+	@Test
 	void junkMailIsSyncedToo() {
 		stalwart.spamScore(-100);
 		var user = userWithAddress();

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { TOKEN_KEY } from "./get-guest-token";
+import { getRssSubscriptions } from "./get-rss-subscriptions";
 import { subscribeRss } from "./subscribe-rss";
 
 const storage = {
@@ -45,4 +46,20 @@ test("a rejected subscription throws the server's reason", async () => {
   await assert.rejects(subscribeRss("https://example.com/rss", storage), {
     message: "올바른 RSS 또는 Atom 피드가 아닙니다.",
   });
+});
+
+test("the caller's RSS subscriptions are read from /v1/rss-subscriptions", async () => {
+  const subscription = {
+    id: "f1",
+    url: "https://example.com/rss",
+    title: "Example",
+  };
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ subscriptions: [subscription] }))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+  assert.deepEqual(await getRssSubscriptions(storage), [subscription]);
+  assert.equal(fetchMock.mock.calls[0][0], "/v1/rss-subscriptions");
+  await assert.rejects(getRssSubscriptions(storage));
 });
