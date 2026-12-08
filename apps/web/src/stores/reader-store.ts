@@ -8,6 +8,8 @@ type ReaderStore = Snapshot & {
   history: Snapshot[];
   decide: (feed: Article[], action: Decision, id: string) => boolean;
   undo: () => void;
+  /** Forgets everything decided, held or undoable; called when the signed-in user changes. */
+  reset: () => void;
 };
 
 export function createReaderStore() {
@@ -40,6 +42,7 @@ export function createReaderStore() {
       const snapshot = history.at(-1);
       if (snapshot) set({ ...snapshot, history: history.slice(0, -1) });
     },
+    reset: () => set({ decided: {}, held: [], history: [] }),
   }));
 }
 export type ReaderStoreApi = ReturnType<typeof createReaderStore>;

@@ -100,3 +100,14 @@ test("undo reverses the last decision", () => {
   assert.deepEqual(ids(feed()), ["a", "b", "c"]);
   assert.equal(store.getState().history.length, 0);
 });
+
+test("reset forgets every decision, hold and undo step of the previous session", () => {
+  const { store, feed, decide } = session();
+  decide("pick", "a");
+  decide("hold", "b");
+
+  store.getState().reset();
+
+  assert.deepEqual(ids(feed()), ["a", "b", "c"]);
+  assert.equal(store.getState().history.length, 0);
+});
