@@ -269,6 +269,29 @@ class SubscribeTests {
 	}
 
 	@Test
+	void reprocessingALetterFromBeforeUnsubscribingKeepsTheSubscriptionUnsubscribed() throws InterruptedException {
+		var user = userWithAddress("Reader");
+		subscribe(user, "stub-captcha");
+		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>");
+		await().atMost(WAIT).until(() -> "ACTIVE".equals(subscription(user, "stub-captcha").get("state")));
+		// Received times are whole seconds and a tie counts as after, so the unsubscribe lands in a later second.
+		Thread.sleep(1100);
+		unsubscribe(user, "stub-captcha");
+
+		String letter = jdbc.queryForObject("""
+				select m.id::text from mails m join personal_addresses p on p.id = m.personal_address_id
+				where p.user_id = ?::uuid and m.subject = 'Stub Captcha #1'""", String.class, id(user));
+		client().post()
+			.uri("/internal/reprocess")
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(Map.of("mails", List.of(letter)))
+			.retrieve()
+			.toBodilessEntity();
+
+		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "UNSUBSCRIBED");
+	}
+
+	@Test
 	void onlyAnExistingSubscriptionCanBeMarkedUnsubscribed() {
 		var user = userWithAddress("Reader");
 		assertThatThrownBy(() -> unsubscribe(user, "stub-weekly"))

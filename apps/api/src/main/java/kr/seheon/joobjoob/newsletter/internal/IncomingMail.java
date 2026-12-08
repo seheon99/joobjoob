@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Decides what each received mail becomes: a catalog newsletter's letter becomes articles and moves to Processed (or
- * to Failed when its parser finds nothing); anything else goes to the mail list.
+ * to Failed when it can't be decoded or its parser finds nothing); anything else goes to the mail list.
  */
 @Component
 class IncomingMail {
@@ -64,7 +64,18 @@ class IncomingMail {
 			mails.showInMailList(mail.mail());
 			return;
 		}
-		MailContent content = MailContent.parse(mails.raw(mail.mail()));
+		// Downloading stays outside the try: a Stalwart I/O error fails the sync, which retries.
+		byte[] raw = mails.raw(mail.mail());
+		MailContent content;
+		try {
+			content = MailContent.parse(raw);
+		}
+		catch (IllegalArgumentException e) {
+			// Mail that can't be decoded never will be, so the letter is as broken as one its parser can't read.
+			log.warn("Decoding {} failed", mail.messageId(), e);
+			parseFailed(source, mail);
+			return;
+		}
 		if (source.isConfirmation(content)) {
 			confirm(source, content, mail);
 			return;
@@ -75,9 +86,7 @@ class IncomingMail {
 		}
 		List<LetterArticle> pieces = parse(source, content, mail);
 		if (pieces.isEmpty()) {
-			log.warn("event=newsletter_parse_failed newsletter={} sender={} message_id={} account={} parser_version={}",
-					source.id(), mail.from(), mail.messageId(), mail.jmapAccountId(), source.parserVersion());
-			mails.markFailed(mail.mail(), source.id());
+			parseFailed(source, mail);
 			return;
 		}
 		articles.receiveFromLetter(mail.user(), mail.mail(), mail.receivedAt(), source.name(), source.parserVersion(),
@@ -85,6 +94,12 @@ class IncomingMail {
 		mails.markParsed(mail.mail(), source.id());
 		// Only a parsed letter counts toward the latest letter date, so a broken one never holds off STALE.
 		subscriptions.letterParsed(mail.user(), source.id(), mail.receivedAt(), content.unsubscribeUrl());
+	}
+
+	private void parseFailed(NewsletterSource source, MailReceived mail) {
+		log.warn("event=newsletter_parse_failed newsletter={} sender={} message_id={} account={} parser_version={}",
+				source.id(), mail.from(), mail.messageId(), mail.jmapAccountId(), source.parserVersion());
+		mails.markFailed(mail.mail(), source.id());
 	}
 
 	/** A confirmed mail is done with (Processed); one that couldn't be confirmed needs the user, from the mail list. */

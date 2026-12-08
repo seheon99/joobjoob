@@ -84,7 +84,8 @@ class Subscriptions {
 	}
 
 	/**
-	 * A parsed letter records its arrival and makes any existing subscription active, including an unsubscribed one.
+	 * A parsed letter records its arrival and makes any existing subscription active, including an unsubscribed one,
+	 * when it was received after the subscription entered its current state.
 	 * Only the newest letter sets the date and the unsubscribe link, so reprocessing an old letter never moves them
 	 * back; a letter without an http(s) link keeps the last one.
 	 */
@@ -97,7 +98,16 @@ class Subscriptions {
 				    last_letter_at = greatest(last_letter_at, ?)
 				where user_id = ? and newsletter_id = ?
 				""").params(received, unsubscribeUrl, received, user, newsletter).update();
-		move(user, newsletter, State.ACTIVE, null, EnumSet.complementOf(EnumSet.of(State.ACTIVE)));
+		// Only a letter received since the current state was entered moves it, so reprocessing an old letter never
+		// undoes a later unsubscribe or stale. Received times are whole seconds, hence the truncation.
+		jdbc.sql("""
+				update newsletter_subscriptions set state = 'active', last_error = null, active_at = now()
+				where user_id = ? and newsletter_id = ? and state <> 'active'
+				  and ? >= date_trunc('second', case state
+				      when 'requested' then requested_at when 'confirming' then confirming_at
+				      when 'needs_action' then needs_action_at when 'stale' then stale_at
+				      when 'unsubscribed' then unsubscribed_at end)
+				""").params(user, newsletter, received).update();
 	}
 
 	/** Marks a subscription unsubscribed; false when the user never subscribed. */

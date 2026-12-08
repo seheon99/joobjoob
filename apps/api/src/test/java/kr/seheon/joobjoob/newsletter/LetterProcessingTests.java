@@ -118,6 +118,30 @@ class LetterProcessingTests {
 	}
 
 	@Test
+	void aLetterThatCannotBeDecodedMovesToFailed(CapturedOutput output) {
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+
+		stalwart.deliverRaw(user.address(), SENDER, """
+				From: GeekNews <weekly@hada.io>
+				To: %s
+				Subject: [GeekNews Weekly] #304
+				Message-ID: <weekly-undecodable@news.hada.io>
+				List-Id: GeekNews Weekly <weekly.news.hada.io>
+				MIME-Version: 1.0
+				Content-Type: text/html; charset=utf-8
+				Content-Transfer-Encoding: x-bogus
+
+				<html><body>Not decodable</body></html>
+				""".formatted(user.address()));
+
+		await().atMost(WAIT).until(() -> inMailbox(user, "Failed") == 1);
+		assertThat(output).contains("event=newsletter_parse_failed newsletter=geeknews-weekly sender=weekly@hada.io")
+			.contains("message_id=weekly-undecodable@news.hada.io");
+		assertThat(mails(user)).isEmpty();
+	}
+
+	@Test
 	void serviceMailFromACatalogNewsletterStaysInTheMailList() throws IOException {
 		stalwart.spamScore(100);
 		var user = userWithAddress();
