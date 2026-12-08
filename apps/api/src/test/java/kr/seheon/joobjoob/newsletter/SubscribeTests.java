@@ -1,0 +1,350 @@
+package kr.seheon.joobjoob.newsletter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import kr.seheon.joobjoob.StalwartAdmin;
+import kr.seheon.joobjoob.StalwartTestConfiguration;
+import kr.seheon.joobjoob.TestcontainersConfiguration;
+import kr.seheon.joobjoob.rss.PublicWeb;
+import org.apache.hc.client5.http.DnsResolver;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+
+/** Seam 2: subscribing to catalog newsletters whose signup and confirm endpoints are a local stub HTTP server. */
+@Import({ TestcontainersConfiguration.class, StalwartTestConfiguration.class, SubscribeTests.Stubs.class })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class SubscribeTests {
+
+	private static final Duration WAIT = Duration.ofSeconds(20);
+
+	/** Every request the stub received, as "METHOD host path?query body". */
+	static final List<String> REQUESTS = new CopyOnWriteArrayList<>();
+
+	static final HttpServer STUB = startStub();
+
+	@LocalServerPort
+	int port;
+
+	@Autowired
+	JdbcTemplate jdbc;
+
+	@Autowired
+	StalwartAdmin stalwart;
+
+	@AfterAll
+	static void stopStub() {
+		STUB.stop(0);
+	}
+
+	@Test
+	void theCatalogListsEveryNewsletterBean() {
+		var user = userWithAddress("Reader");
+
+		assertThat(catalog(user)).extracting(n -> n.get("id"))
+			.contains("geeknews-weekly", "stub-weekly", "stub-captcha");
+		assertThat(entry(user, "stub-weekly")).containsEntry("name", "Stub stub-weekly")
+			.containsEntry("description", "A newsletter served by the stub HTTP server.")
+			.containsEntry("signupUrl", "http://newsletter.test/signup/stub-weekly")
+			.containsEntry("state", null);
+	}
+
+	@Test
+	void anAutomaticSubscriptionIsConfirmedAndBecomesActiveOnTheFirstLetter() {
+		var user = userWithAddress("Reader");
+
+		Map<String, Object> subscribed = subscribe(user, "stub-weekly");
+
+		assertThat(subscribed).containsEntry("state", "CONFIRMING").containsEntry("signup", null);
+		assertThat(requests(user)).containsExactly(
+				"POST newsletter.test /signup/stub-weekly email=" + user.address() + "&name=Reader");
+
+		String token = UUID.randomUUID().toString();
+		deliver(user, "stub-weekly", "Confirm your subscription",
+				"<a href=\"http://newsletter.test/confirm?t=" + token + "\">Confirm</a>");
+		await().atMost(WAIT).until(() -> REQUESTS.contains("GET newsletter.test /confirm?t=" + token + " "));
+		await().atMost(WAIT).until(() -> inMailbox(user, "Processed") == 1);
+		assertThat(mails(user)).isEmpty();
+		assertThat(entry(user, "stub-weekly")).containsEntry("state", "CONFIRMING");
+
+		deliver(user, "stub-weekly", "Stub Weekly #1", "<a href=\"https://example.org/one\">One</a>");
+		await().atMost(WAIT).until(() -> feed(user).size() == 1);
+		assertThat(entry(user, "stub-weekly")).containsEntry("state", "ACTIVE");
+	}
+
+	@Test
+	void aConfirmLinkOnAnotherHostIsNeverFollowedAndNeedsAction() {
+		for (String link : List.of("http://evil.test/confirm", "http://newsletter.test/redirect-to-evil",
+				"http://localhost/confirm")) {
+			var user = userWithAddress("Reader");
+			subscribe(user, "stub-weekly");
+
+			deliver(user, "stub-weekly", "Confirm your subscription", "<a href=\"" + link + "\">Confirm</a>");
+
+			await().atMost(WAIT).until(() -> mails(user).size() == 1);
+			assertThat(entry(user, "stub-weekly")).containsEntry("state", "NEEDS_ACTION");
+			assertThat(entry(user, "stub-weekly").get("signup")).isNotNull();
+		}
+		assertThat(REQUESTS).noneMatch(r -> r.contains(" evil.test ") || r.contains(" localhost "));
+	}
+
+	@Test
+	void aFailedSubscriptionCanBeRetried() {
+		var user = userWithAddress(null);
+		subscribe(user, "stub-weekly");
+		deliver(user, "stub-weekly", "Confirm your subscription", "<a href=\"http://evil.test/confirm\">Confirm</a>");
+		await().atMost(WAIT).until(() -> "NEEDS_ACTION".equals(entry(user, "stub-weekly").get("state")));
+
+		Map<String, Object> retried = subscribe(user, "stub-weekly");
+
+		assertThat(retried).containsEntry("state", "CONFIRMING");
+		assertThat(requests(user)).containsExactly("POST newsletter.test /signup/stub-weekly email=" + user.address(),
+				"POST newsletter.test /signup/stub-weekly email=" + user.address());
+	}
+
+	@Test
+	void aCaptchaNewsletterShowsTheManualSignupAndLaterMailFollowsThePipeline() {
+		var user = userWithAddress("Reader");
+
+		Map<String, Object> subscribed = subscribe(user, "stub-captcha");
+
+		assertThat(subscribed).containsEntry("state", "NEEDS_ACTION")
+			.containsEntry("signup", Map.of("url", "http://newsletter.test/signup/stub-captcha", "address",
+					user.address(), "displayName", "Reader"));
+		assertThat(requests(user)).isEmpty();
+
+		String token = UUID.randomUUID().toString();
+		deliver(user, "stub-captcha", "Confirm your subscription",
+				"<a href=\"http://newsletter.test/confirm?t=" + token + "\">Confirm</a>");
+		await().atMost(WAIT).until(() -> "CONFIRMING".equals(entry(user, "stub-captcha").get("state")));
+		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>");
+		await().atMost(WAIT).until(() -> "ACTIVE".equals(entry(user, "stub-captcha").get("state")));
+		assertThat(mails(user)).isEmpty();
+	}
+
+	@Test
+	void subscribingNeedsAnAddressAndACatalogNewsletter() {
+		String guest = token();
+		assertThatThrownBy(() -> subscribe(new User(guest, null), "stub-weekly"))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(403));
+
+		var user = userWithAddress("Reader");
+		assertThatThrownBy(() -> subscribe(user, "no-such-newsletter"))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+	}
+
+	private void deliver(User user, String newsletter, String subject, String html) {
+		stalwart.deliverRaw(user.address(), newsletter + "@newsletter.test", """
+				From: %1$s@newsletter.test
+				To: %2$s
+				Subject: %3$s
+				Message-ID: <%4$s@newsletter.test>
+				List-Id: Stub <%1$s.newsletter.test>
+				MIME-Version: 1.0
+				Content-Type: text/html; charset=utf-8
+
+				<html><body>%5$s</body></html>
+				""".formatted(newsletter, user.address(), subject, UUID.randomUUID(), html));
+	}
+
+	private static List<String> requests(User user) {
+		String encoded = user.address().replace("@", "%40");
+		return REQUESTS.stream()
+			.filter(r -> r.contains(encoded) || r.contains(user.address()))
+			.map(r -> URLDecoder.decode(r, StandardCharsets.UTF_8))
+			.toList();
+	}
+
+	private int inMailbox(User user, String name) {
+		String account = stalwart.account(user.handle()).path("id").asString();
+		String mailbox = stalwart.jmap("""
+				[["Mailbox/query",{"accountId":"%s","filter":{"name":"%s"}},"0"]]""".formatted(account, name))
+			.at("/0/1/ids/0")
+			.asString(null);
+		if (mailbox == null) {
+			return 0;
+		}
+		return stalwart.jmap("""
+				[["Email/query",{"accountId":"%s","filter":{"inMailbox":"%s"}},"0"]]""".formatted(account, mailbox))
+			.at("/0/1/ids")
+			.size();
+	}
+
+	private record User(String token, String address) {
+
+		String handle() {
+			return address.substring(0, address.indexOf('@'));
+		}
+
+	}
+
+	private String token() {
+		return client().post()
+			.uri("/v1/guest-tokens")
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, String>>() {})
+			.get("token");
+	}
+
+	private User userWithAddress(String displayName) {
+		String token = token();
+		Object id = client().get()
+			.uri("/v1/me")
+			.header("Authorization", "Bearer " + token)
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
+			.get("id");
+		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		String front = "s" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+		Map<String, Object> issued = client().post()
+			.uri("/v1/address")
+			.header("Authorization", "Bearer " + token)
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(displayName == null ? Map.of("front", front, "back", "aaaaaa")
+					: Map.of("front", front, "back", "aaaaaa", "displayName", displayName))
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+		return new User(token, (String) issued.get("address"));
+	}
+
+	private Map<String, Object> subscribe(User user, String newsletter) {
+		return client().post()
+			.uri("/v1/newsletter-subscriptions")
+			.header("Authorization", "Bearer " + user.token())
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(Map.of("newsletterId", newsletter))
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+	}
+
+	private Map<String, Object> entry(User user, String newsletter) {
+		return catalog(user).stream().filter(n -> newsletter.equals(n.get("id"))).findFirst().orElseThrow();
+	}
+
+	private List<Map<String, Object>> catalog(User user) {
+		return list(user, "/v1/newsletters", "newsletters");
+	}
+
+	private List<Map<String, Object>> feed(User user) {
+		return list(user, "/v1/feed", "articles");
+	}
+
+	private List<Map<String, Object>> mails(User user) {
+		return list(user, "/v1/mail", "mails");
+	}
+
+	@SuppressWarnings("unchecked")
+	private List<Map<String, Object>> list(User user, String path, String key) {
+		return (List<Map<String, Object>>) client().get()
+			.uri(path)
+			.header("Authorization", "Bearer " + user.token())
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
+			.get(key);
+	}
+
+	private RestClient client() {
+		return RestClient.create("http://localhost:" + port);
+	}
+
+	private static HttpServer startStub() {
+		try {
+			HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+			server.createContext("/", exchange -> {
+				String host = exchange.getRequestHeaders().getFirst("Host").replaceFirst(":\\d+$", "");
+				String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+				REQUESTS.add(exchange.getRequestMethod() + " " + host + " " + exchange.getRequestURI() + " " + body);
+				if (exchange.getRequestURI().getPath().equals("/redirect-to-evil")) {
+					exchange.getResponseHeaders().add("Location", "http://evil.test/confirm");
+					exchange.sendResponseHeaders(302, -1);
+				}
+				else {
+					exchange.sendResponseHeaders(200, -1);
+				}
+				exchange.close();
+			});
+			server.start();
+			return server;
+		}
+		catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/**
+	 * The two stub newsletters, and DNS that routes the stub hosts to the loopback stub, so a request that reaches
+	 * the network on any of them is recorded. Every other host is unknown.
+	 */
+	@TestConfiguration(proxyBeanMethods = false)
+	static class Stubs {
+
+		private static final Set<String> STUB_HOSTS = Set.of("newsletter.test", "evil.test", "localhost");
+
+		@Bean
+		NewsletterSource stubWeekly(PublicWeb web) {
+			return new StubNewsletter("stub-weekly", false, web);
+		}
+
+		@Bean
+		NewsletterSource stubCaptcha(PublicWeb web) {
+			return new StubNewsletter("stub-captcha", true, web);
+		}
+
+		@Bean
+		@Primary
+		DnsResolver stubDnsResolver() {
+			return new DnsResolver() {
+
+				@Override
+				public List<InetSocketAddress> resolve(String host, int port) throws UnknownHostException {
+					if (!STUB_HOSTS.contains(host)) {
+						throw new UnknownHostException(host);
+					}
+					return List.of(new InetSocketAddress(InetAddress.getLoopbackAddress(), STUB.getAddress().getPort()));
+				}
+
+				@Override
+				public InetAddress[] resolve(String host) throws UnknownHostException {
+					if (!STUB_HOSTS.contains(host)) {
+						throw new UnknownHostException(host);
+					}
+					return new InetAddress[] { InetAddress.getLoopbackAddress() };
+				}
+
+				@Override
+				public String resolveCanonicalHostname(String host) {
+					return host;
+				}
+
+			};
+		}
+
+	}
+
+}

@@ -44,7 +44,7 @@ public class Stalwart {
 			.build();
 	}
 
-	String domain() {
+	public String domain() {
 		return properties.domain();
 	}
 

@@ -68,7 +68,8 @@ class GeekNewsWeekly implements NewsletterSource {
 		return Interval.WEEKLY;
 	}
 
-	// shortcut: automatic signup and confirmation are #71; until then this newsletter is a manual signup.
+	// shortcut: signup form and confirm link aren't captured from the real site yet, so this stays a manual signup
+	// and its confirmation waits in the mail list; implement both (confirm via PublicWeb with an allow-list) once known.
 	@Override
 	public Signup subscribe(String address, String displayName) {
 		return Signup.MANUAL;
