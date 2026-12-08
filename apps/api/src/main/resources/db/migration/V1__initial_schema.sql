@@ -1,3 +1,4 @@
+-- Spring Modulith event_publication schema, kept verbatim from upstream.
 CREATE TABLE event_publication
 (
     id                     UUID                     NOT NULL PRIMARY KEY,
