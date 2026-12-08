@@ -5,11 +5,14 @@ import static org.awaitility.Awaitility.await;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import kr.seheon.joobjoob.StalwartAdmin;
 import kr.seheon.joobjoob.StalwartTestConfiguration;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
@@ -63,6 +66,34 @@ class ReprocessingTests {
 		assertThat(feed(user)).extracting(article -> article.get("title")).containsExactly("Fixed 1", "Fixed 2");
 		assertThat(inMailbox(user, "Processed")).isEqualTo(1);
 		assertThat(inMailbox(user, "Failed")).isZero();
+	}
+
+	@Test
+	void concurrentReprocessingOfOneLetterCreatesItsArticlesOnce() throws Exception {
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+		String sender = sender();
+		trial.add(sender, null);
+		stalwart.deliver(user.address(), sender, sender + "-1", null, "Letter #1");
+		await().atMost(WAIT).until(() -> inMailbox(user, "Failed") == 1);
+
+		trial.add(sender, "Race");
+		String mail = mailFrom(sender);
+		try (var pool = Executors.newFixedThreadPool(8)) {
+			List<Future<Integer>> calls = new ArrayList<>();
+			for (int i = 0; i < 8; i++) {
+				calls.add(pool.submit(() -> client().post()
+					.uri("/internal/reprocess")
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(Map.of("mails", List.of(mail)))
+					.exchange((request, response) -> response.getStatusCode().value())));
+			}
+			for (Future<Integer> call : calls) {
+				assertThat(call.get()).isEqualTo(200);
+			}
+		}
+
+		assertThat(feed(user)).extracting(article -> article.get("title")).containsExactly("Race 1", "Race 2");
 	}
 
 	@Test

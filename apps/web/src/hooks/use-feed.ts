@@ -14,8 +14,8 @@ export function useFeed() {
   return {
     articles,
     feed: arrangeFeed(articles, { decided, held }),
-    // shortcut: RSS sources come from the feed's articles, since GET /v1/subscriptions lists newsletters and
-    // requests only; switch once the server lists RSS subscriptions too.
+    // shortcut: sources are the feed articles' source titles (RSS and newsletter), since GET /v1/subscriptions
+    // lists newsletters and requests but no RSS subscriptions; switch once the server lists RSS too.
     sources: [...new Set(articles.map((a) => a.source.title))],
     error: error as Error | undefined,
     isLoading,

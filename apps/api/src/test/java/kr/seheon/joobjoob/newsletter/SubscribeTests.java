@@ -214,6 +214,41 @@ class SubscribeTests {
 	}
 
 	@Test
+	void aLetterThatFailsParsingDoesNotKeepASubscriptionFromGoingStale() {
+		var user = userWithAddress("Reader");
+		subscribe(user, "stub-captcha");
+		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>");
+		await().atMost(WAIT).until(() -> "ACTIVE".equals(subscription(user, "stub-captcha").get("state")));
+		jdbc.update("""
+				update newsletter_subscriptions set last_letter_at = now() - interval '15 days',
+				    confirming_at = now() - interval '15 days', active_at = now() - interval '15 days'
+				where user_id = ?::uuid""", id(user));
+
+		deliver(user, "stub-captcha", "Stub Captcha #2", "<p>No links, so the parser finds nothing.</p>");
+		// The status lands at commit, unlike the move to Failed in Stalwart, which happens inside the transaction.
+		await().atMost(WAIT).until(() -> jdbc.queryForList("""
+				select m.processing_status from mails m join personal_addresses p on p.id = m.personal_address_id
+				where p.user_id = ?::uuid and m.subject = 'Stub Captcha #2'""", String.class, id(user))
+			.contains("failed"));
+		staleCheck.run();
+
+		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "STALE");
+	}
+
+	@Test
+	void aConfirmationThatCannotBeFollowedLeavesAnActiveSubscriptionActive() {
+		var user = userWithAddress("Reader");
+		subscribe(user, "stub-captcha");
+		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>");
+		await().atMost(WAIT).until(() -> "ACTIVE".equals(subscription(user, "stub-captcha").get("state")));
+
+		deliver(user, "stub-captcha", "Confirm your subscription", "<a href=\"http://evil.test/confirm\">Confirm</a>");
+		await().atMost(WAIT).until(() -> mails(user).size() == 1);
+
+		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "ACTIVE").containsEntry("lastError", null);
+	}
+
+	@Test
 	void anUnsubscribedSubscriptionComesBackWithTheNextLetterKeepingDiscardedArticles() {
 		var user = userWithAddress("Reader");
 		subscribe(user, "stub-captcha");
@@ -225,7 +260,7 @@ class SubscribeTests {
 
 		Map<String, Object> unsubscribed = unsubscribe(user, "stub-captcha");
 
-		assertThat(unsubscribed).containsEntry("state", "UNSUBSCRIBED").containsEntry("actions", List.of("RETRY"));
+		assertThat(unsubscribed).containsEntry("kind", "NEWSLETTER").containsEntry("state", "UNSUBSCRIBED").containsEntry("actions", List.of("RETRY"));
 		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "UNSUBSCRIBED");
 
 		deliver(user, "stub-captcha", "Stub Captcha #2", "<a href=\"https://example.org/two\">Two</a>");

@@ -49,6 +49,14 @@ public class Mails {
 		mark(mail, newsletter, "parsed", "Processed");
 	}
 
+	/**
+	 * Records that {@code newsletter}'s mail that isn't a letter (a followed confirmation) needs nothing more, takes it
+	 * off the mail list and moves it to the Processed mailbox. Its status is stored as parsed: done with.
+	 */
+	public void markHandled(UUID mail, String newsletter) {
+		mark(mail, newsletter, "parsed", "Processed");
+	}
+
 	/** Records that {@code newsletter}'s parser found nothing in the letter and moves it to the Failed mailbox. */
 	public void markFailed(UUID mail, String newsletter) {
 		mark(mail, newsletter, "failed", "Failed");

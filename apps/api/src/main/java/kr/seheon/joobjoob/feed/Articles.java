@@ -77,6 +77,9 @@ public class Articles {
 	public void receiveFromLetter(UUID recipient, UUID mail, Instant receivedAt, String sourceTitle,
 			String parserVersion, List<LetterArticle> articles, boolean rewrite) {
 		Timestamp received = Timestamp.from(receivedAt);
+		// One receiver per letter at a time, so a reprocess racing the listener sees the other's pieces, not a
+		// unique violation; under read committed each statement after the lock sees the other's commit.
+		jdbc.sql("select pg_advisory_xact_lock(hashtext(?))").param("letter:" + mail).query(Object.class).single();
 		for (int index = 0; index < articles.size(); index++) {
 			LetterArticle article = articles.get(index);
 			String key = String.valueOf(index);

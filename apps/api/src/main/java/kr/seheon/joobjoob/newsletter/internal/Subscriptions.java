@@ -2,9 +2,11 @@ package kr.seheon.joobjoob.newsletter.internal;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -68,22 +70,25 @@ class Subscriptions {
 
 	/** Moves a still-requested subscription on after its signup; a confirmation that already arrived wins. */
 	void signedUp(UUID user, String newsletter, State state, String error) {
-		move(user, newsletter, state, error, "state = 'requested'");
+		move(user, newsletter, state, error, EnumSet.of(State.REQUESTED));
 	}
 
 	void confirmed(UUID user, String newsletter) {
-		move(user, newsletter, State.CONFIRMING, null, "state in ('requested', 'needs_action', 'confirming')");
+		move(user, newsletter, State.CONFIRMING, null, EnumSet.of(State.REQUESTED, State.NEEDS_ACTION, State.CONFIRMING));
 	}
 
+	/** A confirmation that couldn't be followed never knocks back an active or unsubscribed subscription. */
 	void confirmationFailed(UUID user, String newsletter, String error) {
-		move(user, newsletter, State.NEEDS_ACTION, error, "true");
+		move(user, newsletter, State.NEEDS_ACTION, error,
+				EnumSet.of(State.REQUESTED, State.CONFIRMING, State.NEEDS_ACTION, State.STALE));
 	}
 
 	/**
-	 * Records a letter's arrival, parsed or not. Only the newest letter sets the date and the unsubscribe link, so
-	 * reprocessing an old letter never moves them back; a letter without an http(s) link keeps the last one.
+	 * A parsed letter records its arrival and makes any existing subscription active, including an unsubscribed one.
+	 * Only the newest letter sets the date and the unsubscribe link, so reprocessing an old letter never moves them
+	 * back; a letter without an http(s) link keeps the last one.
 	 */
-	void letterArrived(UUID user, String newsletter, Instant receivedAt, String unsubscribeUrl) {
+	void letterParsed(UUID user, String newsletter, Instant receivedAt, String unsubscribeUrl) {
 		Timestamp received = Timestamp.from(receivedAt);
 		jdbc.sql("""
 				update newsletter_subscriptions
@@ -92,11 +97,12 @@ class Subscriptions {
 				    last_letter_at = greatest(last_letter_at, ?)
 				where user_id = ? and newsletter_id = ?
 				""").params(received, unsubscribeUrl, received, user, newsletter).update();
+		move(user, newsletter, State.ACTIVE, null, EnumSet.complementOf(EnumSet.of(State.ACTIVE)));
 	}
 
 	/** Marks a subscription unsubscribed; false when the user never subscribed. */
 	boolean unsubscribed(UUID user, String newsletter) {
-		return move(user, newsletter, State.UNSUBSCRIBED, null, "true") > 0;
+		return move(user, newsletter, State.UNSUBSCRIBED, null, EnumSet.allOf(State.class)) > 0;
 	}
 
 	/**
@@ -112,15 +118,15 @@ class Subscriptions {
 				""").params(newsletter, Timestamp.from(before)).query(UUID.class).list();
 	}
 
-	/** A parsed letter makes any existing subscription active, including an unsubscribed one. */
-	void letterParsed(UUID user, String newsletter) {
-		move(user, newsletter, State.ACTIVE, null, "state <> 'active'");
-	}
-
-	private int move(UUID user, String newsletter, State state, String error, String when) {
-		return jdbc.sql("update newsletter_subscriptions set state = ?, last_error = ?, " + state.enteredAt() + " = now() "
-				+ "where user_id = ? and newsletter_id = ? and " + when)
-			.params(state.value(), error, user, newsletter)
+	/** Moves the subscription to {@code state} only while it is in one of {@code from}. */
+	private int move(UUID user, String newsletter, State state, String error, Set<State> from) {
+		return jdbc.sql("update newsletter_subscriptions set state = :state, last_error = :error, " + state.enteredAt()
+				+ " = now() where user_id = :user and newsletter_id = :newsletter and state in (:from)")
+			.param("state", state.value())
+			.param("error", error)
+			.param("user", user)
+			.param("newsletter", newsletter)
+			.param("from", from.stream().map(State::value).toList())
 			.update();
 	}
 

@@ -1,6 +1,7 @@
 package kr.seheon.joobjoob.mail.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
@@ -41,6 +42,9 @@ class MailSyncTests {
 
 	@Autowired
 	MailSyncConfiguration.Reconciliation reconciliation;
+
+	@Autowired
+	MailSync sync;
 
 	@Test
 	void mailSentOverSmtpAppearsInTheMailList() {
@@ -90,13 +94,28 @@ class MailSyncTests {
 		stalwart.deliver(user.address(), "news@weekly.test", "resync-1@weekly.test", null, "Before");
 		await().atMost(WAIT).until(() -> mails(user).size() == 1);
 
-		jdbc.update("update personal_addresses set jmap_email_state = 'not-a-state' where handle = ?", user.handle());
+		// A state Stalwart never issued: it answers cannotCalculateChanges.
+		jdbc.update("update personal_addresses set jmap_email_state = 'sffffff' where handle = ?", user.handle());
 		stalwart.deliver(user.address(), "news@weekly.test", "resync-2@weekly.test", null, "After");
 
 		await().atMost(WAIT).until(() -> mails(user).size() == 2);
 		assertThat(jdbc.queryForObject("select jmap_email_state from personal_addresses where handle = ?", String.class,
 				user.handle()))
-			.isNotEqualTo("not-a-state");
+			.isNotEqualTo("sffffff");
+	}
+
+	@Test
+	void anyOtherChangesErrorFailsTheSyncWithoutAdvancingTheState() {
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+		jdbc.update("update personal_addresses set jmap_email_state = 'zzzz' where handle = ?", user.handle());
+		String account = stalwart.account(user.handle()).path("id").asString();
+
+		assertThatThrownBy(() -> sync.sync(account)).isInstanceOf(IllegalStateException.class);
+
+		assertThat(jdbc.queryForObject("select jmap_email_state from personal_addresses where handle = ?", String.class,
+				user.handle()))
+			.isEqualTo("zzzz");
 	}
 
 	@Test

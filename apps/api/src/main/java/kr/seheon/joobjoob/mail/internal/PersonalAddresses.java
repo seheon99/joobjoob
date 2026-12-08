@@ -22,6 +22,8 @@ class PersonalAddresses {
 
 	static final Pattern BACK = Pattern.compile("[a-z2-7]{6}");
 
+	private static final String GUEST_REFUSED = "Link Google or Apple to get an address";
+
 	private static final String BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
 	private static final int OPTIONS = 5;
@@ -43,7 +45,7 @@ class PersonalAddresses {
 	}
 
 	Optional<Address> find(UUID user) {
-		requireAccountUser(user);
+		users.requireAccountUser(user, GUEST_REFUSED);
 		return jdbc.sql("select handle, display_name from personal_addresses where user_id = ?")
 			.param(user)
 			.query((rs, i) -> address(rs.getString("handle"), rs.getString("display_name")))
@@ -52,7 +54,7 @@ class PersonalAddresses {
 
 	/** Random back parts for {@code front} whose handles are still free, and a display name to suggest. */
 	Options options(UUID user, String front) {
-		requireAccountUser(user);
+		users.requireAccountUser(user, GUEST_REFUSED);
 		requireFormat(FRONT, front, "front");
 		List<String> backs = new ArrayList<>();
 		for (int i = 0; i < OPTIONS; i++) {
@@ -70,7 +72,7 @@ class PersonalAddresses {
 
 	@Transactional
 	Address issue(UUID user, String front, String back, String displayName) {
-		requireAccountUser(user);
+		users.requireAccountUser(user, GUEST_REFUSED);
 		requireFormat(FRONT, front, "front");
 		requireFormat(BACK, back, "back");
 		String name = displayName(displayName);
@@ -94,7 +96,7 @@ class PersonalAddresses {
 	}
 
 	Address rename(UUID user, String displayName) {
-		requireAccountUser(user);
+		users.requireAccountUser(user, GUEST_REFUSED);
 		String name = displayName(displayName);
 		return jdbc.sql("update personal_addresses set display_name = ? where user_id = ? returning handle")
 			.params(name, user)
@@ -102,12 +104,6 @@ class PersonalAddresses {
 			.optional()
 			.map(handle -> address(handle, name))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No address issued"));
-	}
-
-	private void requireAccountUser(UUID user) {
-		if (!users.isAccountUser(user)) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Link Google or Apple to get an address");
-		}
 	}
 
 	private static void requireFormat(Pattern pattern, String value, String field) {

@@ -7,6 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import kr.seheon.joobjoob.identity.Users;
 import kr.seheon.joobjoob.mail.Addresses;
 import kr.seheon.joobjoob.newsletter.NewsletterSource;
@@ -44,20 +46,25 @@ class NewsletterController {
 	record SubscribeRequest(String newsletterId) {
 	}
 
-	/**
-	 * A newsletter subscription in the subscription list. {@code kind} tells it apart from the other kinds of item
-	 * the list holds; {@code actions} are what the user can do with it now.
-	 */
-	record Item(String kind, String newsletterId, String name, State state, String lastError, Instant latestLetterAt,
-			String unsubscribeUrl, List<Action> actions, Signup signup) {
+	/** An item of the subscription list; its {@code kind} property tells the web which entry it is. */
+	@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
+	sealed interface SubscriptionListEntry permits NewsletterSubscriptionEntry, NewsletterRequestEntry {
+	}
+
+	/** A newsletter subscription; {@code actions} are what the user can do with it now. */
+	@JsonTypeName("NEWSLETTER")
+	record NewsletterSubscriptionEntry(String newsletterId, String name, State state, String lastError,
+			Instant latestLetterAt, String unsubscribeUrl, List<Action> actions, Signup signup)
+			implements SubscriptionListEntry {
 	}
 
 	/**
-	 * A newsletter request in the subscription list. {@code newsletterId} and {@code name} point at the catalog entry
-	 * once ADDED; {@code reason} is the operator's optional note on DECLINED.
+	 * A newsletter request. {@code newsletterId} and {@code name} point at the catalog entry once ADDED;
+	 * {@code reason} is the operator's optional note on DECLINED.
 	 */
-	record RequestItem(String kind, UUID id, String nameOrUrl, Requests.Status status, String newsletterId,
-			String name, String reason) {
+	@JsonTypeName("REQUEST")
+	record NewsletterRequestEntry(UUID id, String nameOrUrl, Requests.Status status, String newsletterId, String name,
+			String reason) implements SubscriptionListEntry {
 	}
 
 	record NewRequest(String nameOrUrl) {
@@ -102,9 +109,7 @@ class NewsletterController {
 	/** Subscribes, or retries a subscription that isn't active: the newsletter's signup runs again. */
 	@PostMapping("/v1/newsletter-subscriptions")
 	Entry subscribe(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
-		if (!users.isAccountUser(user)) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "뉴스레터를 구독하려면 계정을 연결해 주세요.");
-		}
+		users.requireAccountUser(user, "뉴스레터를 구독하려면 계정을 연결해 주세요.");
 		var address = addresses.of(user)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "먼저 받을 주소를 만들어 주세요."));
 		NewsletterSource source = newsletters.byId(request.newsletterId())
@@ -127,49 +132,50 @@ class NewsletterController {
 
 	/** The subscription list. */
 	@GetMapping("/v1/subscriptions")
-	Map<String, List<Object>> subscriptions(@AuthenticationPrincipal UUID user) {
+	Map<String, List<SubscriptionListEntry>> subscriptions(@AuthenticationPrincipal UUID user) {
 		var address = addresses.of(user).orElse(null);
-		List<Object> items = new ArrayList<>(subscriptions.of(user)
+		List<SubscriptionListEntry> entries = new ArrayList<>(subscriptions.of(user)
 			.entrySet()
 			.stream()
-			.flatMap(s -> newsletters.byId(s.getKey()).map(source -> item(source, s.getValue(), address)).stream())
-			.sorted(Comparator.comparing(Item::name))
+			.flatMap(s -> newsletters.byId(s.getKey())
+				.map(source -> subscriptionEntry(source, s.getValue(), address))
+				.stream())
+			.sorted(Comparator.comparing(NewsletterSubscriptionEntry::name))
 			.toList());
-		requests.of(user).forEach(r -> items.add(requestItem(r)));
-		return Map.of("subscriptions", items);
+		requests.of(user).forEach(r -> entries.add(requestEntry(r)));
+		return Map.of("subscriptions", entries);
 	}
 
 	/** Asks the operator for a newsletter that isn't in the catalog, by name or URL. */
 	@PostMapping("/v1/newsletter-requests")
 	@ResponseStatus(HttpStatus.CREATED)
-	RequestItem request(@AuthenticationPrincipal UUID user, @RequestBody NewRequest request) {
-		if (!users.isAccountUser(user)) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "뉴스레터를 요청하려면 계정을 연결해 주세요.");
-		}
+	NewsletterRequestEntry request(@AuthenticationPrincipal UUID user, @RequestBody NewRequest request) {
+		users.requireAccountUser(user, "뉴스레터를 요청하려면 계정을 연결해 주세요.");
 		String nameOrUrl = request.nameOrUrl() == null ? "" : request.nameOrUrl().strip();
 		if (nameOrUrl.isEmpty() || nameOrUrl.length() > 500) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "뉴스레터 이름이나 주소를 500자 이내로 적어 주세요.");
 		}
-		return requestItem(requests.create(user, nameOrUrl));
+		return requestEntry(requests.create(user, nameOrUrl));
 	}
 
 	/** Marks a subscription unsubscribed after the user opened its unsubscribe link. */
 	@PostMapping("/v1/newsletter-subscriptions/{newsletterId}/unsubscribed")
-	Item unsubscribed(@AuthenticationPrincipal UUID user, @PathVariable String newsletterId) {
+	NewsletterSubscriptionEntry unsubscribed(@AuthenticationPrincipal UUID user, @PathVariable String newsletterId) {
 		NewsletterSource source = newsletters.byId(newsletterId).orElse(null);
 		if (source == null || !subscriptions.unsubscribed(user, newsletterId)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독하지 않은 뉴스레터예요.");
 		}
-		return item(source, subscriptions.of(user).get(newsletterId), addresses.of(user).orElse(null));
+		return subscriptionEntry(source, subscriptions.of(user).get(newsletterId), addresses.of(user).orElse(null));
 	}
 
-	private RequestItem requestItem(Requests.Request r) {
+	private NewsletterRequestEntry requestEntry(Requests.Request r) {
 		String name = r.newsletterId() == null ? null
 				: newsletters.byId(r.newsletterId()).map(NewsletterSource::name).orElse(null);
-		return new RequestItem("REQUEST", r.id(), r.nameOrUrl(), r.status(), r.newsletterId(), name, r.reason());
+		return new NewsletterRequestEntry(r.id(), r.nameOrUrl(), r.status(), r.newsletterId(), name, r.reason());
 	}
 
-	private static Item item(NewsletterSource source, Subscription subscription, Addresses.Address address) {
+	private static NewsletterSubscriptionEntry subscriptionEntry(NewsletterSource source, Subscription subscription,
+			Addresses.Address address) {
 		List<Action> actions = new ArrayList<>();
 		if (subscription.state() != State.ACTIVE) {
 			actions.add(Action.RETRY);
@@ -177,17 +183,21 @@ class NewsletterController {
 		if (subscription.unsubscribeUrl() != null && subscription.state() != State.UNSUBSCRIBED) {
 			actions.add(Action.UNSUBSCRIBE);
 		}
-		return new Item("NEWSLETTER", source.id(), source.name(), subscription.state(), subscription.lastError(),
-				subscription.latestLetterAt(), subscription.unsubscribeUrl(), actions,
-				entry(source, subscription, address).signup());
+		return new NewsletterSubscriptionEntry(source.id(), source.name(), subscription.state(),
+				subscription.lastError(), subscription.latestLetterAt(), subscription.unsubscribeUrl(), actions,
+				signup(source, subscription.state(), address));
 	}
 
 	private static Entry entry(NewsletterSource source, Subscription subscription, Addresses.Address address) {
 		State state = subscription == null ? null : subscription.state();
-		Signup signup = state == State.NEEDS_ACTION && address != null
-				? new Signup(source.signupUrl(), address.address(), address.displayName()) : null;
 		return new Entry(source.id(), source.name(), source.description(), source.signupUrl(), state,
-				subscription == null ? null : subscription.lastError(), signup);
+				subscription == null ? null : subscription.lastError(), signup(source, state, address));
+	}
+
+	/** The details for signing up by hand, only while the subscription needs action. */
+	private static Signup signup(NewsletterSource source, State state, Addresses.Address address) {
+		return state == State.NEEDS_ACTION && address != null
+				? new Signup(source.signupUrl(), address.address(), address.displayName()) : null;
 	}
 
 }

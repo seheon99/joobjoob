@@ -112,8 +112,8 @@ public class Stalwart {
 	}
 
 	/**
-	 * Mail created or changed since {@code sinceState}, or empty when Stalwart can't compute changes from it (an
-	 * expired or unknown state), in which case the caller resyncs fully.
+	 * Mail created or changed since {@code sinceState}, or empty when Stalwart answers cannotCalculateChanges (an
+	 * expired or unknown state), in which case the caller resyncs fully. Any other error throws.
 	 */
 	Optional<Changes> changes(String accountId, String sinceState) {
 		JsonNode responses = call(List.of(
@@ -122,9 +122,12 @@ public class Stalwart {
 				List.of("Email/get", emailGet(accountId, "0", "Email/changes", "/created"), "1"),
 				List.of("Email/get", emailGet(accountId, "0", "Email/changes", "/updated"), "2")));
 		JsonNode result = responses.path(0);
-		if (!"Email/changes".equals(result.path(0).asString())) {
+		if ("error".equals(result.path(0).asString())
+				&& "cannotCalculateChanges".equals(result.path(1).path("type").asString(""))) {
 			return Optional.empty();
 		}
+		// Any other error fails the sync, so the state stays put and the next trigger or reconciliation retries.
+		requireResponse(result, "Email/changes");
 		requireResponse(responses.path(1), "Email/get");
 		requireResponse(responses.path(2), "Email/get");
 		List<Email> emails = new ArrayList<>(emails(responses.path(1)));

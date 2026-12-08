@@ -73,7 +73,6 @@ class IncomingMail {
 			mails.showInMailList(mail.mail());
 			return;
 		}
-		subscriptions.letterArrived(mail.user(), source.id(), mail.receivedAt(), content.unsubscribeUrl());
 		List<LetterArticle> pieces = parse(source, content, mail);
 		if (pieces.isEmpty()) {
 			log.warn("event=newsletter_parse_failed newsletter={} sender={} message_id={} account={} parser_version={}",
@@ -84,7 +83,8 @@ class IncomingMail {
 		articles.receiveFromLetter(mail.user(), mail.mail(), mail.receivedAt(), source.name(), source.parserVersion(),
 				pieces, rewrite);
 		mails.markParsed(mail.mail(), source.id());
-		subscriptions.letterParsed(mail.user(), source.id());
+		// Only a parsed letter counts toward the latest letter date, so a broken one never holds off STALE.
+		subscriptions.letterParsed(mail.user(), source.id(), mail.receivedAt(), content.unsubscribeUrl());
 	}
 
 	/** A confirmed mail is done with (Processed); one that couldn't be confirmed needs the user, from the mail list. */
@@ -98,8 +98,7 @@ class IncomingMail {
 			error = "Following the confirm link failed";
 		}
 		if (error == null) {
-			// "parsed" here means handled: the confirmation needs nothing more and leaves Inbox.
-			mails.markParsed(mail.mail(), source.id());
+			mails.markHandled(mail.mail(), source.id());
 			subscriptions.confirmed(mail.user(), source.id());
 		}
 		else {
