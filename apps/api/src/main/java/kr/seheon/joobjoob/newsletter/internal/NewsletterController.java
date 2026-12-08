@@ -1,6 +1,8 @@
 package kr.seheon.joobjoob.newsletter.internal;
 
 import java.net.URI;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,6 +41,20 @@ class NewsletterController {
 	}
 
 	record SubscribeRequest(String newsletterId) {
+	}
+
+	/**
+	 * A newsletter subscription in the subscription list. {@code kind} tells it apart from the other kinds of item
+	 * the list holds; {@code actions} are what the user can do with it now.
+	 */
+	record Item(String kind, String newsletterId, String name, State state, String lastError, Instant latestLetterAt,
+			String unsubscribeUrl, List<Action> actions, Signup signup) {
+	}
+
+	enum Action {
+
+		RETRY, UNSUBSCRIBE
+
 	}
 
 	private final Newsletters newsletters;
@@ -90,6 +107,43 @@ class NewsletterController {
 			}
 		}
 		return entry(source, subscriptions.of(user).get(source.id()), address);
+	}
+
+	/** The subscription list. */
+	@GetMapping("/v1/subscriptions")
+	Map<String, List<Object>> subscriptions(@AuthenticationPrincipal UUID user) {
+		var address = addresses.of(user).orElse(null);
+		List<Object> items = new ArrayList<>(subscriptions.of(user)
+			.entrySet()
+			.stream()
+			.flatMap(s -> newsletters.byId(s.getKey()).map(source -> item(source, s.getValue(), address)).stream())
+			.sorted(Comparator.comparing(Item::name))
+			.toList());
+		// #73: the user's newsletter requests join this same list as their own kind.
+		return Map.of("subscriptions", items);
+	}
+
+	/** Marks a subscription unsubscribed after the user opened its unsubscribe link. */
+	@PostMapping("/v1/newsletter-subscriptions/{newsletterId}/unsubscribed")
+	Item unsubscribed(@AuthenticationPrincipal UUID user, @PathVariable String newsletterId) {
+		NewsletterSource source = newsletters.byId(newsletterId).orElse(null);
+		if (source == null || !subscriptions.unsubscribed(user, newsletterId)) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독하지 않은 뉴스레터예요.");
+		}
+		return item(source, subscriptions.of(user).get(newsletterId), addresses.of(user).orElse(null));
+	}
+
+	private static Item item(NewsletterSource source, Subscription subscription, Addresses.Address address) {
+		List<Action> actions = new ArrayList<>();
+		if (subscription.state() != State.ACTIVE) {
+			actions.add(Action.RETRY);
+		}
+		if (subscription.unsubscribeUrl() != null && subscription.state() != State.UNSUBSCRIBED) {
+			actions.add(Action.UNSUBSCRIBE);
+		}
+		return new Item("NEWSLETTER", source.id(), source.name(), subscription.state(), subscription.lastError(),
+				subscription.latestLetterAt(), subscription.unsubscribeUrl(), actions,
+				entry(source, subscription, address).signup());
 	}
 
 	private static Entry entry(NewsletterSource source, Subscription subscription, Addresses.Address address) {

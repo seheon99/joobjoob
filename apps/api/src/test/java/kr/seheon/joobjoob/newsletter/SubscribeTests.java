@@ -20,10 +20,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import kr.seheon.joobjoob.StalwartAdmin;
 import kr.seheon.joobjoob.StalwartTestConfiguration;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
+import kr.seheon.joobjoob.newsletter.internal.StaleCheck;
 import kr.seheon.joobjoob.rss.PublicWeb;
 import org.apache.hc.client5.http.DnsResolver;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -38,6 +42,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 /** Seam 2: subscribing to catalog newsletters whose signup and confirm endpoints are a local stub HTTP server. */
+@ExtendWith(OutputCaptureExtension.class)
 @Import({ TestcontainersConfiguration.class, StalwartTestConfiguration.class, SubscribeTests.Stubs.class })
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SubscribeTests {
@@ -57,6 +62,9 @@ class SubscribeTests {
 
 	@Autowired
 	StalwartAdmin stalwart;
+
+	@Autowired
+	StaleCheck staleCheck;
 
 	@AfterAll
 	static void stopStub() {
@@ -149,6 +157,90 @@ class SubscribeTests {
 	}
 
 	@Test
+	void theSubscriptionListShowsStateLatestLetterAndActions() {
+		var user = userWithAddress("Reader");
+		subscribe(user, "stub-captcha");
+
+		assertThat(subscription(user, "stub-captcha")).containsEntry("kind", "NEWSLETTER")
+			.containsEntry("name", "Stub stub-captcha")
+			.containsEntry("state", "NEEDS_ACTION")
+			.containsEntry("latestLetterAt", null)
+			.containsEntry("unsubscribeUrl", null)
+			.containsEntry("actions", List.of("RETRY"));
+		assertThat(subscription(user, "stub-captcha").get("signup")).isNotNull();
+		assertThat(subscriptions(user)).extracting(s -> s.get("newsletterId")).containsExactly("stub-captcha");
+
+		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>",
+				"List-Unsubscribe: <mailto:leave@newsletter.test>,\n <https://newsletter.test/unsubscribe/1>\n");
+		await().atMost(WAIT).until(() -> "ACTIVE".equals(subscription(user, "stub-captcha").get("state")));
+		assertThat(subscription(user, "stub-captcha")).containsEntry("unsubscribeUrl",
+				"https://newsletter.test/unsubscribe/1")
+			.containsEntry("actions", List.of("UNSUBSCRIBE"));
+		assertThat(subscription(user, "stub-captcha").get("latestLetterAt")).isNotNull();
+
+		deliver(user, "stub-captcha", "Stub Captcha #2", "<a href=\"https://example.org/two\">Two</a>",
+				"List-Unsubscribe: <https://newsletter.test/unsubscribe/2>\n");
+		await().atMost(WAIT).until(() -> "https://newsletter.test/unsubscribe/2"
+			.equals(subscription(user, "stub-captcha").get("unsubscribeUrl")));
+
+		deliver(user, "stub-captcha", "Stub Captcha #3", "<a href=\"https://example.org/three\">Three</a>",
+				"List-Unsubscribe: <javascript:alert(1)>\n");
+		await().atMost(WAIT).until(() -> feed(user).size() == 3);
+		assertThat(subscription(user, "stub-captcha")).containsEntry("unsubscribeUrl",
+				"https://newsletter.test/unsubscribe/2");
+	}
+
+	@Test
+	void noLetterForTwiceTheIntervalMakesASubscriptionStaleWithOneLogLine(CapturedOutput output) {
+		var user = userWithAddress("Reader");
+		subscribe(user, "stub-captcha");
+		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>");
+		await().atMost(WAIT).until(() -> "ACTIVE".equals(subscription(user, "stub-captcha").get("state")));
+		staleCheck.run();
+		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "ACTIVE");
+
+		// The stub is weekly: 15 days without a letter is past twice its interval.
+		jdbc.update("""
+				update newsletter_subscriptions set last_letter_at = now() - interval '15 days',
+				    confirming_at = now() - interval '15 days', active_at = now() - interval '15 days'
+				where user_id = ?::uuid""", id(user));
+		staleCheck.run();
+		staleCheck.run();
+
+		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "STALE")
+			.containsEntry("actions", List.of("RETRY"));
+		assertThat(output.getAll().lines().filter(line -> line.contains("event=newsletter_subscription_stale")
+				&& line.contains("user=" + id(user)))).hasSize(1);
+	}
+
+	@Test
+	void anUnsubscribedSubscriptionComesBackWithTheNextLetterKeepingDiscardedArticles() {
+		var user = userWithAddress("Reader");
+		subscribe(user, "stub-captcha");
+		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>",
+				"List-Unsubscribe: <https://newsletter.test/unsubscribe/1>\n");
+		await().atMost(WAIT).until(() -> feed(user).size() == 1);
+		jdbc.update("update user_article_states set state = 'discarded', decided_at = now() where user_id = ?::uuid",
+				id(user));
+
+		Map<String, Object> unsubscribed = unsubscribe(user, "stub-captcha");
+
+		assertThat(unsubscribed).containsEntry("state", "UNSUBSCRIBED").containsEntry("actions", List.of("RETRY"));
+		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "UNSUBSCRIBED");
+
+		deliver(user, "stub-captcha", "Stub Captcha #2", "<a href=\"https://example.org/two\">Two</a>");
+		await().atMost(WAIT).until(() -> "ACTIVE".equals(subscription(user, "stub-captcha").get("state")));
+		assertThat(feed(user)).extracting(a -> a.get("title")).containsExactly("Two");
+	}
+
+	@Test
+	void onlyAnExistingSubscriptionCanBeMarkedUnsubscribed() {
+		var user = userWithAddress("Reader");
+		assertThatThrownBy(() -> unsubscribe(user, "stub-weekly"))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+	}
+
+	@Test
 	void subscribingNeedsAnAddressAndACatalogNewsletter() {
 		String guest = token();
 		assertThatThrownBy(() -> subscribe(new User(guest, null), "stub-weekly"))
@@ -160,17 +252,22 @@ class SubscribeTests {
 	}
 
 	private void deliver(User user, String newsletter, String subject, String html) {
+		deliver(user, newsletter, subject, html, "");
+	}
+
+	/** {@code headers} are extra header lines, each ending in a newline. */
+	private void deliver(User user, String newsletter, String subject, String html, String headers) {
 		stalwart.deliverRaw(user.address(), newsletter + "@newsletter.test", """
 				From: %1$s@newsletter.test
 				To: %2$s
 				Subject: %3$s
 				Message-ID: <%4$s@newsletter.test>
 				List-Id: Stub <%1$s.newsletter.test>
-				MIME-Version: 1.0
+				%6$sMIME-Version: 1.0
 				Content-Type: text/html; charset=utf-8
 
 				<html><body>%5$s</body></html>
-				""".formatted(newsletter, user.address(), subject, UUID.randomUUID(), html));
+				""".formatted(newsletter, user.address(), subject, UUID.randomUUID(), html, headers));
 	}
 
 	private static List<String> requests(User user) {
@@ -241,6 +338,34 @@ class SubscribeTests {
 			.body(Map.of("newsletterId", newsletter))
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
+	}
+
+	private Map<String, Object> unsubscribe(User user, String newsletter) {
+		return client().post()
+			.uri("/v1/newsletter-subscriptions/{id}/unsubscribed", newsletter)
+			.header("Authorization", "Bearer " + user.token())
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+	}
+
+	private Map<String, Object> subscription(User user, String newsletter) {
+		return subscriptions(user).stream()
+			.filter(s -> newsletter.equals(s.get("newsletterId")))
+			.findFirst()
+			.orElseThrow();
+	}
+
+	private List<Map<String, Object>> subscriptions(User user) {
+		return list(user, "/v1/subscriptions", "subscriptions");
+	}
+
+	private String id(User user) {
+		return (String) client().get()
+			.uri("/v1/me")
+			.header("Authorization", "Bearer " + user.token())
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
+			.get("id");
 	}
 
 	private Map<String, Object> entry(User user, String newsletter) {

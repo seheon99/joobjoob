@@ -1,6 +1,7 @@
 package kr.seheon.joobjoob.newsletter;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import kr.seheon.joobjoob.feed.LetterArticle;
@@ -52,7 +53,20 @@ public interface NewsletterSource {
 
 	enum Interval {
 
-		DAILY, TUE_FRI, WEEKLY, BIWEEKLY, MONTHLY
+		// TUE_FRI's longest gap is Friday to Tuesday.
+		DAILY(Duration.ofDays(1)), TUE_FRI(Duration.ofDays(4)), WEEKLY(Duration.ofDays(7)),
+		BIWEEKLY(Duration.ofDays(14)), MONTHLY(Duration.ofDays(31));
+
+		private final Duration longestGap;
+
+		Interval(Duration longestGap) {
+			this.longestGap = longestGap;
+		}
+
+		/** The longest expected wait between two letters. */
+		public Duration longestGap() {
+			return longestGap;
+		}
 
 	}
 

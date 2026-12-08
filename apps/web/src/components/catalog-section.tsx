@@ -10,7 +10,7 @@ import {
   subscribeNewsletter,
 } from "@/lib/api/newsletters";
 
-const STATE_LABEL: Record<SubscriptionState, string> = {
+export const STATE_LABEL: Record<SubscriptionState, string> = {
   REQUESTED: "신청 중",
   CONFIRMING: "확인 중",
   ACTIVE: "구독 중",

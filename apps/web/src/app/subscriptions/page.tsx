@@ -11,6 +11,7 @@ import { Input } from "@/components/base/input";
 import { Text } from "@/components/base/text";
 import { CatalogSection } from "@/components/catalog-section";
 import { MailSection } from "@/components/mail-section";
+import { SubscriptionSection } from "@/components/subscription-section";
 import { FEED_KEY, useFeed } from "@/hooks/use-feed";
 import { subscribeRss } from "@/lib/api/subscribe-rss";
 
@@ -100,6 +101,7 @@ export default function Subscriptions() {
         )}
       </section>
       <AddressSection key={account} />
+      <SubscriptionSection key={`subscriptions-${account}`} />
       <CatalogSection key={`catalog-${account}`} />
       <MailSection key={`mail-${account}`} />
       <AccountSection onChange={() => setAccount((n) => n + 1)} />

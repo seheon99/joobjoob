@@ -55,6 +55,7 @@ class IncomingMail {
 			mails.showInMailList(mail.mail());
 			return;
 		}
+		subscriptions.letterArrived(mail.user(), source.id(), mail.receivedAt(), content.unsubscribeUrl());
 		List<LetterArticle> pieces = parse(source, content, mail);
 		if (pieces.isEmpty()) {
 			log.warn("event=newsletter_parse_failed newsletter={} sender={} message_id={} account={} parser_version={}",

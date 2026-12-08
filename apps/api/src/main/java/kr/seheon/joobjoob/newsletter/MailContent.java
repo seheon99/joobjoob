@@ -7,6 +7,7 @@ import jakarta.mail.Part;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeUtility;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Locale;
@@ -21,10 +22,15 @@ import java.util.regex.Pattern;
  * @param listId the {@code List-Id} header's id (between the angle brackets), lowercased, or null
  * @param html the first {@code text/html} part, or null
  * @param text the first {@code text/plain} part, or null
+ * @param unsubscribeUrl the first http(s) link in the {@code List-Unsubscribe} header, or null; never another scheme
  */
-public record MailContent(String from, String listId, String subject, String html, String text) {
+public record MailContent(String from, String listId, String subject, String html, String text,
+		String unsubscribeUrl) {
 
 	private static final Pattern LIST_ID = Pattern.compile("<([^>]+)>");
+
+	private static final Pattern UNSUBSCRIBE_URL = Pattern.compile("<\\s*(https?://[^>\\s]+)\\s*>",
+			Pattern.CASE_INSENSITIVE);
 
 	public static MailContent parse(byte[] raw) {
 		try {
@@ -34,8 +40,12 @@ public record MailContent(String from, String listId, String subject, String htm
 					? address.getAddress().toLowerCase(Locale.ROOT) : "";
 			String listIdHeader = message.getHeader("List-Id", null);
 			Matcher listId = LIST_ID.matcher(listIdHeader == null ? "" : listIdHeader);
+			String unsubscribeHeader = message.getHeader("List-Unsubscribe", ",");
+			Matcher unsubscribe = UNSUBSCRIBE_URL
+				.matcher(unsubscribeHeader == null ? "" : MimeUtility.unfold(unsubscribeHeader));
 			return new MailContent(sender, listId.find() ? listId.group(1).strip().toLowerCase(Locale.ROOT) : null,
-					message.getSubject(), part(message, "text/html"), part(message, "text/plain"));
+					message.getSubject(), part(message, "text/html"), part(message, "text/plain"),
+					unsubscribe.find() ? unsubscribe.group(1) : null);
 		}
 		catch (MessagingException | IOException e) {
 			throw new IllegalArgumentException("Not a readable mail", e);
