@@ -24,7 +24,7 @@ import tools.jackson.databind.JsonNode;
  */
 @Component
 @EnableConfigurationProperties(Stalwart.Properties.class)
-class Stalwart {
+public class Stalwart {
 
 	private static final List<String> USING = List.of("urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail",
 			"urn:stalwart:jmap");
@@ -156,6 +156,33 @@ class Stalwart {
 			}
 		}
 		return new Changes(state.path(1).path("state").asString(), emails, false);
+	}
+
+	/** The mail's raw RFC 5322 bytes. */
+	public byte[] download(String accountId, String blobId) {
+		return client.get().uri("/jmap/download/{account}/{blob}/m.eml", accountId, blobId).retrieve().body(byte[].class);
+	}
+
+	/** Moves the mail out of Inbox or Junk into the top-level mailbox {@code name}, creating it if needed. */
+	public void moveTo(String accountId, String emailId, String name) {
+		JsonNode created = call(List.of(List.of("Mailbox/set",
+				Map.of("accountId", accountId, "create", Map.of("m", Map.of("name", name))), "0")))
+			.path(0);
+		requireResponse(created, "Mailbox/set");
+		JsonNode mailbox = created.at("/1/created/m/id");
+		if (mailbox.isMissingNode()) {
+			mailbox = created.at("/1/notCreated/m/existingId");
+		}
+		if (mailbox.isMissingNode()) {
+			throw new IllegalStateException("Stalwart has no mailbox " + name + ": " + created);
+		}
+		JsonNode moved = call(List.of(List.of("Email/set", Map.of("accountId", accountId, "update",
+				Map.of(emailId, Map.of("mailboxIds", Map.of(mailbox.asString(), true)))), "0")))
+			.path(0);
+		requireResponse(moved, "Email/set");
+		if (moved.at("/1/updated").path(emailId).isMissingNode()) {
+			throw new IllegalStateException("Stalwart did not move " + emailId + ": " + moved);
+		}
 	}
 
 	private static Map<String, Object> emailGet(String accountId, String resultOf, String name, String path) {

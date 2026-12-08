@@ -21,6 +21,7 @@ const article = {
   url: "https://example.com/a",
   imageUrl: null,
   publishedAt: "2026-11-21T00:00:00Z",
+  ad: false,
   source: { kind: "rss", title: "Example" },
 };
 

@@ -100,6 +100,18 @@ public class StalwartAdmin {
 
 	/** Delivers a mail over plain SMTP, the way any sender on the internet would. */
 	public void deliver(String to, String from, String messageId, String listId, String subject) {
+		deliverRaw(to, from, "From: " + from + "\r\nTo: " + to + "\r\nSubject: " + subject + "\r\nMessage-ID: <"
+				+ messageId + ">\r\n" + (listId == null ? "" : "List-Id: " + listId + "\r\n")
+				+ "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello.\r\n");
+	}
+
+	/** Delivers a raw RFC 5322 mail (an .eml) over plain SMTP to {@code to}. */
+	public void deliverRaw(String to, String from, String eml) {
+		// SMTP DATA needs CRLF lines, and a line starting with "." doubled so it isn't read as the end.
+		String data = eml.replace("\r\n", "\n").replace("\n", "\r\n").replace("\r\n.", "\r\n..");
+		if (!data.endsWith("\r\n")) {
+			data += "\r\n";
+		}
 		try (Socket socket = new Socket(smtpHost(), smtpPort());
 				var in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
 				Writer out = new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)) {
@@ -110,9 +122,7 @@ public class StalwartAdmin {
 				out.flush();
 				reply(in, step[1]);
 			}
-			out.write("From: " + from + "\r\nTo: " + to + "\r\nSubject: " + subject + "\r\nMessage-ID: <" + messageId
-					+ ">\r\n" + (listId == null ? "" : "List-Id: " + listId + "\r\n")
-					+ "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello.\r\n.\r\n");
+			out.write(data + ".\r\n");
 			out.flush();
 			reply(in, "250");
 			out.write("QUIT\r\n");

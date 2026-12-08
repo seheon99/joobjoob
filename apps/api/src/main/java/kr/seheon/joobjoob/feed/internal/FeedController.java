@@ -16,8 +16,9 @@ class FeedController {
 	record Source(String kind, String title) {
 	}
 
+	/** {@code ad} marks an Ad, shown with the 광고 label. */
 	record FeedArticle(UUID id, String title, String summary, String url, String imageUrl, Instant publishedAt,
-			Source source) {
+			boolean ad, Source source) {
 	}
 
 	private final JdbcClient jdbc;
@@ -31,8 +32,8 @@ class FeedController {
 	@GetMapping("/v1/feed")
 	Map<String, List<FeedArticle>> feed(@AuthenticationPrincipal UUID user) {
 		List<FeedArticle> articles = jdbc.sql("""
-				select a.id, a.title, a.summary, a.url, a.image_url, a.published_at,
-				       o.snapshot_id is not null as rss, f.title as source_title
+				select a.id, a.title, a.summary, a.url, a.image_url, a.published_at, a.ad,
+				       o.snapshot_id is not null as rss, coalesce(f.title, a.source_title) as source_title
 				from user_article_states s
 				join articles a on a.id = s.article_id
 				left join lateral (
@@ -49,7 +50,7 @@ class FeedController {
 			.query((rs, row) -> new FeedArticle(rs.getObject("id", UUID.class), rs.getString("title"),
 					rs.getString("summary"), rs.getString("url"), rs.getString("image_url"),
 					rs.getTimestamp("published_at") == null ? null : rs.getTimestamp("published_at").toInstant(),
-					new Source(rs.getBoolean("rss") ? "rss" : "newsletter", rs.getString("source_title"))))
+					rs.getBoolean("ad"), new Source(rs.getBoolean("rss") ? "rss" : "newsletter", rs.getString("source_title"))))
 			.list();
 		return Map.of("articles", articles);
 	}

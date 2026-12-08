@@ -66,6 +66,46 @@ public class Articles {
 		}
 	}
 
+	/**
+	 * Records a letter's pieces as {@code recipient}'s private articles and makes each one Received. Every piece is
+	 * keyed by its index in the letter, so receiving the same mail again creates nothing new. All pieces share the
+	 * letter's received time; ids grow in insertion order, which keeps the letter's own order in the feed.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void receiveFromLetter(UUID recipient, UUID mail, Instant receivedAt, String sourceTitle,
+			String parserVersion, List<LetterArticle> articles) {
+		Timestamp received = Timestamp.from(receivedAt);
+		for (int index = 0; index < articles.size(); index++) {
+			LetterArticle article = articles.get(index);
+			String key = String.valueOf(index);
+			boolean known = jdbc.sql("select count(*) from article_occurrences where mail_id = ? and article_key = ?")
+				.params(mail, key)
+				.query(Integer.class)
+				.single() > 0;
+			if (known) {
+				continue;
+			}
+			UUID id = jdbc.sql("""
+					insert into articles (owner_id, title, summary, url, url_hash, published_at, ad, parser_version,
+					                      source_title)
+					values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
+					""")
+				.params(recipient, article.title(), article.summary(), article.url(), sha256(article.url()), received,
+						article.ad(), parserVersion, sourceTitle)
+				.query(UUID.class)
+				.single();
+			jdbc.sql("insert into article_occurrences (article_id, mail_id, article_key) values (?, ?, ?)")
+				.params(id, mail, key)
+				.update();
+			jdbc.sql("""
+					insert into user_article_states (user_id, article_id, url_hash, sort_at)
+					select ?, id, url_hash, ? from articles where id = ?
+					""")
+				.params(recipient, received, id)
+				.update();
+		}
+	}
+
 	private static byte[] sha256(String value) {
 		try {
 			return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));

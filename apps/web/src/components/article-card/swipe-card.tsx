@@ -5,6 +5,7 @@ import {
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/base/badge";
 import { gestureAction, SWIPE_TRIGGER } from "@/lib/gesture";
 import { vibrate } from "@/lib/haptic";
 import type { Article, Decision } from "@/lib/reader/types";
@@ -149,6 +150,7 @@ export function SwipeCard({
             {article.summary}
           </p>
           <div className="mt-auto flex flex-none items-baseline justify-between gap-3 pt-4 text-xs text-muted">
+            {article.ad && <Badge color="amber">광고</Badge>}
             <span className="min-w-0 flex-1 truncate font-semibold text-secondary">
               {article.source.title}
             </span>

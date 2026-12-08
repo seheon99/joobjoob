@@ -5,6 +5,8 @@ export type Article = {
   url: string;
   imageUrl: string | null;
   publishedAt: string | null;
+  /** An Ad from a letter's sponsor block, shown with the 광고 label. */
+  ad: boolean;
   source: { kind: string; title: string };
 };
 
