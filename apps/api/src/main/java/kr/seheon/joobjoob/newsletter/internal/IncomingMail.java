@@ -64,13 +64,13 @@ class IncomingMail {
 			mails.showInMailList(mail.mail());
 			return;
 		}
-		// Downloading stays outside the try: a Stalwart I/O error fails the sync, which retries.
+		// Downloading stays outside the try: a Stalwart I/O error leaves the event incomplete, republished on restart.
 		byte[] raw = mails.raw(mail.mail());
 		MailContent content;
 		try {
 			content = MailContent.parse(raw);
 		}
-		catch (IllegalArgumentException e) {
+		catch (RuntimeException e) {
 			// Mail that can't be decoded never will be, so the letter is as broken as one its parser can't read.
 			log.warn("Decoding {} failed", mail.messageId(), e);
 			parseFailed(source, mail);
