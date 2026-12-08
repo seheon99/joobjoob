@@ -34,8 +34,6 @@ joobjoob:
       url: ${STALWART_URL:}
       admin: ${STALWART_ADMIN:}
       domain: ${STALWART_DOMAIN:joobjoob.seheon.kr}
-      # Where Stalwart posts ingested mail, e.g. http://joobjoob-api:8080/internal/stalwart/events. Created at startup.
-      webhook-url: ${STALWART_WEBHOOK_URL:}
     # How often every account is synced, catching mail whose webhook was dropped.
     reconcile-interval: ${MAIL_RECONCILE_INTERVAL:PT15M}
 

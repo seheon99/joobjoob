@@ -51,8 +51,20 @@ services:
     - joobjoob-mail-etc:/etc/stalwart
     networks:
     - private-joobjoob-mail-net
+  # Applies apps/mail/plan.ndjson (domain, webhook) to Stalwart on every deploy, then exits.
+  joobjoob-mail-setup:
+    image: ghcr.io/seheon99/joobjoob-mail-setup@${JOOBJOOB_MAIL_SETUP_IMAGE_DIGEST}
+    restart: 'no'
+    # STALWART_URL=http://joobjoob-mail:8080, STALWART_USER=admin, STALWART_PASSWORD=<as in mail/.env>
+    env_file:
+    - ./mail-setup/.env
+    depends_on:
+      joobjoob-mail:
+        condition: service_healthy
+    networks:
+    - private-joobjoob-mail-net
 configs:
-  # With a config file present Stalwart skips its setup wizard; the API creates the domain and webhook.
+  # With a config file present Stalwart skips its setup wizard; everything else is in apps/mail/plan.ndjson.
   stalwart-config:
     content: '{"@type":"RocksDb","path":"/var/lib/stalwart/"}'
 networks:

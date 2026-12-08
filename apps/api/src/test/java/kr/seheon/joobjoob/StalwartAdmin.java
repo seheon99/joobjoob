@@ -8,9 +8,17 @@ import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.Network;
+import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.images.builder.ImageFromDockerfile;
+import org.testcontainers.images.builder.Transferable;
+import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 
 /** Talks to the test Stalwart as its recovery admin, the way an operator would. */
@@ -22,9 +30,19 @@ public class StalwartAdmin {
 
 	static final String RECOVERY_ADMIN = "admin:test-admin-password";
 
+	private static final String ALIAS = "stalwart";
+
+	/** The production plan image, built from {@code apps/mail} once per test run. */
+	private static final ImageFromDockerfile PLAN_IMAGE = new ImageFromDockerfile("joobjoob-mail-setup-test", false)
+		.withFileFromPath(".", Path.of("../mail"));
+
 	private final GenericContainer<?> container;
 
 	private final RestClient client;
+
+	public static StalwartAdmin of(GenericContainer<?> container) {
+		return new StalwartAdmin(container);
+	}
 
 	StalwartAdmin(GenericContainer<?> container) {
 		this.container = container;
@@ -33,6 +51,33 @@ public class StalwartAdmin {
 			.baseUrl(baseUrl())
 			.defaultHeaders(headers -> headers.setBasicAuth(admin[0], admin[1]))
 			.build();
+	}
+
+	/** A Stalwart pinned to {@link #RECOVERY_ADMIN} the way production is, on its own network. Not started. */
+	public static GenericContainer<?> container() {
+		return new GenericContainer<>(DockerImageName.parse("stalwartlabs/stalwart:v1.2.4"))
+			.withExposedPorts(SMTP_PORT, HTTP_PORT)
+			.withEnv("STALWART_RECOVERY_ADMIN", RECOVERY_ADMIN)
+			// With a config file present Stalwart skips its setup wizard and starts the mail services.
+			.withCopyToContainer(Transferable.of("{\"@type\":\"RocksDb\",\"path\":\"/var/lib/stalwart/\"}"),
+					"/etc/stalwart/config.json")
+			.withNetwork(Network.newNetwork())
+			.withNetworkAliases(ALIAS)
+			// Lets a webhook reach the app on the host (host.testcontainers.internal).
+			.withAccessToHost(true)
+			.waitingFor(Wait.forHttp("/healthz/ready").forPort(HTTP_PORT));
+	}
+
+	/** Runs the {@code apps/mail} image against this Stalwart, as a deploy does; fails when the plan does. */
+	public void applyPlan() {
+		String[] admin = RECOVERY_ADMIN.split(":");
+		try (var cli = new GenericContainer<>(PLAN_IMAGE).withNetwork(container.getNetwork())
+			.withEnv("STALWART_URL", "http://" + ALIAS + ":" + HTTP_PORT)
+			.withEnv("STALWART_USER", admin[0])
+			.withEnv("STALWART_PASSWORD", admin[1])
+			.withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(2)))) {
+			cli.start();
+		}
 	}
 
 	public String baseUrl() {
@@ -120,6 +165,18 @@ public class StalwartAdmin {
 			}
 		}
 		while (line.length() > 3 && line.charAt(3) == '-');
+	}
+
+	/** Makes Stalwart call {@code url} for every mail ingested into an Inbox or Junk. */
+	public void registerWebhook(String url) {
+		JsonNode responses = jmap("""
+				[["x:WebHook/set",{"create":{"w":{"url":"%s",
+				  "events":{"message-ingest.ham":true,"message-ingest.spam":true},"eventsPolicy":"include",
+				  "httpAuth":{"@type":"Unauthenticated"},"httpHeaders":{},"signatureKey":{"@type":"None"}}}},"0"],
+				 ["x:Action/set",{"create":{"a":{"@type":"ReloadSettings"}}},"1"]]""".formatted(url));
+		if (responses.at("/0/1/created/w/id").isMissingNode()) {
+			throw new IllegalStateException("Stalwart did not create the webhook: " + responses);
+		}
 	}
 
 	/** Sets the spam threshold: 100 delivers everything to the Inbox, -100 everything to Junk. */
