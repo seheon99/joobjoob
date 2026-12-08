@@ -175,16 +175,19 @@ CREATE TABLE user_article_states (
     sort_at timestamptz NOT NULL,
     state text NOT NULL DEFAULT 'received',
     read_at timestamptz,
+    -- Set by the server on Pick or Discard and cleared on Undo; the Library's Picked and Discarded lists sort by it.
+    decided_at timestamptz,
     -- Set by the server on each Pick, Discard, Undo or Read; guest merge compares it (so no trigger).
     changed_at timestamptz NOT NULL DEFAULT now(),
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, article_id),
     CONSTRAINT user_article_states_state_check CHECK (state IN ('received', 'picked', 'discarded')),
+    CONSTRAINT user_article_states_decided_at_check CHECK ((state = 'received') = (decided_at IS NULL)),
     CONSTRAINT user_article_states_url_hash_length CHECK (octet_length(url_hash) = 32)
 );
 CREATE INDEX user_article_states_user_url_hash_idx ON user_article_states (user_id, url_hash);
 CREATE INDEX user_article_states_user_state_sort_idx ON user_article_states (user_id, state, sort_at, article_id);
-CREATE INDEX user_article_states_user_state_changed_idx ON user_article_states (user_id, state, changed_at);
+CREATE INDEX user_article_states_user_state_decided_idx ON user_article_states (user_id, state, decided_at, article_id);
 CREATE INDEX user_article_states_article_id_idx ON user_article_states (article_id);
 
 -- Keep the ownership paths stable once subscriptions, occurrences or article states can reference them.
@@ -271,7 +274,7 @@ BEGIN
         WHERE id = NEW.article_id AND (owner_id IS NULL OR owner_id = NEW.user_id)
         FOR KEY SHARE
     ) THEN
-        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'Private articles can only be accessed by their owner.';
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'Private articles can only be accessed by their owner';
     END IF;
     RETURN NEW;
 END;
@@ -285,6 +288,6 @@ LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT uas.*
     FROM user_article_states uas
-    WHERE uas.user_id = target_user_id AND uas.state = 'picked'
-    ORDER BY uas.changed_at DESC, uas.article_id;
+    WHERE uas.user_id = target_user_id AND uas.state = 'picked' AND uas.read_at IS NULL
+    ORDER BY uas.decided_at DESC, uas.article_id;
 END;
