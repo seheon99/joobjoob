@@ -2,36 +2,31 @@
 import {
   ArchiveBoxIcon,
   ArrowUpIcon,
-  BookmarkIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { gestureAction, SWIPE_TRIGGER } from "@/lib/gesture";
 import { vibrate } from "@/lib/haptic";
-import type { Story } from "@/lib/reader/types";
-import { useReaderStore } from "@/stores/use-reader-store";
+import type { Article, Decision } from "@/lib/reader/types";
 import { SwipeHint } from "./swipe-hint";
 
 const DRAG_START = 10;
 const FLY_MS = 200;
 
-type Gesture = NonNullable<ReturnType<typeof gestureAction>>;
-
 export function SwipeCard({
-  story,
-  canDefer,
+  article,
+  canHold,
   onChoose,
 }: {
-  story: Story;
-  canDefer: boolean;
-  onChoose: (action: Gesture, id: string) => void;
+  article: Article;
+  canHold: boolean;
+  onChoose: (action: Decision, id: string) => void;
 }) {
   // Masking here keeps the last card from flying off and snapping back.
   const gesture = (x: number, y: number) => {
     const action = gestureAction(x, y);
-    return action === "defer" && !canDefer ? null : action;
+    return action === "hold" && !canHold ? null : action;
   };
-  const isCurrent = useReaderStore((s) => s.isCurrent);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{
     x: number;
@@ -44,7 +39,7 @@ export function SwipeCard({
   const armed = gesture(offset.x, offset.y);
   const horizontal = Math.abs(offset.x) > Math.abs(offset.y);
   useEffect(() => {
-    if (armed === "skip" || armed === "store") vibrate();
+    if (armed === "discard" || armed === "pick") vibrate();
   }, [armed]);
   const reveal = Math.min(
     Math.abs(horizontal ? offset.x : offset.y) / SWIPE_TRIGGER,
@@ -53,7 +48,7 @@ export function SwipeCard({
   const settling = !offset.x && !offset.y;
   function down(e: PointerEvent<HTMLElement>) {
     if (leaving || (e.pointerType === "mouse" && e.button !== 0)) return;
-    drag.current = { x: e.clientX, y: e.clientY, moved: false, id: story.id };
+    drag.current = { x: e.clientX, y: e.clientY, moved: false, id: article.id };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent<HTMLElement>) {
@@ -69,7 +64,7 @@ export function SwipeCard({
     const start = drag.current;
     if (!start) return;
     drag.current = null;
-    if (start.moved || cancel || !isCurrent(start.id)) {
+    if (start.moved || cancel) {
       suppress.current = true;
       setTimeout(() => {
         suppress.current = false;
@@ -95,7 +90,7 @@ export function SwipeCard({
         label="버리기"
         className="justify-end bg-red-500"
         opacity={offset.x < 0 ? reveal : 0}
-        armed={armed === "skip"}
+        armed={armed === "discard"}
         settling={settling}
       />
       <SwipeHint
@@ -103,25 +98,18 @@ export function SwipeCard({
         label="챙기기"
         className="justify-start bg-indigo-600"
         opacity={offset.x > 0 ? reveal : 0}
-        armed={armed === "store"}
+        armed={armed === "pick"}
         settling={settling}
       />
       <SwipeHint
         icon={<ArrowUpIcon />}
         label="보류하기"
-        className="items-end! justify-center pb-10 bg-yellow-400"
-        opacity={canDefer && !horizontal && offset.y < 0 ? reveal : 0}
-        armed={armed === "defer"}
+        className="items-end! justify-center bg-yellow-400 pb-10"
+        opacity={canHold && !horizontal && offset.y < 0 ? reveal : 0}
+        armed={armed === "hold"}
         settling={settling}
       />
-      <SwipeHint
-        icon={<BookmarkIcon />}
-        label="북마크"
-        className="items-start! justify-center pt-10 bg-secondary"
-        opacity={!horizontal && offset.y > 0 ? reveal : 0}
-        armed={armed === "save"}
-        settling={settling}
-      />
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the title link is the keyboard path to the original */}
       <article
         onPointerDown={down}
         onPointerMove={move}
@@ -139,13 +127,13 @@ export function SwipeCard({
         }`}
         onClick={() => {
           if (!suppress.current)
-            window.open(story.url, "_blank", "noopener,noreferrer");
+            window.open(article.url, "_blank", "noopener,noreferrer");
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col p-6">
           <h1 className="mt-3 mb-4 flex-none text-lg/[1.45] font-bold wrap-anywhere">
             <a
-              href={story.url}
+              href={article.url}
               target="_blank"
               rel="noopener noreferrer"
               draggable={false}
@@ -154,19 +142,19 @@ export function SwipeCard({
                 if (suppress.current) e.preventDefault();
               }}
             >
-              {story.title}
+              {article.title}
             </a>
           </h1>
-          <p className="text-base/[1.45] min-h-0 flex-1 overflow-hidden mask-b-from-70% font-medium wrap-anywhere text-secondary">
-            {story.description}
+          <p className="min-h-0 flex-1 overflow-hidden mask-b-from-70% text-base/[1.45] font-medium wrap-anywhere text-secondary">
+            {article.summary}
           </p>
           <div className="mt-auto flex flex-none items-baseline justify-between gap-3 pt-4 text-xs text-muted">
             <span className="min-w-0 flex-1 truncate font-semibold text-secondary">
-              {story.sourceTitle}
+              {article.source.title}
             </span>
             <time className="flex-none whitespace-nowrap">
-              {story.publishedAt
-                ? new Date(story.publishedAt).toLocaleDateString("ko-KR")
+              {article.publishedAt
+                ? new Date(article.publishedAt).toLocaleDateString("ko-KR")
                 : "날짜 정보 없음"}
             </time>
           </div>

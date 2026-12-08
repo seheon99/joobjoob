@@ -1,4 +1,4 @@
-import { StoryCard } from "@/components/story-card/story-card";
+import { ArticleCard } from "@/components/article-card/article-card";
 export default function Home() {
-  return <StoryCard />;
+  return <ArticleCard />;
 }

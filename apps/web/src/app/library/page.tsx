@@ -1,20 +1,16 @@
 "use client";
-import {
-  ArchiveBoxIcon,
-  BookmarkIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
+import { ArchiveBoxIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { Text } from "@/components/base/text";
 import { LibrarySection } from "@/components/library-section";
-import { libraryGroups } from "@/lib/reader/state/library-groups";
+import { useFeed } from "@/hooks/use-feed";
+import { libraryGroups } from "@/stores/reader-store";
 import { useReaderStore } from "@/stores/use-reader-store";
 
 export default function Library() {
-  const data = useReaderStore((s) => s.data);
-  const hydrated = useReaderStore((s) => s.hydrated);
-  if (!hydrated) return null;
-  const { bookmarked, stored, dropped } = libraryGroups(data);
-  if (!bookmarked.length && !stored.length && !dropped.length)
+  const { articles } = useFeed();
+  const decided = useReaderStore((s) => s.decided);
+  const { picked, discarded } = libraryGroups(articles, { decided, held: [] });
+  if (!picked.length && !discarded.length)
     return (
       <Text className="px-3 py-12 text-center text-muted!">
         아직 보관한 소식이 없어요.
@@ -22,16 +18,15 @@ export default function Library() {
     );
   return (
     <div className="flex flex-col gap-4 pb-2">
-      <LibrarySection title="북마크" Icon={BookmarkIcon} entries={bookmarked} />
       <LibrarySection
         title="챙긴 소식"
         Icon={ArchiveBoxIcon}
-        entries={stored}
+        entries={picked}
       />
       <LibrarySection
-        title="안 읽은 소식"
+        title="버린 소식"
         Icon={TrashIcon}
-        entries={dropped}
+        entries={discarded}
         compact
       />
     </div>

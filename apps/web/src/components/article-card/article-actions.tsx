@@ -3,29 +3,28 @@ import {
   ArchiveBoxIcon,
   ArrowUpIcon,
   ArrowUturnLeftIcon,
-  BookmarkIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/base/button";
-import type { Choice } from "@/lib/reader/types";
+import type { Decision } from "@/lib/reader/types";
 
 const actionButton =
   "min-h-12 w-full min-w-11 items-center! gap-0.5! rounded-2xl! border-line! bg-card p-[3px]! text-secondary! [--btn-icon:currentColor]!";
 
-export function StoryActions({
-  hasStory,
+export function ArticleActions({
+  hasArticle,
   canUndo,
-  canDefer,
+  canHold,
   onChoose,
   onUndo,
 }: {
-  hasStory: boolean;
+  hasArticle: boolean;
   canUndo: boolean;
-  canDefer: boolean;
-  onChoose: (action: Choice) => void;
+  canHold: boolean;
+  onChoose: (action: Decision) => void;
   onUndo: () => void;
 }) {
-  if (!hasStory)
+  if (!hasArticle)
     return (
       canUndo && (
         <div className="flex justify-center pt-3.5">
@@ -43,7 +42,7 @@ export function StoryActions({
   return (
     <fieldset
       aria-label="카드 선택"
-      className="grid min-w-0 grid-cols-[44px_minmax(0,1fr)_44px_minmax(0,1fr)_44px] gap-[5px] pt-3.5"
+      className="grid min-w-0 grid-cols-[44px_minmax(0,1fr)_44px_minmax(0,1fr)] gap-[5px] pt-3.5"
     >
       {[
         {
@@ -56,25 +55,20 @@ export function StoryActions({
           label: "버리기",
           icon: <TrashIcon />,
           visibleLabel: "버리기",
-          run: () => onChoose("skip"),
+          run: () => onChoose("discard"),
         },
         {
-          label: "큐 맨 뒤로 보류",
+          label: "피드 맨 뒤로 보류",
           icon: <ArrowUpIcon />,
-          disabled: !canDefer,
-          run: () => onChoose("defer"),
+          disabled: !canHold,
+          run: () => onChoose("hold"),
         },
         {
           label: "챙기기",
           icon: <ArchiveBoxIcon />,
           visibleLabel: "챙기기",
-          run: () => onChoose("store"),
-        },
-        {
-          label: "북마크",
-          icon: <BookmarkIcon />,
           primary: true,
-          run: () => onChoose("save"),
+          run: () => onChoose("pick"),
         },
       ].map((a) => (
         <Button

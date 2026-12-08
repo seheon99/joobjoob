@@ -1,32 +1,13 @@
-export type Source = {
-  url: string;
-  title: string;
-  lastFetchedAt: string | null;
-  excludedCount: number;
-};
-
-export type Story = {
+export type Article = {
   id: string;
-  sourceUrl: string;
-  sourceTitle: string;
   title: string;
-  description: string;
+  summary: string;
   url: string;
+  imageUrl: string | null;
   publishedAt: string | null;
+  source: { kind: string; title: string };
 };
 
-export type FeedResult = { source: Source; stories: Story[] };
+export type Decision = "pick" | "discard" | "hold";
 
-export type ReaderState = {
-  version: 1;
-  sources: Source[];
-  stories: Record<string, Story>;
-  queue: string[];
-  saved: Record<string, string>;
-  skipped: string[];
-  interests: Record<string, string>;
-};
-
-export type Choice = "skip" | "store" | "save" | "defer";
-
-export type LibraryEntry = { story: Story; at: string | null };
+export type LibraryEntry = { article: Article; at: string | null };
