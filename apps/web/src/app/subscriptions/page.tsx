@@ -7,7 +7,7 @@ import { Subheading } from "@/components/base/heading";
 import { Input } from "@/components/base/input";
 import { Text } from "@/components/base/text";
 import { useFeedMutate } from "@/hooks/use-feed-mutate";
-import { fetchFeed } from "@/lib/feed/fetch/fetch-feed";
+import { subscribeRss } from "@/lib/api/subscribe-rss";
 import { normalizeFeedUrl } from "@/lib/feed/url/normalize-feed-url";
 import { useReaderStore } from "@/stores/use-reader-store";
 
@@ -36,14 +36,19 @@ export default function Subscriptions() {
     setBusy(true);
     setFeedback("피드를 확인하고 있어요.");
     try {
-      const result = await fetchFeed(normalized);
-      await mutate(normalized, result, { revalidate: false });
-      merge(result);
+      const feed = await subscribeRss(normalized, window.localStorage);
+      // Until the web reads the feed from the server (#66), SourceSync still loads this source's articles locally.
+      merge({
+        source: { ...feed, lastFetchedAt: null, excludedCount: 0 },
+        stories: [],
+      });
       setUrl("");
       setFeedback("구독을 등록했어요.");
-    } catch {
+    } catch (cause) {
       setFeedback(
-        "출처를 추가하지 못했어요. RSS 주소를 확인하고 다시 시도해 주세요.",
+        cause instanceof Error
+          ? cause.message
+          : "출처를 추가하지 못했어요. RSS 주소를 확인하고 다시 시도해 주세요.",
       );
     } finally {
       setBusy(false);
@@ -76,10 +81,7 @@ export default function Subscriptions() {
             </Button>
           </div>
         </Field>
-        <Text
-          role="status"
-          className="pt-2 text-sm! text-muted! empty:hidden"
-        >
+        <Text role="status" className="pt-2 text-sm! text-muted! empty:hidden">
           {feedback}
         </Text>
       </form>
