@@ -142,23 +142,65 @@ public class Stalwart {
 		JsonNode state = call(List.of(List.of("Email/get", Map.of("accountId", accountId, "ids", List.of()), "0")))
 			.path(0);
 		requireResponse(state, "Email/get");
-		List<Email> emails = new ArrayList<>();
 		Map<String, Object> filter = Map.of("operator", "OR", "conditions",
 				mailboxIds.stream().map(id -> Map.of("inMailbox", id)).toList());
-		for (int position = 0;; position += PAGE) {
-			JsonNode responses = call(List.of(
-					List.of("Email/query",
-							Map.of("accountId", accountId, "filter", filter, "position", position, "limit", PAGE), "0"),
-					List.of("Email/get", emailGet(accountId, "0", "Email/query", "/ids"), "1")));
-			requireResponse(responses.path(0), "Email/query");
-			requireResponse(responses.path(1), "Email/get");
-			List<Email> page = emails(responses.path(1));
-			emails.addAll(page);
-			if (responses.at("/0/1/ids").size() < PAGE) {
-				break;
+		// Paging by position skips mail when the result changes between pages, so a changed queryState restarts it.
+		for (int attempt = 0; attempt < 3; attempt++) {
+			List<Email> emails = new ArrayList<>();
+			String queryState = null;
+			for (int position = 0;; position += PAGE) {
+				JsonNode responses = call(List.of(
+						List.of("Email/query",
+								Map.of("accountId", accountId, "filter", filter, "position", position, "limit", PAGE),
+								"0"),
+						List.of("Email/get", emailGet(accountId, "0", "Email/query", "/ids"), "1")));
+				requireResponse(responses.path(0), "Email/query");
+				requireResponse(responses.path(1), "Email/get");
+				String pageState = responses.at("/0/1/queryState").asString();
+				if (queryState != null && !queryState.equals(pageState)) {
+					emails = null;
+					break;
+				}
+				queryState = pageState;
+				emails.addAll(emails(responses.path(1)));
+				if (responses.at("/0/1/ids").size() < PAGE) {
+					break;
+				}
+			}
+			if (emails != null) {
+				return new Changes(state.path(1).path("state").asString(), emails, false);
 			}
 		}
-		return new Changes(state.path(1).path("state").asString(), emails, false);
+		throw new IllegalStateException("Stalwart's mail of " + accountId + " kept changing during a full resync");
+	}
+
+	/** The mail's first HTML and plain-text bodies, each null when absent; empty when Stalwart no longer has it. */
+	Optional<Body> body(String accountId, String emailId) {
+		JsonNode response = call(List.of(List.of("Email/get",
+				Map.of("accountId", accountId, "ids", List.of(emailId), "properties",
+						List.of("htmlBody", "textBody", "bodyValues"), "fetchHTMLBodyValues", true,
+						"fetchTextBodyValues", true),
+				"0")))
+			.path(0);
+		requireResponse(response, "Email/get");
+		JsonNode email = response.at("/1/list/0");
+		if (email.isMissingNode()) {
+			return Optional.empty();
+		}
+		return Optional.of(new Body(bodyValue(email, "htmlBody", "text/html"), bodyValue(email, "textBody", "text/plain")));
+	}
+
+	/** The value of the first part of {@code type} in the body list {@code property}; JMAP lists fallbacks there too. */
+	private static String bodyValue(JsonNode email, String property, String type) {
+		for (JsonNode part : email.path(property)) {
+			if (type.equals(part.path("type").asString(""))) {
+				return email.path("bodyValues").path(part.path("partId").asString()).path("value").asString(null);
+			}
+		}
+		return null;
+	}
+
+	record Body(String html, String text) {
 	}
 
 	/** The mail's raw RFC 5322 bytes. */

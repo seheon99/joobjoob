@@ -1,6 +1,6 @@
 package kr.seheon.joobjoob.mail.internal;
 
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -8,14 +8,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Runs account syncs in the background. Triggers for an account that already has a sync waiting are merged into it,
- * so a burst of triggers during a running sync leads to exactly one follow-up sync.
+ * Runs account syncs in the background, at most one per account at a time. Triggers that arrive while an account's
+ * sync is waiting or running are merged into exactly one follow-up sync, run by the same worker.
  */
 class MailSyncTrigger {
 
 	private static final Logger log = LoggerFactory.getLogger(MailSyncTrigger.class);
 
-	private final Set<String> waiting = ConcurrentHashMap.newKeySet();
+	/** Accounts with a sync waiting or running, each mapped to whether a trigger arrived since that sync started. */
+	private final Map<String, Boolean> dirty = new ConcurrentHashMap<>();
 
 	private final Consumer<String> sync;
 
@@ -27,10 +28,12 @@ class MailSyncTrigger {
 	}
 
 	void trigger(String accountId) {
-		if (waiting.add(accountId)) {
-			executor.execute(() -> {
-				// Leaving the waiting set before syncing lets a trigger that arrives mid-sync queue one follow-up.
-				waiting.remove(accountId);
+		if (dirty.merge(accountId, false, (running, ignored) -> true)) {
+			return;
+		}
+		executor.execute(() -> {
+			do {
+				dirty.put(accountId, false);
 				try {
 					sync.accept(accountId);
 				}
@@ -38,8 +41,10 @@ class MailSyncTrigger {
 					// The state token didn't advance, so the next trigger or reconciliation retries this mail.
 					log.warn("event=mail_sync_failed account={}", accountId, e);
 				}
-			});
-		}
+			}
+			// Leaves only when no trigger arrived during the sync; otherwise syncs once more.
+			while (!dirty.remove(accountId, false));
+		});
 	}
 
 }
