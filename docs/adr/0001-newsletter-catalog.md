@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Newsletters come only from an operator-curated catalog

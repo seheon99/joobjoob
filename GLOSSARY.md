@@ -67,7 +67,7 @@ Reversing the user's last Pick, Discard or Hold in the current session. Undoing 
 _UI_: 직전 선택 되돌리기
 
 **Read**:
-A mark the user sets by hand on a Picked article. Opening the original never sets it. It doesn't change the article's state.
+A mark the user sets by hand on a Picked article. Opening the original never sets it. It is independent of decisions: it doesn't change the article's state, and no decision or Undo clears it.
 _UI_: 읽은 소식 (list)
 _Avoid_: Opened, visited
 
@@ -108,7 +108,7 @@ A user signed in with Google or Apple.
 _Avoid_: Member, registered user
 
 **Guest merge**:
-Moving a Guest User's articles and decisions into an Account User when the guest links Google or Apple. For each article, the most recent change wins.
+Moving a Guest User's articles and decisions into an Account User when the guest links Google or Apple. For each article, the most recent change wins, where a change is a Pick, Discard, Undo or Read.
 _Avoid_: Migration, import
 
 **Operator**:
