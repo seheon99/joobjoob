@@ -97,6 +97,8 @@ class LetterProcessingTests {
 		stalwart.deliverRaw(user.address(), SENDER, letter("weekly-301@news.hada.io"));
 
 		await().during(Duration.ofSeconds(4)).atMost(WAIT).until(() -> feed(user).size() == 4);
+		await().atMost(WAIT).until(() -> inMailbox(user, "Processed") == 2);
+		assertThat(inMailbox(user, "Inbox")).isZero();
 	}
 
 	@Test

@@ -90,8 +90,27 @@ class MailSync {
 					email.id(), email.blobId(), email.listId())
 			.query(UUID.class)
 			.optional()
-			.ifPresent(mail -> events.publishEvent(new MailReceived(mail, address.user(), messageId, email.from(),
-					email.listId(), email.subject(), email.receivedAt(), accountId, email.id(), email.blobId())));
+			.ifPresentOrElse(mail -> events.publishEvent(new MailReceived(mail, address.user(), messageId, email.from(),
+					email.listId(), email.subject(), email.receivedAt(), accountId, email.id(), email.blobId())),
+					() -> fileRedelivered(address, accountId, email, messageId));
+	}
+
+	/**
+	 * A second copy of a recorded mail follows the first one's outcome; it is never processed again on its own.
+	 */
+	// shortcut: a copy arriving while the first is still pending stays in Inbox; the operator can reprocess it.
+	private void fileRedelivered(Address address, String accountId, Stalwart.Email email, String messageId) {
+		String status = jdbc
+			.sql("select processing_status from mails where personal_address_id = ? and message_id = ?")
+			.params(address.id(), messageId)
+			.query(String.class)
+			.single();
+		switch (status) {
+			case "parsed" -> stalwart.moveTo(accountId, email.id(), "Processed");
+			case "failed" -> stalwart.moveTo(accountId, email.id(), "Failed");
+			default -> {
+			}
+		}
 	}
 
 	private record Address(UUID id, UUID user, String state) {
