@@ -91,7 +91,7 @@ class ApiApplicationTests {
 	@Test
 	void newsletterOccurrencesStayPrivateAndNewslettersAreCatalogIds() {
 		UUID owner = insertId("insert into users (linked_at) values (now())");
-		UUID address = insertId("insert into personal_addresses (user_id, handle) values (?, 'test-owner')", owner);
+		UUID address = insertId("insert into personal_addresses (user_id, handle, stalwart_account_id) values (?, 'test-owners', 'b')", owner);
 		assertThat(jdbc.queryForObject("select to_regclass('newsletters') is null", Boolean.class)).isTrue();
 		jdbc.update("insert into newsletter_subscriptions (user_id, newsletter_id) values (?, 'example-weekly')", owner);
 		UUID mail = insertId("""

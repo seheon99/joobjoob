@@ -39,7 +39,12 @@ declare global {
 }
 
 /** Google/Apple sign-in for guests and logout for Account Users; buttons appear only when client IDs are set. */
-export function AccountSection() {
+export function AccountSection({
+  onChange,
+}: {
+  /** Called after signing in or out, so sections that depend on the account reload. */
+  onChange?: () => void;
+}) {
   const [linked, setLinked] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState("");
   const googleButton = useRef<HTMLDivElement>(null);
@@ -56,6 +61,7 @@ export function AccountSection() {
       await action();
       setLinked(next);
       setFeedback("");
+      onChange?.();
     } catch {
       setFeedback(next ? "로그인하지 못했어요." : "로그아웃하지 못했어요.");
     }

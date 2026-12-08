@@ -1,6 +1,7 @@
 "use client";
 import { type FormEvent, useState } from "react";
 import { AccountSection } from "@/components/account-section";
+import { AddressSection } from "@/components/address-section";
 import { Avatar } from "@/components/base/avatar";
 import { Button } from "@/components/base/button";
 import { Field, Label } from "@/components/base/fieldset";
@@ -20,6 +21,7 @@ export default function Subscriptions() {
   const [url, setUrl] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
+  const [account, setAccount] = useState(0);
 
   async function register(event: FormEvent) {
     event.preventDefault();
@@ -144,7 +146,8 @@ export default function Subscriptions() {
           </ul>
         )}
       </section>
-      <AccountSection />
+      <AddressSection key={account} />
+      <AccountSection onChange={() => setAccount((n) => n + 1)} />
     </section>
   );
 }
