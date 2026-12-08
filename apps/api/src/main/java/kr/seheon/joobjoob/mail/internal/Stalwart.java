@@ -1,11 +1,16 @@
 package kr.seheon.joobjoob.mail.internal;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
@@ -23,6 +28,10 @@ class Stalwart {
 
 	private static final List<String> USING = List.of("urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail",
 			"urn:stalwart:jmap");
+
+	private static final int PAGE = 256;
+
+	private static final Pattern LIST_ID = Pattern.compile("<([^>]+)>");
 
 	private final Properties properties;
 
@@ -84,6 +93,102 @@ class Stalwart {
 			}
 		}
 		return taken;
+	}
+
+	/** The ids of the account's Inbox and Junk mailboxes, found by role. */
+	Set<String> inboxAndJunk(String accountId) {
+		JsonNode response = call(List.of(List.of("Mailbox/get",
+				Map.of("accountId", accountId, "properties", List.of("id", "role")), "0")))
+			.path(0);
+		requireResponse(response, "Mailbox/get");
+		Set<String> ids = new HashSet<>();
+		for (JsonNode mailbox : response.path(1).path("list")) {
+			String role = mailbox.path("role").asString("");
+			if (role.equals("inbox") || role.equals("junk")) {
+				ids.add(mailbox.path("id").asString());
+			}
+		}
+		return ids;
+	}
+
+	/**
+	 * Mail created or changed since {@code sinceState}, or empty when Stalwart can't compute changes from it (an
+	 * expired or unknown state), in which case the caller resyncs fully.
+	 */
+	Optional<Changes> changes(String accountId, String sinceState) {
+		JsonNode responses = call(List.of(
+				List.of("Email/changes", Map.of("accountId", accountId, "sinceState", sinceState, "maxChanges", PAGE),
+						"0"),
+				List.of("Email/get", emailGet(accountId, "0", "Email/changes", "/created"), "1"),
+				List.of("Email/get", emailGet(accountId, "0", "Email/changes", "/updated"), "2")));
+		JsonNode result = responses.path(0);
+		if (!"Email/changes".equals(result.path(0).asString())) {
+			return Optional.empty();
+		}
+		requireResponse(responses.path(1), "Email/get");
+		requireResponse(responses.path(2), "Email/get");
+		List<Email> emails = new ArrayList<>(emails(responses.path(1)));
+		emails.addAll(emails(responses.path(2)));
+		return Optional.of(new Changes(result.path(1).path("newState").asString(), emails,
+				result.path(1).path("hasMoreChanges").asBoolean()));
+	}
+
+	/** Every mail now in {@code mailboxIds}, and the state to continue from with {@link #changes}. */
+	Changes everything(String accountId, Set<String> mailboxIds) {
+		// The state is read first, so mail arriving during the resync shows up again in the next changes.
+		JsonNode state = call(List.of(List.of("Email/get", Map.of("accountId", accountId, "ids", List.of()), "0")))
+			.path(0);
+		requireResponse(state, "Email/get");
+		List<Email> emails = new ArrayList<>();
+		Map<String, Object> filter = Map.of("operator", "OR", "conditions",
+				mailboxIds.stream().map(id -> Map.of("inMailbox", id)).toList());
+		for (int position = 0;; position += PAGE) {
+			JsonNode responses = call(List.of(
+					List.of("Email/query",
+							Map.of("accountId", accountId, "filter", filter, "position", position, "limit", PAGE), "0"),
+					List.of("Email/get", emailGet(accountId, "0", "Email/query", "/ids"), "1")));
+			requireResponse(responses.path(0), "Email/query");
+			requireResponse(responses.path(1), "Email/get");
+			List<Email> page = emails(responses.path(1));
+			emails.addAll(page);
+			if (responses.at("/0/1/ids").size() < PAGE) {
+				break;
+			}
+		}
+		return new Changes(state.path(1).path("state").asString(), emails, false);
+	}
+
+	private static Map<String, Object> emailGet(String accountId, String resultOf, String name, String path) {
+		return Map.of("accountId", accountId, "#ids", Map.of("resultOf", resultOf, "name", name, "path", path),
+				"properties", List.of("id", "blobId", "mailboxIds", "messageId", "from", "subject", "receivedAt",
+						"header:List-Id:asText"));
+	}
+
+	private static List<Email> emails(JsonNode response) {
+		List<Email> emails = new ArrayList<>();
+		for (JsonNode email : response.path(1).path("list")) {
+			Matcher listId = LIST_ID.matcher(email.path("header:List-Id:asText").asString(""));
+			emails.add(new Email(email.path("id").asString(), email.path("blobId").asString(),
+					email.path("mailboxIds").propertyNames(),
+					email.at("/messageId/0").isString() ? email.at("/messageId/0").asString() : null,
+					email.at("/from/0/email").asString(""), email.path("subject").asString(null),
+					Instant.parse(email.path("receivedAt").asString()),
+					listId.find() ? listId.group(1).strip().toLowerCase(Locale.ROOT) : null));
+		}
+		return emails;
+	}
+
+	private static void requireResponse(JsonNode response, String method) {
+		if (!method.equals(response.path(0).asString())) {
+			throw new IllegalStateException("Stalwart " + method + " failed: " + response);
+		}
+	}
+
+	record Email(String id, String blobId, Collection<String> mailboxIds, String messageId, String from,
+			String subject, Instant receivedAt, String listId) {
+	}
+
+	record Changes(String newState, List<Email> emails, boolean hasMore) {
 	}
 
 	private JsonNode call(List<?> methodCalls) {

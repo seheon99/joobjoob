@@ -1,5 +1,13 @@
 package kr.seheon.joobjoob;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
+import java.io.Writer;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
@@ -88,6 +96,58 @@ public class StalwartAdmin {
 				.asString();
 		}
 		return apiKey;
+	}
+
+	/** Delivers a mail over plain SMTP, the way any sender on the internet would. */
+	public void deliver(String to, String from, String messageId, String listId, String subject) {
+		try (Socket socket = new Socket(smtpHost(), smtpPort());
+				var in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+				Writer out = new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)) {
+			reply(in, "220");
+			for (String[] step : new String[][] { { "EHLO test.local", "250" }, { "MAIL FROM:<" + from + ">", "250" },
+					{ "RCPT TO:<" + to + ">", "250" }, { "DATA", "354" } }) {
+				out.write(step[0] + "\r\n");
+				out.flush();
+				reply(in, step[1]);
+			}
+			out.write("From: " + from + "\r\nTo: " + to + "\r\nSubject: " + subject + "\r\nMessage-ID: <" + messageId
+					+ ">\r\n" + (listId == null ? "" : "List-Id: " + listId + "\r\n")
+					+ "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello.\r\n.\r\n");
+			out.flush();
+			reply(in, "250");
+			out.write("QUIT\r\n");
+			out.flush();
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	private static void reply(BufferedReader in, String code) throws IOException {
+		String line;
+		do {
+			line = in.readLine();
+			if (line == null || !line.startsWith(code)) {
+				throw new IllegalStateException("SMTP expected " + code + " but got " + line);
+			}
+		}
+		while (line.length() > 3 && line.charAt(3) == '-');
+	}
+
+	/** Sets the spam threshold: 100 delivers everything to the Inbox, -100 everything to Junk. */
+	public void spamScore(int score) {
+		jmap("""
+				[["x:SpamSettings/set",{"update":{"singleton":{"scoreSpam":%d}}},"0"],
+				 ["x:Action/set",{"create":{"a":{"@type":"ReloadSettings"}}},"1"]]""".formatted(score));
+	}
+
+	/** Makes Stalwart call {@code url} for every mail ingested into an Inbox or Junk. */
+	public void registerWebhook(String url) {
+		created(jmap("""
+				[["x:WebHook/set",{"create":{"w":{"url":"%s",
+				  "events":{"message-ingest.ham":true,"message-ingest.spam":true},"eventsPolicy":"include",
+				  "httpAuth":{"@type":"Unauthenticated"},"httpHeaders":{},"signatureKey":{"@type":"None"}}}},"0"],
+				 ["x:Action/set",{"create":{"a":{"@type":"ReloadSettings"}}},"1"]]""".formatted(url)), "w");
 	}
 
 	private static String created(JsonNode responses, String key) {

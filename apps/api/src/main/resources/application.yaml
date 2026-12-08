@@ -34,6 +34,8 @@ joobjoob:
       url: ${STALWART_URL:}
       api-key: ${STALWART_API_KEY:}
       domain: ${STALWART_DOMAIN:joobjoob.seheon.kr}
+    # How often every account is synced, catching mail whose webhook was dropped.
+    reconcile-interval: ${MAIL_RECONCILE_INTERVAL:PT15M}
 
 management:
   endpoints:

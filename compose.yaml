@@ -15,7 +15,8 @@ services:
         condition: service_healthy
     networks:
     - public-traefik-net
-    - private-joobjoob-net
+    - private-joobjoob-database-net
+    - private-joobjoob-mail-net
   joobjoob-database:
     image: postgres:18
     restart: unless-stopped
@@ -31,7 +32,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-    - private-joobjoob-net
+    - private-joobjoob-database-net
   joobjoob-mail:
     image: stalwartlabs/stalwart:v1
     init: true
@@ -42,10 +43,13 @@ services:
     volumes:
     - joobjoob-mail-data:/var/lib/stalwart
     - joobjoob-mail-etc:/etc/stalwart
+    networks:
+    - private-joobjoob-mail-net
 networks:
   public-traefik-net:
     external: true
-  private-joobjoob-net: null
+  private-joobjoob-database-net: null
+  private-joobjoob-mail-net: null
 volumes:
   joobjoob-database-data:
     external: true

@@ -1,8 +1,11 @@
 package kr.seheon.joobjoob;
 
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.web.server.context.WebServerInitializedEvent;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
+import org.testcontainers.Testcontainers;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
@@ -34,6 +37,16 @@ public class StalwartTestConfiguration {
 	@Bean
 	public StalwartAdmin stalwartAdmin(GenericContainer<?> stalwartContainer) {
 		return new StalwartAdmin(stalwartContainer, DOMAIN);
+	}
+
+	/** Once the app listens, points Stalwart's ingest webhook at its {@code /internal} endpoint. */
+	@Bean
+	ApplicationListener<WebServerInitializedEvent> stalwartWebhook(StalwartAdmin stalwartAdmin) {
+		return event -> {
+			int port = event.getWebServer().getPort();
+			Testcontainers.exposeHostPorts(port);
+			stalwartAdmin.registerWebhook("http://host.testcontainers.internal:" + port + "/internal/stalwart/events");
+		};
 	}
 
 	@Bean

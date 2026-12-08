@@ -9,6 +9,7 @@ import { Field, Label } from "@/components/base/fieldset";
 import { Subheading } from "@/components/base/heading";
 import { Input } from "@/components/base/input";
 import { Text } from "@/components/base/text";
+import { MailSection } from "@/components/mail-section";
 import { FEED_KEY, useFeed } from "@/hooks/use-feed";
 import { subscribeRss } from "@/lib/api/subscribe-rss";
 
@@ -98,6 +99,7 @@ export default function Subscriptions() {
         )}
       </section>
       <AddressSection key={account} />
+      <MailSection key={`mail-${account}`} />
       <AccountSection onChange={() => setAccount((n) => n + 1)} />
     </section>
   );
