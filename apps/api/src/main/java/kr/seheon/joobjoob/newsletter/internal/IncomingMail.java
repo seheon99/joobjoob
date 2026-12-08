@@ -31,10 +31,13 @@ class IncomingMail {
 
 	private final Articles articles;
 
-	IncomingMail(Mails mails, Newsletters newsletters, Articles articles) {
+	private final Subscriptions subscriptions;
+
+	IncomingMail(Mails mails, Newsletters newsletters, Articles articles, Subscriptions subscriptions) {
 		this.mails = mails;
 		this.newsletters = newsletters;
 		this.articles = articles;
+		this.subscriptions = subscriptions;
 	}
 
 	@ApplicationModuleListener
@@ -62,8 +65,11 @@ class IncomingMail {
 			return;
 		}
 		MailContent content = MailContent.parse(mails.raw(mail.mail()));
-		// shortcut: confirmations wait in the mail list until #71 confirms them.
-		if (source.isConfirmation(content) || source.isNotALetter(content)) {
+		if (source.isConfirmation(content)) {
+			confirm(source, content, mail);
+			return;
+		}
+		if (source.isNotALetter(content)) {
 			mails.showInMailList(mail.mail());
 			return;
 		}
@@ -77,6 +83,28 @@ class IncomingMail {
 		articles.receiveFromLetter(mail.user(), mail.mail(), mail.receivedAt(), source.name(), source.parserVersion(),
 				pieces, rewrite);
 		mails.markParsed(mail.mail(), source.id());
+		subscriptions.letterParsed(mail.user(), source.id());
+	}
+
+	/** A confirmed mail is done with (Processed); one that couldn't be confirmed needs the user, from the mail list. */
+	private void confirm(NewsletterSource source, MailContent content, MailReceived mail) {
+		String error;
+		try {
+			error = source.confirm(content) ? null : "No confirm link joobjoob may follow";
+		}
+		catch (RuntimeException e) {
+			log.warn("Confirming {} for {} failed", mail.messageId(), source.id(), e);
+			error = "Following the confirm link failed";
+		}
+		if (error == null) {
+			// "parsed" here means handled: the confirmation needs nothing more and leaves Inbox.
+			mails.markParsed(mail.mail(), source.id());
+			subscriptions.confirmed(mail.user(), source.id());
+		}
+		else {
+			mails.showInMailList(mail.mail());
+			subscriptions.confirmationFailed(mail.user(), source.id(), error);
+		}
 	}
 
 	/** A parser that throws is as broken as one that finds nothing: the letter goes to Failed either way. */
