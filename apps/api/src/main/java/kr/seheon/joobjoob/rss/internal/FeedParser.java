@@ -33,6 +33,7 @@ final class FeedParser {
 	private FeedParser() {
 	}
 
+	// shortcut: the encoding comes from the BOM or XML declaration only, not the HTTP charset the web honours; pass it in if feeds mis-decode.
 	static ParsedFeed parse(byte[] body, String baseUrl) {
 		Element root;
 		try {

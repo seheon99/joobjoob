@@ -25,6 +25,7 @@ final class FeedUrls {
 	}
 
 	/** Returns the URL without its fragment, or throws if it isn't a plain public http(s) URL. */
+	// shortcut: java.net.URI has no host for IDN or underscore hostnames, so those feeds are rejected; convert with IDN.toASCII if users hit it.
 	static String normalize(String value) {
 		try {
 			if (value.length() > 2048) {

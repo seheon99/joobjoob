@@ -14,6 +14,8 @@ import kr.seheon.joobjoob.TestcontainersConfiguration;
 import org.apache.hc.client5.http.DnsResolver;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -42,6 +44,9 @@ class RssSubscriptionTests {
 	@LocalServerPort
 	int port;
 
+	@Autowired
+	JdbcTemplate jdbc;
+
 	@AfterAll
 	static void stopStub() {
 		STUB.stop(0);
@@ -67,9 +72,34 @@ class RssSubscriptionTests {
 		subscribe(reader, "http://feed.test/feed.xml");
 		assertThat(feed(reader)).hasSize(2);
 
-		subscribe(other, "http://feed.test/moved");
+		subscribe(other, "http://feed.test/feed.xml");
 		assertThat(feed(other)).extracting(a -> a.get("title")).containsExactly("Newer", "Older");
 		assertThat(feed(reader)).hasSize(2);
+
+		String follower = issueToken();
+		subscribe(follower, "http://feed.test/moved");
+		assertThat(feed(follower)).extracting(a -> a.get("url"))
+			.containsExactly("http://feed.test/newer", "https://example.org/older");
+	}
+
+	@Test
+	void catalogFeedArticlesAreSharedNotDuplicated() {
+		jdbc.update("insert into rss_feeds (title, feed_url) values ('Catalog', 'http://feed.test/catalog.xml')");
+		Integer shared = sharedArticles();
+		String first = issueToken();
+		String second = issueToken();
+
+		subscribe(first, "http://feed.test/catalog.xml");
+		subscribe(second, "http://feed.test/catalog.xml");
+		subscribe(second, "http://feed.test/catalog.xml");
+
+		assertThat(feed(first)).hasSize(2);
+		assertThat(feed(second)).hasSize(2);
+		assertThat(sharedArticles()).isEqualTo(shared + 2);
+	}
+
+	private Integer sharedArticles() {
+		return jdbc.queryForObject("select count(*) from articles where owner_id is null", Integer.class);
 	}
 
 	@Test
@@ -82,6 +112,14 @@ class RssSubscriptionTests {
 			assertThat(subscribeStatus(reader, url)).as(url).isEqualTo(400);
 		}
 		assertThat(feed(reader)).isEmpty();
+		String detail = client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", "http://127.0.0.1/feed.xml"))
+			.exchange((req, res) -> res.bodyTo(new ParameterizedTypeReference<Map<String, Object>>() {}))
+			.get("detail")
+			.toString();
+		assertThat(detail).isEqualTo("올바른 HTTP 또는 HTTPS 피드 주소를 입력해 주세요.");
 	}
 
 	@Test
@@ -143,7 +181,7 @@ class RssSubscriptionTests {
 					default -> null;
 				};
 				byte[] body = switch (path) {
-					case "/feed.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
+					case "/feed.xml", "/catalog.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
 					case "/not-a-feed" -> "<html><body>hello</body></html>".getBytes(StandardCharsets.UTF_8);
 					default -> new byte[0];
 				};
