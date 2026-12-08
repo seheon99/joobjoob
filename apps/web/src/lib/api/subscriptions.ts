@@ -18,8 +18,38 @@ export type NewsletterSubscription = {
   signup: CatalogNewsletter["signup"];
 };
 
-/** One item of the subscription list; newsletter requests join it as their own kind. */
-export type SubscriptionListItem = NewsletterSubscription;
+/** A request for a newsletter outside the catalog; `newsletterId`/`name` point at the catalog entry once ADDED. */
+export type NewsletterRequest = {
+  kind: "REQUEST";
+  id: string;
+  nameOrUrl: string;
+  status: "REQUESTED" | "ADDED" | "DECLINED";
+  newsletterId: string | null;
+  name: string | null;
+  reason: string | null;
+};
+
+/** One item of the subscription list. */
+export type SubscriptionListItem = NewsletterSubscription | NewsletterRequest;
+
+export async function createNewsletterRequest(
+  nameOrUrl: string,
+  storage: ApiStorage,
+): Promise<NewsletterRequest> {
+  const response = await apiFetch("/v1/newsletter-requests", storage, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nameOrUrl }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new Error(
+      typeof body?.detail === "string"
+        ? body.detail
+        : "뉴스레터를 요청하지 못했어요.",
+    );
+  return body;
+}
 
 export async function getSubscriptions(
   storage: ApiStorage,

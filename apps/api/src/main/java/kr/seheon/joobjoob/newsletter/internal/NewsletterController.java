@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -51,6 +52,17 @@ class NewsletterController {
 			String unsubscribeUrl, List<Action> actions, Signup signup) {
 	}
 
+	/**
+	 * A newsletter request in the subscription list. {@code newsletterId} and {@code name} point at the catalog entry
+	 * once ADDED; {@code reason} is the operator's optional note on DECLINED.
+	 */
+	record RequestItem(String kind, UUID id, String nameOrUrl, Requests.Status status, String newsletterId,
+			String name, String reason) {
+	}
+
+	record NewRequest(String nameOrUrl) {
+	}
+
 	enum Action {
 
 		RETRY, UNSUBSCRIBE
@@ -65,11 +77,15 @@ class NewsletterController {
 
 	private final Users users;
 
-	NewsletterController(Newsletters newsletters, Subscriptions subscriptions, Addresses addresses, Users users) {
+	private final Requests requests;
+
+	NewsletterController(Newsletters newsletters, Subscriptions subscriptions, Addresses addresses, Users users,
+			Requests requests) {
 		this.newsletters = newsletters;
 		this.subscriptions = subscriptions;
 		this.addresses = addresses;
 		this.users = users;
+		this.requests = requests;
 	}
 
 	@GetMapping("/v1/newsletters")
@@ -119,8 +135,22 @@ class NewsletterController {
 			.flatMap(s -> newsletters.byId(s.getKey()).map(source -> item(source, s.getValue(), address)).stream())
 			.sorted(Comparator.comparing(Item::name))
 			.toList());
-		// #73: the user's newsletter requests join this same list as their own kind.
+		requests.of(user).forEach(r -> items.add(requestItem(r)));
 		return Map.of("subscriptions", items);
+	}
+
+	/** Asks the operator for a newsletter that isn't in the catalog, by name or URL. */
+	@PostMapping("/v1/newsletter-requests")
+	@ResponseStatus(HttpStatus.CREATED)
+	RequestItem request(@AuthenticationPrincipal UUID user, @RequestBody NewRequest request) {
+		if (!users.isAccountUser(user)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "뉴스레터를 요청하려면 계정을 연결해 주세요.");
+		}
+		String nameOrUrl = request.nameOrUrl() == null ? "" : request.nameOrUrl().strip();
+		if (nameOrUrl.isEmpty() || nameOrUrl.length() > 500) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "뉴스레터 이름이나 주소를 500자 이내로 적어 주세요.");
+		}
+		return requestItem(requests.create(user, nameOrUrl));
 	}
 
 	/** Marks a subscription unsubscribed after the user opened its unsubscribe link. */
@@ -131,6 +161,12 @@ class NewsletterController {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독하지 않은 뉴스레터예요.");
 		}
 		return item(source, subscriptions.of(user).get(newsletterId), addresses.of(user).orElse(null));
+	}
+
+	private RequestItem requestItem(Requests.Request r) {
+		String name = r.newsletterId() == null ? null
+				: newsletters.byId(r.newsletterId()).map(NewsletterSource::name).orElse(null);
+		return new RequestItem("REQUEST", r.id(), r.nameOrUrl(), r.status(), r.newsletterId(), name, r.reason());
 	}
 
 	private static Item item(NewsletterSource source, Subscription subscription, Addresses.Address address) {

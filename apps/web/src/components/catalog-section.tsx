@@ -60,7 +60,11 @@ export function CatalogSection() {
       </Subheading>
       <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
         {newsletters.map((newsletter) => (
-          <li key={newsletter.id} className="flex flex-col gap-2 px-4 py-3.5">
+          <li
+            key={newsletter.id}
+            id={`newsletter-${newsletter.id}`}
+            className="flex flex-col gap-2 px-4 py-3.5"
+          >
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <strong className="block truncate text-base text-foreground">

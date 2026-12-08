@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 import { TOKEN_KEY } from "./get-guest-token";
 import {
+  createNewsletterRequest,
   getSubscriptions,
   markUnsubscribed,
+  type NewsletterRequest,
   type NewsletterSubscription,
 } from "./subscriptions";
 
@@ -60,5 +62,40 @@ test("marking unsubscribed posts to the subscription and returns it updated", as
   assert.equal(init?.method, "POST");
   await assert.rejects(markUnsubscribed("weekly", storage), {
     message: "구독하지 않은 뉴스레터예요.",
+  });
+});
+
+test("a newsletter request is posted by name or URL and returned as REQUESTED", async () => {
+  const created: NewsletterRequest = {
+    kind: "REQUEST",
+    id: "0193a000-0000-7000-8000-000000000001",
+    nameOrUrl: "https://letter.test",
+    status: "REQUESTED",
+    newsletterId: null,
+    name: null,
+    reason: null,
+  };
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(created, { status: 201 }))
+    .mockResolvedValueOnce(
+      Response.json(
+        { detail: "뉴스레터를 요청하려면 계정을 연결해 주세요." },
+        { status: 403 },
+      ),
+    );
+
+  assert.deepEqual(
+    await createNewsletterRequest("https://letter.test", storage),
+    created,
+  );
+  const [path, init] = fetchMock.mock.calls[0];
+  assert.equal(path, "/v1/newsletter-requests");
+  assert.equal(init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(init?.body)), {
+    nameOrUrl: "https://letter.test",
+  });
+  await assert.rejects(createNewsletterRequest("Letter", storage), {
+    message: "뉴스레터를 요청하려면 계정을 연결해 주세요.",
   });
 });
