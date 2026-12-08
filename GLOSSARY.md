@@ -67,7 +67,7 @@ Reversing the user's last Pick, Discard or Hold in the current session. Undoing 
 _UI_: 직전 선택 되돌리기
 
 **Read**:
-A mark the user sets by hand on a Picked article. Opening the original never sets it. It doesn't change the article's state.
+A mark the user sets by hand on a Picked article. Opening the original never sets it. It is independent of decisions: it doesn't change the article's state, and no decision or Undo clears it.
 _UI_: 읽은 소식 (list)
 _Avoid_: Opened, visited
 
