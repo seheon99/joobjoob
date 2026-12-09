@@ -22,8 +22,8 @@ class SecurityConfiguration {
 				.requestMatchers(HttpMethod.POST, "/v1/guest-tokens").permitAll()
 				.requestMatchers("/v1/**").authenticated()
 				.anyRequest().permitAll())
-			// Keep CSRF enabled by default; ignore token-only API routes.
-			.csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**"))
+			// Keep CSRF enabled by default; ignore token-only API routes and Stalwart's server-to-server calls.
+			.csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**", "/internal/**"))
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 			.addFilterBefore(new BearerTokenFilter(sessions), UsernamePasswordAuthenticationFilter.class)
