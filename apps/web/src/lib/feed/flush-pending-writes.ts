@@ -1,5 +1,6 @@
 import { articleStateRequest } from "@/lib/api/article-state-request";
-import { TOKEN_KEY } from "@/lib/api/get-guest-token";
+import { authorize } from "@/lib/api/authorize";
+import { storedToken } from "@/lib/api/stored-token";
 import { pendingWrites } from "./pending-writes";
 
 /**
@@ -8,12 +9,13 @@ import { pendingWrites } from "./pending-writes";
  * Best effort: whatever doesn't land is lost.
  */
 export function flushPendingWrites() {
-  const token = window.localStorage.getItem(TOKEN_KEY);
+  // Read synchronously: the page may be gone before an awaited token arrives.
+  const token = storedToken(window.localStorage);
   if (!token) return;
   for (const { articleId, state } of pendingWrites) {
     const { path, init } = articleStateRequest(articleId, state);
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${token}`);
-    void fetch(path, { ...init, headers, keepalive: true }).catch(() => {});
+    void fetch(path, { ...authorize(init, token), keepalive: true }).catch(
+      () => {},
+    );
   }
 }
