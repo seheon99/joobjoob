@@ -2,14 +2,12 @@
 import { ArchiveBoxIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { Text } from "@/components/base/text";
 import { LibrarySection } from "@/components/library-section";
-import { useFeed } from "@/hooks/use-feed";
 import { libraryGroups } from "@/stores/library-groups";
 import { useReaderStore } from "@/stores/use-reader-store";
 
 export default function Library() {
-  const { articles } = useFeed();
   const decided = useReaderStore((s) => s.decided);
-  const { picked, discarded } = libraryGroups(articles, { decided, held: [] });
+  const { picked, discarded } = libraryGroups(decided);
   if (!picked.length && !discarded.length)
     return (
       <Text className="px-3 py-12 text-center text-muted!">

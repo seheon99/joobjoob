@@ -1,10 +1,9 @@
 import type { Article } from "@/lib/reader/types";
-import type { Snapshot } from "./reader-store";
 
-export function arrangeFeed(articles: Article[], { decided, held }: Snapshot) {
-  const received = articles.filter((a) => !decided[a.id]);
+/** The feed in the order shown: held articles move to the back, in the order they were held. */
+export function arrangeFeed(articles: Article[], held: string[]) {
   return [
-    ...received.filter((a) => !held.includes(a.id)),
-    ...held.flatMap((id) => received.filter((a) => a.id === id)),
+    ...articles.filter((a) => !held.includes(a.id)),
+    ...held.flatMap((id) => articles.filter((a) => a.id === id)),
   ];
 }
