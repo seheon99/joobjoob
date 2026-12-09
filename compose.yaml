@@ -45,7 +45,7 @@ services:
       target: /etc/stalwart/config.json
     ports:
     - '25:25'
-    - 192.168.0.42:8888:8080
+    - 127.0.0.1:8888:8080
     volumes:
     - joobjoob-mail-data:/var/lib/stalwart
     - joobjoob-mail-etc:/etc/stalwart
