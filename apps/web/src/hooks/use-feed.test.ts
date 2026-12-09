@@ -7,6 +7,7 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 import { getFeed } from "@/lib/api/get-feed";
 import { TOKEN_KEY } from "@/lib/api/get-guest-token";
 import { pendingWrites } from "@/lib/feed/pending-writes";
+import { resetReader } from "@/lib/feed/reset-reader";
 import { readerStore } from "@/stores/use-reader-store";
 import { useFeed } from "./use-feed";
 
@@ -218,6 +219,23 @@ test("pending writes are sent again with keepalive and the guest token on pagehi
     keepalive: true,
     authorization: "Bearer guest-token",
   });
+});
+
+test("a reset on sign-in or logout drops the previous user's pending writes", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  await waitFor(() => assert.equal(server.writes.length, 1));
+
+  act(() => resetReader());
+  window.localStorage.setItem(TOKEN_KEY, "account-token");
+  window.dispatchEvent(new Event("pagehide"));
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(server.writes.length, 1);
+  assert.equal(result.current.canUndo, false);
 });
 
 test("hold moves the article to the back without a write, and undo brings it forward", async () => {
