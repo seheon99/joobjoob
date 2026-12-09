@@ -22,8 +22,8 @@ class SecurityConfiguration {
 				.requestMatchers(HttpMethod.POST, "/v1/guest-tokens").permitAll()
 				.requestMatchers("/v1/**").authenticated()
 				.anyRequest().permitAll())
-			// Bearer tokens in a header are not sent automatically by browsers, so CSRF does not apply.
-			.csrf(csrf -> csrf.disable())
+			// Keep CSRF enabled by default; ignore token-only API routes.
+			.csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**"))
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 			.addFilterBefore(new BearerTokenFilter(sessions), UsernamePasswordAuthenticationFilter.class)
