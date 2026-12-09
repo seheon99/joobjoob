@@ -96,16 +96,18 @@ class ArticleStateTests {
 		Guest guest = guest();
 		UUID article = receive(guest, "Article", false);
 
-		assertThat(client().put()
+		int withoutToken = client().put()
 			.uri("/v1/articles/{id}/state", article)
 			.contentType(MediaType.APPLICATION_JSON)
 			.body(Map.of("state", "PICKED"))
-			.exchange((req, res) -> res.getStatusCode().value())).isEqualTo(401);
-		assertThat(client().put()
+			.exchange((req, res) -> res.getStatusCode().value());
+		int tokenInQuery = client().put()
 			.uri("/v1/articles/{id}/state?access_token={token}", article, guest.token())
 			.contentType(MediaType.APPLICATION_JSON)
 			.body(Map.of("state", "PICKED"))
-			.exchange((req, res) -> res.getStatusCode().value())).isEqualTo(401);
+			.exchange((req, res) -> res.getStatusCode().value());
+		assertThat(withoutToken).isEqualTo(401);
+		assertThat(tokenInQuery).isEqualTo(401);
 		assertThat(feedTitles(guest)).containsExactly("Article");
 	}
 
