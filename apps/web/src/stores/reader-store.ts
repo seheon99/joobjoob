@@ -1,10 +1,11 @@
 import { createStore } from "zustand/vanilla";
+import type { DecidedState } from "@/lib/reader/decision-states";
 import type { Article } from "@/lib/reader/types";
 
 /** A Pick or Discard made in this session; the server holds the state, this keeps it for Undo and the library. */
 export type Decided = {
   article: Article;
-  state: "picked" | "discarded";
+  state: DecidedState;
   at: string;
 };
 /** One undoable step: a hold remembers the hold order before it. */
@@ -47,13 +48,12 @@ export function createReaderStore() {
       });
     },
     decide: (article, state) => {
-      const step = {
-        kind: "decide",
-        article,
-        state,
-        at: new Date().toISOString(),
-      } as const;
-      get().restore(step);
+      const { decided, history } = get();
+      const entry = { article, state, at: new Date().toISOString() };
+      set({
+        decided: { ...decided, [article.id]: entry },
+        history: [...history, { kind: "decide", ...entry }],
+      });
     },
     undo: () => {
       const { history, decided } = get();
