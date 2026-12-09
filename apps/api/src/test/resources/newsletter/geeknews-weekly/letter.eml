@@ -1,0 +1,97 @@
+From: GeekNews <weekly@hada.io>
+To: reader@joobjoob.seheon.kr
+Subject: [GeekNews Weekly] #301 - Postgres =?utf-8?q?18=EC=9D=98_uuidv7_?=
+ =?utf-8?b?6riw67O4IOyngOybkCDsmbg=?=
+Date: Mon, 07 Dec 2026 09:00:00 +0900
+Message-ID: <weekly-301@news.hada.io>
+List-Id: GeekNews Weekly <weekly.news.hada.io>
+List-Unsubscribe: <https://news.hada.io/weekly/unsubscribe?token=abc123>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============1609332775380376023=="
+
+--===============1609332775380376023==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+GeekNews Weekly #301
+
+이 메일은 HTML로 보시는 것이 좋습니다.
+
+--===============1609332775380376023==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<!DOCTYPE html>
+<html lang=3D"ko"><head><meta charset=3D"utf-8"><title>GeekNews Weekly #301</=
+title></head>
+<body style=3D"margin:0;background:#f6f6f6">
+<table role=3D"presentation" width=3D"100%" cellpadding=3D"0" cellspacing=3D"=
+0"><tr><td align=3D"center">
+<table role=3D"presentation" width=3D"600" style=3D"background:#fff;padding:2=
+4px">
+<tr><td><a href=3D"https://news.hada.io"><img src=3D"https://news.hada.io/log=
+o.png" alt=3D"GeekNews" width=3D"120"></a></td></tr>
+<tr><td><h1 style=3D"font-size:20px">GeekNews Weekly #301</h1>
+<p>=EC=95=88=EB=85=95=ED=95=98=EC=84=B8=EC=9A=94, =EC=9D=B4=EB=B2=88 =EC=A3=
+=BC =EA=B8=B1=EB=89=B4=EC=8A=A4=EC=97=90=EC=84=9C =EB=A7=8E=EC=9D=80 =EA=B4=
+=80=EC=8B=AC=EC=9D=84 =EB=B0=9B=EC=9D=80 =EA=B8=80=EC=9D=84 =EB=AA=A8=EC=95=
+=98=EC=8A=B5=EB=8B=88=EB=8B=A4.</p></td></tr>
+
+<tr><td class=3D"topic" style=3D"padding:12px 0;border-bottom:1px solid #eee">
+  <h3 style=3D"margin:0 0 4px;font-size:16px"><a href=3D"https://news.hada.io=
+/topic?id=3D20101" style=3D"color:#1a0dab">Postgres 18=EC=9D=98 uuidv7 =EA=B8=
+=B0=EB=B3=B8 =EC=A7=80=EC=9B=90</a></h3>
+  <p style=3D"margin:0;color:#555;font-size:14px">PostgreSQL 18=EB=B6=80=ED=
+=84=B0 uuidv7()=EC=9D=B4 =EB=82=B4=EC=9E=A5 =ED=95=A8=EC=88=98=EB=A1=9C =EC=
+=B6=94=EA=B0=80=EB=90=98=EC=96=B4 =EC=8B=9C=EA=B0=84 =EC=88=9C =EC=A0=95=EB=
+=A0=AC=EC=9D=B4 =EA=B0=80=EB=8A=A5=ED=95=9C UUID=EB=A5=BC =ED=99=95=EC=9E=A5 =
+=EC=97=86=EC=9D=B4 =EB=A7=8C=EB=93=A4 =EC=88=98 =EC=9E=88=EC=9D=8C</p>
+</td></tr>
+
+<tr><td class=3D"topic" style=3D"padding:12px 0;border-bottom:1px solid #eee">
+  <h3 style=3D"margin:0 0 4px;font-size:16px"><a href=3D"https://news.hada.io=
+/topic?id=3D20102" style=3D"color:#1a0dab">Rust=EB=A1=9C =EB=8B=A4=EC=8B=9C =
+=EC=9E=91=EC=84=B1=ED=95=9C grep =EB=8C=80=EC=B2=B4 =EB=8F=84=EA=B5=AC =EB=B9=
+=84=EA=B5=90</a></h3>
+  <p style=3D"margin:0;color:#555;font-size:14px">ripgrep, ugrep, sift =EB=93=
+=B1 =EC=A3=BC=EC=9A=94 =EB=8F=84=EA=B5=AC=EB=A5=BC =EB=8C=80=EC=9A=A9=EB=9F=
+=89 =EC=A0=80=EC=9E=A5=EC=86=8C=EC=97=90=EC=84=9C =EB=B2=A4=EC=B9=98=EB=A7=88=
+=ED=81=AC=ED=95=9C =EA=B2=B0=EA=B3=BC =EC=A0=95=EB=A6=AC</p>
+</td></tr>
+<tr><td class=3D"sponsor" style=3D"padding:12px;background:#fffbe6;border:1px=
+ solid #f0e0a0">
+  <span style=3D"font-size:11px;color:#a08000">=EC=8A=A4=ED=8F=B0=EC=84=9C</s=
+pan>
+  <h3 style=3D"margin:4px 0"><a href=3D"https://ads.example.com/landing?utm_s=
+ource=3Dgeeknews&amp;utm_medium=3Dnewsletter">=EA=B0=9C=EB=B0=9C=EC=9E=90=EB=
+=A5=BC =EC=9C=84=ED=95=9C =ED=81=B4=EB=9D=BC=EC=9A=B0=EB=93=9C =ED=81=AC=EB=
+=A0=88=EB=94=A7 30=EB=A7=8C=EC=9B=90 =EC=A7=80=EC=9B=90</a></h3>
+  <p style=3D"margin:0;font-size:14px">=EC=8B=A0=EA=B7=9C =EA=B0=80=EC=9E=85 =
+=EC=8B=9C 3=EA=B0=9C=EC=9B=94=EA=B0=84 =EC=82=AC=EC=9A=A9=ED=95=A0 =EC=88=98 =
+=EC=9E=88=EB=8A=94 =ED=81=AC=EB=A0=88=EB=94=A7=EC=9D=84 =EB=93=9C=EB=A6=BD=EB=
+=8B=88=EB=8B=A4.</p>
+</td></tr>
+
+<tr><td class=3D"topic" style=3D"padding:12px 0;border-bottom:1px solid #eee">
+  <h3 style=3D"margin:0 0 4px;font-size:16px"><a href=3D"https://news.hada.io=
+/topic?id=3D20103" style=3D"color:#1a0dab">SQLite=EB=A5=BC =ED=94=84=EB=A1=9C=
+=EB=8D=95=EC=85=98=EC=97=90=EC=84=9C =EC=93=B0=EB=8A=94 =EC=9D=B4=EC=9C=A0</a=
+></h3>
+  <p style=3D"margin:0;color:#555;font-size:14px">=EB=8B=A8=EC=9D=BC =EC=84=
+=9C=EB=B2=84 =EC=84=9C=EB=B9=84=EC=8A=A4=EC=97=90=EC=84=9C SQLite=EA=B0=80 =
+=EC=B6=A9=EB=B6=84=ED=95=9C =EA=B2=BD=EC=9A=B0=EC=99=80 =EC=9A=B4=EC=98=81 =
+=EC=8B=9C =EC=A3=BC=EC=9D=98=ED=95=A0 =EC=A0=90</p>
+</td></tr>
+<tr><td style=3D"padding-top:24px;font-size:12px;color:#888">
+<a href=3D"https://news.hada.io/weekly">=EC=A7=80=EB=82=9C =EC=9C=84=ED=81=B4=
+=EB=A6=AC =EB=B3=B4=EA=B8=B0</a> =C2=B7 <a href=3D"https://news.hada.io/weekl=
+y/unsubscribe?token=3Dabc123">=EA=B5=AC=EB=8F=85 =ED=95=B4=EC=A7=80</a>
+<p>GeekNews =C2=B7 =EC=9D=B4 =EB=A9=94=EC=9D=BC=EC=9D=80 GeekNews Weekly=EB=
+=A5=BC =EA=B5=AC=EB=8F=85=ED=95=98=EC=8B=A0 =EB=B6=84=EA=BB=98 =EB=B0=9C=EC=
+=86=A1=EB=90=A9=EB=8B=88=EB=8B=A4.</p>
+</td></tr>
+</table></td></tr></table></body></html>
+
+--===============1609332775380376023==--

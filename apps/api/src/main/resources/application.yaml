@@ -9,9 +9,33 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
   modulith:
     events:
       republish-outstanding-events-on-restart: true
+
+joobjoob:
+  identity:
+    providers:
+      google:
+        issuers: https://accounts.google.com,accounts.google.com
+        # Empty audiences reject every ID token, so sign-in stays off until client IDs are set.
+        audiences: ${GOOGLE_CLIENT_IDS:}
+        jwk-set-uri: ${GOOGLE_JWK_SET_URI:https://www.googleapis.com/oauth2/v3/certs}
+      apple:
+        issuers: https://appleid.apple.com
+        audiences: ${APPLE_CLIENT_IDS:}
+        jwk-set-uri: ${APPLE_JWK_SET_URI:https://appleid.apple.com/auth/keys}
+  mail:
+    stalwart:
+      # JMAP base URL, e.g. http://joobjoob-mail:8080, and the same user:password as Stalwart's STALWART_RECOVERY_ADMIN.
+      url: ${STALWART_URL:}
+      admin: ${STALWART_ADMIN:}
+      domain: ${STALWART_DOMAIN:joobjoob.seheon.kr}
+    # How often every account is synced, catching mail whose webhook was dropped.
+    reconcile-interval: ${MAIL_RECONCILE_INTERVAL:PT15M}
 
 management:
   endpoints:

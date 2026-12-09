@@ -23,37 +23,37 @@ export function LibrarySection({
       </Subheading>
       {compact ? (
         <ul className="divide-y divide-line rounded-3xl border border-line">
-          {entries.map(({ story }) => (
-            <li key={story.id}>
+          {entries.map(({ article }) => (
+            <li key={article.id}>
               <a
-                href={story.url}
+                href={article.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex min-w-0 items-baseline gap-3 px-4 py-2.5 text-sm text-muted"
               >
-                <span className="min-w-0 flex-1 truncate">{story.title}</span>
+                <span className="min-w-0 flex-1 truncate">{article.title}</span>
                 <span className="flex-none truncate text-xs">
-                  {story.sourceTitle}
+                  {article.source.title}
                 </span>
               </a>
             </li>
           ))}
         </ul>
       ) : (
-        entries.map(({ story, at }) => (
+        entries.map(({ article, at }) => (
           <a
-            key={story.id}
-            href={story.url}
+            key={article.id}
+            href={article.url}
             target="_blank"
             rel="noopener noreferrer"
             className="block min-w-0 rounded-3xl border border-line bg-card p-[18px]"
           >
             <Subheading className="mb-2 text-lg/[1.45]! font-bold! wrap-anywhere text-foreground!">
-              {story.title}
+              {article.title}
             </Subheading>
             <div className="flex min-w-0 items-baseline justify-between gap-3 text-xs/normal">
               <span className="min-w-0 flex-1 truncate text-secondary">
-                {story.sourceTitle}
+                {article.source.title}
               </span>
               <time className="flex-none whitespace-nowrap text-muted">
                 {formatDate(at)}

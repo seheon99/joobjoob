@@ -1,18 +1,20 @@
 "use client";
 import useSWR from "swr";
-import { fetchFeed } from "@/lib/feed/fetch/fetch-feed";
+import { FEED_KEY, getFeed } from "@/lib/api/get-feed";
+import { arrangeFeed } from "@/stores/arrange-feed";
 import { useReaderStore } from "@/stores/use-reader-store";
 
-export function useFeed(sourceUrl: string) {
-  const hydrated = useReaderStore((s) => s.hydrated);
-  const merge = useReaderStore((s) => s.merge);
-  const feed = useSWR(hydrated ? sourceUrl : null, fetchFeed, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    revalidateIfStale: false,
-    shouldRetryOnError: false,
-    refreshInterval: 0,
-    onSuccess: merge,
-  });
-  return feed;
+export function useFeed() {
+  const { data, error, isLoading } = useSWR(FEED_KEY, () =>
+    getFeed(window.localStorage),
+  );
+  const decided = useReaderStore((s) => s.decided);
+  const held = useReaderStore((s) => s.held);
+  const articles = data ?? [];
+  return {
+    articles,
+    feed: arrangeFeed(articles, { decided, held }),
+    error: error as Error | undefined,
+    isLoading,
+  };
 }

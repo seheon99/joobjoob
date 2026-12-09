@@ -15,7 +15,8 @@ services:
         condition: service_healthy
     networks:
     - public-traefik-net
-    - private-joobjoob-net
+    - private-joobjoob-database-net
+    - private-joobjoob-mail-net
   joobjoob-database:
     image: postgres:18
     restart: unless-stopped
@@ -31,21 +32,46 @@ services:
       timeout: 5s
       retries: 5
     networks:
-    - private-joobjoob-net
+    - private-joobjoob-database-net
   joobjoob-mail:
-    image: stalwartlabs/stalwart:v1
+    image: stalwartlabs/stalwart:v1.2.4
     init: true
     restart: unless-stopped
+    # STALWART_RECOVERY_ADMIN=admin:<password>, the same value as the API's STALWART_ADMIN.
+    env_file:
+    - ./mail/.env
+    configs:
+    - source: stalwart-config
+      target: /etc/stalwart/config.json
     ports:
     - '25:25'
-    - 192.168.0.42:8888:8080
+    - 127.0.0.1:8888:8080
     volumes:
     - joobjoob-mail-data:/var/lib/stalwart
     - joobjoob-mail-etc:/etc/stalwart
+    networks:
+    - private-joobjoob-mail-net
+  # Applies apps/mail/plan.ndjson (domain, webhook) to Stalwart on every deploy, then exits.
+  joobjoob-mail-setup:
+    image: ghcr.io/seheon99/joobjoob-mail-setup@${JOOBJOOB_MAIL_SETUP_IMAGE_DIGEST}
+    restart: 'no'
+    # STALWART_URL=http://joobjoob-mail:8080, STALWART_USER=admin, STALWART_PASSWORD=<as in mail/.env>
+    env_file:
+    - ./mail-setup/.env
+    depends_on:
+      joobjoob-mail:
+        condition: service_healthy
+    networks:
+    - private-joobjoob-mail-net
+configs:
+  # With a config file present Stalwart skips its setup wizard; everything else is in apps/mail/plan.ndjson.
+  stalwart-config:
+    content: '{"@type":"RocksDb","path":"/var/lib/stalwart/"}'
 networks:
   public-traefik-net:
     external: true
-  private-joobjoob-net: null
+  private-joobjoob-database-net: null
+  private-joobjoob-mail-net: null
 volumes:
   joobjoob-database-data:
     external: true
