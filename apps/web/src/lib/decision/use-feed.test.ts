@@ -438,6 +438,31 @@ test("an undone article reappears in its server position, not at the front", asy
   assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
 });
 
+test("undoing several picks a refetch dropped restores their original feed order", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  act(() => {
+    result.current.choose("pick", "b");
+  });
+  await waitFor(() => assert.equal(server.writes.length, 2));
+  await act(async () => server.writes[0].respond(ok("a", "PICKED")));
+  await act(async () => server.writes[1].respond(ok("b", "PICKED")));
+  // Coming back to the tab refetches the Feed, which now has only c.
+  server.serve(["c"]);
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await waitFor(() => assert.equal(server.feedReads(), 2));
+
+  act(() => result.current.undo());
+  act(() => result.current.undo());
+
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+});
+
 test("undoing a pick that a refetch dropped from the server feed puts the article back first", async () => {
   const server = stubServer();
   const { result } = await renderFeed();

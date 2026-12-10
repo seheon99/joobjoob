@@ -18,7 +18,7 @@ This reverses spec #60's decision to run every swipe through SWR `mutate` with `
 
 ## Consequences
 
-- An undone article reappears in its server position, not at the front of the Feed.
+- An undone article reappears at its server position if it is in the latest server Feed. If a refetch has dropped it, it goes at the front of the Feed on screen, using the Article the session kept. Several undone articles keep their original order. Once the article is in the server Feed again, the server's order applies.
 - Swipes still change the screen instantly. Nothing waits for the server.
 - The `pagehide` flush sends only the latest pending state per article, as a best effort. Without server sequence numbers it can't be ordered against requests already in flight.
 - A network error counts as a failure even though the server may have committed the write. That uncertainty is accepted, and reconciling it is out of scope.

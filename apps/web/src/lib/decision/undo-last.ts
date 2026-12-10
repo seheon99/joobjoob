@@ -20,7 +20,8 @@ export function undoLast(): Promise<WriteOutcome> | undefined {
   const { id } = step.article;
   session.setState(({ decided, undone, history }) => ({
     decided: withoutEntry(decided, id),
-    undone: { ...undone, [id]: step.article },
+    // Newest first: Undo runs in reverse, so this keeps several undone articles in their original order.
+    undone: { [id]: step.article, ...undone },
     history: history.slice(0, -1),
   }));
   return queueWrite(id, "RECEIVED").then((outcome) => {
