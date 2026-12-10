@@ -10,6 +10,7 @@ import { Subheading } from "@/components/base/heading";
 import { Input } from "@/components/base/input";
 import { Text } from "@/components/base/text";
 import { CatalogSection } from "@/components/catalog-section";
+import { LegalLinks } from "@/components/legal-links";
 import { MailSection } from "@/components/mail-section";
 import { SubscriptionSection } from "@/components/subscription-section";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
@@ -108,6 +109,7 @@ export default function Subscriptions() {
       <CatalogSection key={`catalog-${account}`} />
       <MailSection key={`mail-${account}`} />
       <AccountSection onChange={() => setAccount((n) => n + 1)} />
+      <LegalLinks className="pt-4 pb-2" />
     </section>
   );
 }
