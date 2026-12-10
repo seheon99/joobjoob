@@ -7,6 +7,7 @@ import { Subheading } from "@/components/base/heading";
 import { Text } from "@/components/base/text";
 import { apiFetch } from "@/lib/api/api-fetch";
 import { logOut } from "@/lib/api/log-out";
+import { getSignInNonce } from "@/lib/api/get-sign-in-nonce";
 import { signIn } from "@/lib/api/sign-in";
 import { switchUser } from "@/lib/decision/switch-user";
 
@@ -20,6 +21,7 @@ declare global {
         id: {
           initialize(config: {
             client_id: string;
+            nonce: string;
             callback: (response: { credential: string }) => void;
           }): void;
           renderButton(parent: HTMLElement, options: object): void;
@@ -32,6 +34,7 @@ declare global {
           clientId: string;
           scope: string;
           redirectURI: string;
+          nonce: string;
           usePopup: boolean;
         }): void;
         signIn(): Promise<{ authorization: { id_token: string } }>;
@@ -58,7 +61,48 @@ export function AccountSection({
       .catch(() => {});
   }, []);
 
-  async function run(action: () => Promise<void>, next: boolean) {
+  // Each ID token must carry a fresh nonce from the server, so every attempt is prepared with a new one.
+  async function prepareGoogle() {
+    if (!GOOGLE_CLIENT_ID || !window.google || !googleButton.current) return;
+    const nonce = await getSignInNonce(window.localStorage);
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      nonce,
+      callback: ({ credential }) =>
+        void run(
+          () => signIn("google", credential, window.localStorage),
+          true,
+        ).then((ok) => {
+          if (!ok) void prepareGoogle().catch(failPreparing);
+        }),
+    });
+    window.google.accounts.id.renderButton(googleButton.current, {
+      theme: "outline",
+      size: "large",
+    });
+  }
+
+  async function prepareApple() {
+    if (!APPLE_CLIENT_ID || !window.AppleID) return;
+    const nonce = await getSignInNonce(window.localStorage);
+    window.AppleID.auth.init({
+      clientId: APPLE_CLIENT_ID,
+      scope: "name",
+      redirectURI: window.location.origin,
+      nonce,
+      usePopup: true,
+    });
+  }
+
+  function failPreparing() {
+    setFeedback("로그인을 준비하지 못했어요.");
+  }
+
+  /** Resolves to whether `action` succeeded. */
+  async function run(
+    action: () => Promise<void>,
+    next: boolean,
+  ): Promise<boolean> {
     try {
       await action();
       // Another user now: start a new Decision session, then drop and refetch the previous user's cached responses.
@@ -67,8 +111,10 @@ export function AccountSection({
       setLinked(next);
       setFeedback("");
       onChange?.();
+      return true;
     } catch {
       setFeedback(next ? "로그인하지 못했어요." : "로그아웃하지 못했어요.");
+      return false;
     }
   }
 
@@ -91,21 +137,7 @@ export function AccountSection({
             <>
               <Script
                 src="https://accounts.google.com/gsi/client"
-                onReady={() => {
-                  if (!window.google || !googleButton.current) return;
-                  window.google.accounts.id.initialize({
-                    client_id: GOOGLE_CLIENT_ID,
-                    callback: ({ credential }) =>
-                      void run(
-                        () => signIn("google", credential, window.localStorage),
-                        true,
-                      ),
-                  });
-                  window.google.accounts.id.renderButton(googleButton.current, {
-                    theme: "outline",
-                    size: "large",
-                  });
-                }}
+                onReady={() => void prepareGoogle().catch(failPreparing)}
               />
               <div ref={googleButton} />
             </>
@@ -114,14 +146,7 @@ export function AccountSection({
             <>
               <Script
                 src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/ko_KR/appleid.auth.js"
-                onReady={() =>
-                  window.AppleID?.auth.init({
-                    clientId: APPLE_CLIENT_ID,
-                    scope: "name",
-                    redirectURI: window.location.origin,
-                    usePopup: true,
-                  })
-                }
+                onReady={() => void prepareApple().catch(failPreparing)}
               />
               <Button
                 outline
@@ -134,7 +159,9 @@ export function AccountSection({
                       response.authorization.id_token,
                       window.localStorage,
                     );
-                  }, true)
+                  }, true).then((ok) => {
+                    if (!ok) void prepareApple().catch(failPreparing);
+                  })
                 }
               >
                 Apple로 계속하기

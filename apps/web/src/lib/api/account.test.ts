@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { TOKEN_KEY } from "./get-guest-token";
+import { getSignInNonce } from "./get-sign-in-nonce";
 import { logOut } from "./log-out";
 import { signIn } from "./sign-in";
 
@@ -27,6 +28,29 @@ test("signing in sends the ID token with the guest token and keeps the new sessi
   assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer guest");
   assert.deepEqual(JSON.parse(String(init?.body)), { idToken: "id-token" });
   assert.equal(storage.getItem(TOKEN_KEY), "account");
+});
+
+test("a sign-in nonce is asked for as the current user", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "guest" });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ nonce: "n-1" }, { status: 201 }));
+
+  assert.equal(await getSignInNonce(storage), "n-1");
+
+  const [url, init] = fetchMock.mock.calls[0];
+  assert.equal(url, "/v1/sign-in-nonces");
+  assert.equal(init?.method, "POST");
+  assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer guest");
+});
+
+test("a refused sign-in nonce is an error", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "guest" });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(null, { status: 401 }),
+  );
+
+  await assert.rejects(getSignInNonce(storage));
 });
 
 test("a failed sign-in keeps the guest token", async () => {
