@@ -18,6 +18,11 @@ spring:
 
 joobjoob:
   identity:
+    # Withdrawn users' ids, so a database restore can't bring them back (docs/adr/0003-withdrawal.md). The file must be
+    # on its own volume, never restored with the database; retention must be at least the longest backup retention.
+    withdrawal-ledger:
+      path: ${WITHDRAWAL_LEDGER_PATH:/var/lib/joobjoob/withdrawals.ledger}
+      retention: ${WITHDRAWAL_LEDGER_RETENTION:P90D}
     providers:
       google:
         issuers: https://accounts.google.com,accounts.google.com
@@ -28,6 +33,9 @@ joobjoob:
         issuers: https://appleid.apple.com
         audiences: ${APPLE_CLIENT_IDS:}
         jwk-set-uri: ${APPLE_JWK_SET_URI:https://appleid.apple.com/auth/keys}
+  cors:
+    # Origins of the web, comma-separated, e.g. https://joobjoob.seheon.kr. Empty allows no cross-origin calls.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   mail:
     stalwart:
       # JMAP base URL, e.g. http://joobjoob-mail:8080, and the same user:password as Stalwart's STALWART_RECOVERY_ADMIN.

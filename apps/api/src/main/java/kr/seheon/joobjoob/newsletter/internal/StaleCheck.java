@@ -34,7 +34,8 @@ public class StaleCheck {
 		for (NewsletterSource source : newsletters.all()) {
 			Instant before = now.minus(source.interval().longestGap().multipliedBy(2));
 			for (UUID user : subscriptions.markStale(source.id(), before)) {
-				log.warn("event=newsletter_subscription_stale newsletter={} user={} interval={}", source.id(), user,
+				// No user id: logs outlive a withdrawal (docs/adr/0003-withdrawal.md).
+				log.warn("event=newsletter_subscription_stale newsletter={} interval={}", source.id(),
 						source.interval());
 			}
 		}

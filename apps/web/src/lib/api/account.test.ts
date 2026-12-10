@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { TOKEN_KEY } from "./get-guest-token";
+import { getSignInNonce } from "./get-sign-in-nonce";
 import { logOut } from "./log-out";
 import { signIn } from "./sign-in";
+import { withdraw } from "./withdraw";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial));
@@ -29,11 +31,35 @@ test("signing in sends the ID token with the guest token and keeps the new sessi
   assert.equal(storage.getItem(TOKEN_KEY), "account");
 });
 
-test("a failed sign-in keeps the guest token", async () => {
+test("a sign-in nonce is asked for as the current user", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "guest" });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ nonce: "n-1" }, { status: 201 }));
+
+  assert.equal(await getSignInNonce(storage), "n-1");
+
+  const [url, init] = fetchMock.mock.calls[0];
+  assert.equal(url, "/v1/sign-in-nonces");
+  assert.equal(init?.method, "POST");
+  assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer guest");
+});
+
+test("a refused sign-in nonce is an error", async () => {
   const storage = memoryStorage({ [TOKEN_KEY]: "guest" });
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(null, { status: 401 }),
   );
+
+  await assert.rejects(getSignInNonce(storage));
+});
+
+test("a failed sign-in keeps the guest token", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "guest" });
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    // The session itself is fine; only the ID token was refused.
+    .mockResolvedValueOnce(Response.json({ id: "u", linked: false }));
 
   await assert.rejects(signIn("apple", "bad", storage));
   assert.equal(storage.getItem(TOKEN_KEY), "guest");
@@ -56,4 +82,34 @@ test("logging out revokes the session and continues as a new guest", async () =>
   );
   assert.equal(fetchMock.mock.calls[1][0], "/v1/guest-tokens");
   assert.equal(storage.getItem(TOKEN_KEY), "guest");
+});
+
+test("withdrawing deletes the user on the server and continues as a new guest", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "account" });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({ token: "guest" }, { status: 201 }));
+
+  await withdraw(storage);
+
+  const [url, init] = fetchMock.mock.calls[0];
+  assert.equal(url, "/v1/me");
+  assert.equal(init?.method, "DELETE");
+  assert.equal(
+    new Headers(init?.headers).get("Authorization"),
+    "Bearer account",
+  );
+  assert.equal(fetchMock.mock.calls[1][0], "/v1/guest-tokens");
+  assert.equal(storage.getItem(TOKEN_KEY), "guest");
+});
+
+test("a refused withdrawal keeps the token, so nothing looks deleted that isn't", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "account" });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(null, { status: 500 }),
+  );
+
+  await assert.rejects(withdraw(storage));
+  assert.equal(storage.getItem(TOKEN_KEY), "account");
 });

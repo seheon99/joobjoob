@@ -123,7 +123,8 @@ class NewsletterController {
 						signup == NewsletterSource.Signup.SUBMITTED ? State.CONFIRMING : State.NEEDS_ACTION, null);
 			}
 			catch (RuntimeException e) {
-				log.warn("event=newsletter_signup_failed newsletter={} user={}", source.id(), user, e);
+				// No user id: logs outlive a withdrawal (docs/adr/0003-withdrawal.md).
+				log.warn("event=newsletter_signup_failed newsletter={}", source.id(), e);
 				subscriptions.signedUp(user, source.id(), State.NEEDS_ACTION, "Automatic signup failed");
 			}
 		}

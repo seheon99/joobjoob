@@ -107,6 +107,11 @@ _Avoid_: Anonymous user, visitor
 A user signed in with Google or Apple.
 _Avoid_: Member, registered user
 
+**Withdrawal**:
+An Account User leaving joobjoob: the user and all their data are deleted on the server, irreversibly. Deleting a Guest User's data is the same deletion. Only weekly consumption totals and the retired handle outlive the user.
+_UI_: 회원 탈퇴 (Account User), 내 데이터 삭제 (Guest User)
+_Avoid_: Account deletion, deactivation, unregister
+
 **Guest merge**:
 Moving a Guest User's articles and decisions into an Account User when the guest links Google or Apple. For each article, the most recent change wins, where a change is a Pick, Discard, Undo or Read.
 _Avoid_: Migration, import

@@ -6,6 +6,7 @@ import { getMail, mailFrame, readMail } from "./mail";
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "account" : null),
   setItem: () => {},
+  removeItem: () => {},
 };
 
 test("the mail list is read from /v1/mail", async () => {

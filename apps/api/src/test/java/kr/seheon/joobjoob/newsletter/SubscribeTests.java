@@ -210,7 +210,7 @@ class SubscribeTests {
 		assertThat(subscription(user, "stub-captcha")).containsEntry("state", "STALE")
 			.containsEntry("actions", List.of("RETRY"));
 		assertThat(output.getAll().lines().filter(line -> line.contains("event=newsletter_subscription_stale")
-				&& line.contains("user=" + id(user)))).hasSize(1);
+				&& line.contains("newsletter=stub-captcha"))).hasSize(1);
 	}
 
 	@Test

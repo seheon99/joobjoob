@@ -56,6 +56,11 @@ class Sessions {
 		revoke(token);
 	}
 
+	/** Signs the user out on every device; the account and its identities stay. */
+	void revokeAll(UUID user) {
+		jdbc.sql("update sessions set revoked_at = now() where user_id = ? and revoked_at is null").param(user).update();
+	}
+
 	boolean linked(UUID user) {
 		return jdbc.sql("select linked_at is not null from users where id = ?").param(user).query(Boolean.class).single();
 	}
