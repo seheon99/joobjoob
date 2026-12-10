@@ -44,6 +44,10 @@ class PersonalAddressTests {
 			.containsEntry("displayName", "Alice");
 		assertThat(stalwart.account("alice-abc234").path("emailAddress").asString())
 			.isEqualTo("alice-abc234@joobjoob.seheon.kr");
+		var mailbox = stalwart.account("alice-abc234");
+		assertThat(mailbox.at("/quotas/maxDiskQuota").asLong()).isEqualTo(256L * 1024 * 1024);
+		assertThat(mailbox.at("/roles/@type").asString()).isEqualTo("Custom");
+		assertThat(mailbox.at("/permissions/enabledPermissions/emailReceive").asBoolean()).isTrue();
 		assertThat(address(user).getBody()).containsEntry("address", "alice-abc234@joobjoob.seheon.kr");
 	}
 

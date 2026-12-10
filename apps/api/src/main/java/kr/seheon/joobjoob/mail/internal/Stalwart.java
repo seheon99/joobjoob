@@ -19,7 +19,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The Stalwart mail server, reached over JMAP as the admin that its {@code STALWART_RECOVERY_ADMIN} pins. Its domain
+ * The Stalwart mail server, reached over JMAP using a dedicated API key with impersonation permission. Its domain
  * and webhook come from {@code apps/mail/plan.ndjson}. Properties are optional so the app starts without Stalwart;
  * mail calls then fail.
  */
@@ -32,6 +32,8 @@ public class Stalwart {
 
 	private static final int PAGE = 256;
 
+	private static final long MAILBOX_QUOTA_BYTES = 256L * 1024 * 1024;
+
 	private static final Pattern LIST_ID = Pattern.compile("<([^>]+)>");
 
 	private final Properties properties;
@@ -42,9 +44,8 @@ public class Stalwart {
 		this.properties = properties;
 		this.client = RestClient.builder().baseUrl(properties.url() == null ? "http://stalwart.invalid" : properties.url())
 			.defaultHeaders(headers -> {
-				if (properties.admin() != null && properties.admin().contains(":")) {
-					String[] admin = properties.admin().split(":", 2);
-					headers.setBasicAuth(admin[0], admin[1]);
+				if (properties.apiKey() != null && !properties.apiKey().isBlank()) {
+					headers.setBearerAuth(properties.apiKey());
 				}
 			})
 			.build();
@@ -67,7 +68,11 @@ public class Stalwart {
 			throw new IllegalStateException("Stalwart has no domain " + properties.domain());
 		}
 		JsonNode result = call(List.of(List.of("x:Account/set",
-				Map.of("create", Map.of("u", Map.of("@type", "User", "name", handle, "domainId", domainId.asString()))),
+				Map.of("create", Map.of("u", Map.of("@type", "User", "name", handle, "domainId", domainId.asString(),
+						"roles", Map.of("@type", "Custom", "roleIds", Map.of()),
+						"permissions", Map.of("@type", "Merge", "enabledPermissions", Map.of("emailReceive", true),
+								"disabledPermissions", Map.of()),
+						"quotas", Map.of("maxDiskQuota", MAILBOX_QUOTA_BYTES)))),
 				"0")))
 			.path(0)
 			.path(1);
@@ -280,7 +285,7 @@ public class Stalwart {
 	}
 
 	@ConfigurationProperties("joobjoob.mail.stalwart")
-	record Properties(String url, String admin, String domain) {
+	record Properties(String url, String apiKey, String domain) {
 	}
 
 }

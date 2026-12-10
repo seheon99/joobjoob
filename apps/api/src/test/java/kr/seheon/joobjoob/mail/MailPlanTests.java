@@ -24,7 +24,7 @@ class MailPlanTests {
 
 			assertThat(names(admin, "Domain", "name")).isEqualTo(List.of("joobjoob.seheon.kr"));
 			assertThat(names(admin, "WebHook", "url"))
-				.isEqualTo(List.of("http://joobjoob-api:8000/internal/stalwart/events"));
+				.isEqualTo(List.of("http://joobjoob-api:8080/internal/stalwart/events"));
 		}
 	}
 

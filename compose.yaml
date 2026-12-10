@@ -46,7 +46,7 @@ services:
     image: stalwartlabs/stalwart:v1.2.4
     init: true
     restart: unless-stopped
-    # STALWART_RECOVERY_ADMIN=admin:<password>, the same value as the API's STALWART_ADMIN.
+    # STALWART_RECOVERY_ADMIN=admin:<password> is for bootstrap and operator access.
     env_file:
     - ./mail/.env
     configs:
@@ -55,6 +55,15 @@ services:
     ports:
     - '25:25'
     - 127.0.0.1:8888:8080
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - >-
+        curl -fsS http://127.0.0.1:8080/healthz/ready >/dev/null &&
+        openssl s_client -brief -starttls smtp -connect 127.0.0.1:25 </dev/null >/dev/null 2>&1
+      interval: 15s
+      timeout: 5s
+      retries: 5
     volumes:
     - joobjoob-mail-data:/var/lib/stalwart
     - joobjoob-mail-etc:/etc/stalwart

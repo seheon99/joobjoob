@@ -40,6 +40,8 @@ public class StalwartAdmin {
 
 	private final RestClient client;
 
+	private String apiKey;
+
 	public static StalwartAdmin of(GenericContainer<?> container) {
 		return new StalwartAdmin(container);
 	}
@@ -78,6 +80,37 @@ public class StalwartAdmin {
 			.withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(2)))) {
 			cli.start();
 		}
+	}
+
+	public synchronized String apiKey() {
+		if (apiKey == null) {
+			String domainId = jmap("""
+					[["x:Domain/query", {"filter": {"name": "%s"}}, "0"]]
+					""".formatted(StalwartTestConfiguration.DOMAIN)).at("/0/1/ids/0").asString();
+			var accountResult = jmap("""
+					[["x:Account/set", {"create": {"service": {"@type": "User", "name": "joobjoob-api",
+					  "domainId": "%s", "roles": {"@type": "Admin"}}}}, "0"]]
+					""".formatted(domainId));
+			var account = accountResult.at("/0/1/created/service/id");
+			if (!account.isTextual()) {
+				throw new IllegalStateException("Stalwart did not create the test service account: " + accountResult);
+			}
+			var credential = jmap("""
+					[["x:ApiKey/set", {"accountId": "%s", "create": {"service": {"description": "Joobjoob API",
+					  "permissions": {"@type": "Replace", "permissions": {
+					    "authenticate": true, "impersonate": true, "emailReceive": true,
+					    "sysDomainQuery": true, "sysAccountQuery": true, "sysAccountCreate": true,
+					    "jmapEmailGet": true, "jmapEmailChanges": true, "jmapEmailQuery": true,
+					    "jmapEmailUpdate": true, "jmapMailboxGet": true, "jmapMailboxCreate": true,
+					    "jmapBlobGet": true
+					  }}}}}, "0"]]
+					""".formatted(account.asString())).at("/0/1/created/service/secret");
+			if (!credential.isTextual()) {
+				throw new IllegalStateException("Stalwart did not create the test API key");
+			}
+			apiKey = credential.asString();
+		}
+		return apiKey;
 	}
 
 	public String baseUrl() {

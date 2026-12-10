@@ -45,7 +45,7 @@ public class StalwartTestConfiguration {
 		return registry -> {
 			registry.add("joobjoob.mail.stalwart.url", stalwartAdmin::baseUrl);
 			registry.add("joobjoob.mail.stalwart.domain", () -> DOMAIN);
-			registry.add("joobjoob.mail.stalwart.admin", () -> StalwartAdmin.RECOVERY_ADMIN);
+			registry.add("joobjoob.mail.stalwart.api-key", stalwartAdmin::apiKey);
 		};
 	}
 
