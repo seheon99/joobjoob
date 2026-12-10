@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api/api-url";
 import { articleStateRequest } from "@/lib/api/article-state-request";
 import { authorize } from "@/lib/api/authorize";
 import { storedToken } from "@/lib/api/stored-token";
@@ -13,8 +14,9 @@ export function flushPendingWrites() {
   if (!token) return;
   for (const [articleId, { state }] of pendingWrites) {
     const { path, init } = articleStateRequest(articleId, state);
-    void fetch(path, { ...authorize(init, token), keepalive: true }).catch(
-      () => {},
-    );
+    void fetch(apiUrl(path), {
+      ...authorize(init, token),
+      keepalive: true,
+    }).catch(() => {});
   }
 }

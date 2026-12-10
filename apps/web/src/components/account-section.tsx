@@ -6,8 +6,8 @@ import { Button } from "@/components/base/button";
 import { Subheading } from "@/components/base/heading";
 import { Text } from "@/components/base/text";
 import { apiFetch } from "@/lib/api/api-fetch";
-import { logOut } from "@/lib/api/log-out";
 import { getSignInNonce } from "@/lib/api/get-sign-in-nonce";
+import { logOut } from "@/lib/api/log-out";
 import { signIn } from "@/lib/api/sign-in";
 import { switchUser } from "@/lib/decision/switch-user";
 

@@ -65,3 +65,25 @@ test("v1 calls carry the token in the Authorization header, not the URL", async 
     "Bearer stored",
   );
 });
+
+test("with an API origin set, guest tokens and v1 calls go to that origin", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example");
+  try {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        Response.json({ token: "issued" }, { status: 201 }),
+      )
+      .mockResolvedValueOnce(Response.json({}));
+
+    await apiFetch("/v1/me", memoryStorage());
+
+    assert.equal(
+      fetchMock.mock.calls[0][0],
+      "https://api.example/v1/guest-tokens",
+    );
+    assert.equal(fetchMock.mock.calls[1][0], "https://api.example/v1/me");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

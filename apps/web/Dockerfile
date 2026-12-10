@@ -5,10 +5,13 @@ RUN apk add --no-cache libc6-compat && corepack enable
 COPY package.json yarn.lock .yarnrc.yml ./
 RUN yarn install --immutable
 COPY . .
-# Sign-in client IDs are public and inlined into the client bundle at build time; unset hides that provider's button.
+# Inlined into the client bundle at build time. The API origin, unset, means the API shares the web's origin; an unset
+# sign-in client ID hides that provider's button.
+ARG NEXT_PUBLIC_API_URL=""
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
 ARG NEXT_PUBLIC_APPLE_CLIENT_ID=""
-ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID \
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID \
     NEXT_PUBLIC_APPLE_CLIENT_ID=$NEXT_PUBLIC_APPLE_CLIENT_ID \
     NEXT_TELEMETRY_DISABLED=1
 RUN yarn build
