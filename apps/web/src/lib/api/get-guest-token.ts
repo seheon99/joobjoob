@@ -1,11 +1,12 @@
+import { storedToken, TOKEN_KEY } from "./stored-token";
 import type { ApiStorage } from "./types";
 
-export const TOKEN_KEY = "joobjoob:token";
+export { TOKEN_KEY };
 
 let pending: Promise<string> | null = null;
 
 export function getGuestToken(storage: ApiStorage): Promise<string> {
-  const stored = storage.getItem(TOKEN_KEY);
+  const stored = storedToken(storage);
   if (stored) return Promise.resolve(stored);
   // One request per tab even when several calls race on first open.
   pending ??= (async () => {

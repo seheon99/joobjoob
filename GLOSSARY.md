@@ -72,7 +72,7 @@ _UI_: 읽은 소식 (list)
 _Avoid_: Opened, visited
 
 **Library**:
-Where a user reviews their decided articles. It has three lists: Picked and not Read (챙긴 소식), Read (읽은 소식), and Discarded (버린 소식).
+Where a user reviews their decided articles. It has three lists: Picked and not Read (챙긴 소식), Read (읽은 소식), and Discarded (버린 소식). Each list shows the most recently decided article first; the Feed's order setting doesn't apply, and marking an article Read doesn't move it within its list.
 _UI_: 보관함
 _Avoid_: Archive, bookmarks
 

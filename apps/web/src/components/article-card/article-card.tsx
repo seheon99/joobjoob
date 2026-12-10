@@ -3,23 +3,21 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { Text } from "@/components/base/text";
 import { useFeed } from "@/hooks/use-feed";
 import type { Decision } from "@/lib/reader/types";
-import { useReaderStore } from "@/stores/use-reader-store";
+import { readerStore } from "@/stores/use-reader-store";
 import { ArticleActions } from "./article-actions";
 import { EmptyState } from "./empty-state";
 import { SwipeCard } from "./swipe-card";
 
 export function ArticleCard() {
-  const { articles, feed, error, isLoading } = useFeed();
-  const decide = useReaderStore((s) => s.decide);
-  const undo = useReaderStore((s) => s.undo);
-  const canUndo = useReaderStore((s) => s.history.length > 0);
+  const { articles, feed, choose, undo, canUndo, toast, error, isLoading } =
+    useFeed();
   const canHold = feed.length > 1;
   const [message, setMessage] = useState("");
   const [announcement, setAnnouncement] = useState(0);
   const article = feed[0];
   function act(action: Decision, expectedId = article?.id) {
     const title = feed.find((a) => a.id === expectedId)?.title ?? "";
-    if (expectedId === undefined || !decide(feed, action, expectedId)) return;
+    if (expectedId === undefined || !choose(action, expectedId)) return;
     setAnnouncement((id) => id + 1);
     setMessage(
       `${
@@ -35,6 +33,14 @@ export function ArticleCard() {
     undo();
     setMessage("직전 선택을 되돌렸어요.");
   }
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(
+      () => readerStore.getState().dismissToast(toast.id),
+      3000,
+    );
+    return () => clearTimeout(timer);
+  }, [toast]);
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (
       e.target instanceof HTMLElement &&
@@ -95,6 +101,14 @@ export function ArticleCard() {
         {message || (isLoading ? "새 소식을 확인하고 있어요." : "")}
         <span> 선택 {announcement}</span>
       </p>
+      {toast && (
+        <p
+          role="alert"
+          className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-fit rounded-full bg-foreground px-4 py-2 text-sm text-white shadow-lg"
+        >
+          {toast.message}
+        </p>
+      )}
       {error && article && (
         <Text className="min-h-5 text-center text-xs! text-muted!">
           {error.message}
