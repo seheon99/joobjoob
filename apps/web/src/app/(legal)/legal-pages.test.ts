@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import assert from "node:assert/strict";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, test, vi } from "vitest";
 import { TOKEN_KEY } from "@/lib/api/get-guest-token";
@@ -11,6 +11,7 @@ import Terms from "./terms/page";
 vi.mock("next/navigation", () => ({ usePathname: () => "/privacy" }));
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   window.localStorage.clear();
 });
@@ -43,8 +44,7 @@ for (const [name, Page] of [
     vi.stubGlobal("fetch", fetch);
     open(Page);
     // Give any effect or data hook a chance to run before checking nothing was asked of the API.
-    await waitFor(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    vi.unstubAllGlobals();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(fetch.mock.calls.length, 0);
     assert.equal(window.localStorage.getItem(TOKEN_KEY), null);
   });

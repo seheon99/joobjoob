@@ -8,6 +8,7 @@ import Subscriptions from "./page";
 vi.mock("next/navigation", () => ({ usePathname: () => "/subscriptions" }));
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   window.localStorage.clear();
 });
@@ -18,7 +19,6 @@ test("the subscriptions screen, where guests sign in, links to the terms and the
     vi.fn(() => new Promise(() => {})),
   );
   const page = render(createElement(Subscriptions)).container;
-  vi.unstubAllGlobals();
   assert.ok(page.querySelector('a[href="/terms"]'));
   assert.ok(page.querySelector('a[href="/privacy"]'));
 });
