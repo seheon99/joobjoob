@@ -23,9 +23,12 @@ class SessionController {
 
 	private final IdTokenVerifier verifier;
 
-	SessionController(Sessions sessions, IdTokenVerifier verifier) {
+	private final SignInNonces nonces;
+
+	SessionController(Sessions sessions, IdTokenVerifier verifier, SignInNonces nonces) {
 		this.sessions = sessions;
 		this.verifier = verifier;
+		this.nonces = nonces;
 	}
 
 	@PostMapping("/v1/guest-tokens")
@@ -37,6 +40,13 @@ class SessionController {
 	@GetMapping("/v1/me")
 	Map<String, Object> me(@AuthenticationPrincipal UUID user) {
 		return Map.of("id", user, "linked", sessions.linked(user));
+	}
+
+	/** A nonce to pass to Google or Apple, which copy it into the ID token that {@code /v1/sessions} then accepts. */
+	@PostMapping("/v1/sign-in-nonces")
+	@ResponseStatus(HttpStatus.CREATED)
+	Map<String, String> issueSignInNonce(@AuthenticationPrincipal UUID user) {
+		return Map.of("nonce", nonces.issue(user));
 	}
 
 	@PostMapping("/v1/sessions/{provider}")
@@ -53,6 +63,9 @@ class SessionController {
 		}
 		catch (JwtException e) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid ID token", e);
+		}
+		if (!nonces.consume(user, idToken.getClaimAsString("nonce"))) {
+			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "ID token nonce was not issued to this user");
 		}
 		return Map.of("token", sessions.signIn(user, bearer(authorization), provider, idToken));
 	}
