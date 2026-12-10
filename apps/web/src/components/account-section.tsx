@@ -8,7 +8,7 @@ import { Text } from "@/components/base/text";
 import { apiFetch } from "@/lib/api/api-fetch";
 import { logOut } from "@/lib/api/log-out";
 import { signIn } from "@/lib/api/sign-in";
-import { resetReader } from "@/lib/feed/reset-reader";
+import { switchUser } from "@/lib/decision/switch-user";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 const APPLE_CLIENT_ID = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID;
@@ -61,8 +61,8 @@ export function AccountSection({
   async function run(action: () => Promise<void>, next: boolean) {
     try {
       await action();
-      // Another user now: drop the previous one's cached responses and reader state, then refetch.
-      resetReader();
+      // Another user now: start a new Decision session, then drop and refetch the previous user's cached responses.
+      switchUser();
       void mutate(() => true, undefined, { revalidate: true });
       setLinked(next);
       setFeedback("");

@@ -5,7 +5,7 @@ supersedes: "spec #60, Implementation Decisions › Client feed state: SWR `muta
 
 # The Feed on screen is derived from a session decision record, not SWR's optimistic data
 
-> **Implementation: pending, tracked in #83.** This records the accepted direction. Until #83 merges, the code still uses the SWR optimistic-update approach from #60 (PR #78).
+> **Implemented in #83.** The Decision module lives in `apps/web/src/lib/decision`; only `useFeed()` and `switchUser()` are imported from outside it.
 
 The web client's SWR cache holds only what the server returned for the Feed. What the user did this session lives in one in-memory record inside the Decision module: each Pick, Discard or Undo per article, with its write's status, plus the Hold order. The Feed on screen is derived from both: the server Feed, minus decided articles, with held articles moved to the back. A failed write removes only that article's entry, so the screen goes back to what the server holds.
 

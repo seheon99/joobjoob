@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import assert from "node:assert/strict";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { getFeed } from "@/lib/api/get-feed";
 import { TOKEN_KEY } from "@/lib/api/get-guest-token";
-import { pendingWrites } from "@/lib/feed/pending-writes";
-import { resetReader } from "@/lib/feed/reset-reader";
-import { readerStore } from "@/stores/use-reader-store";
+import { switchUser } from "./switch-user";
 import { useFeed } from "./use-feed";
 
 const storage = {
@@ -107,12 +105,12 @@ async function renderFeed() {
 }
 
 beforeEach(() => {
-  readerStore.getState().reset();
-  pendingWrites.clear();
+  switchUser();
   window.localStorage.setItem(TOKEN_KEY, "guest-token");
 });
 
 afterEach(() => {
+  cleanup();
   window.localStorage.clear();
 });
 
@@ -168,7 +166,7 @@ for (const [why, answer] of [
     assert.equal(server.feedReads(), 1);
   });
 
-test("undo during a pending pick sends a second write and puts the article back", async () => {
+test("undo during a pending pick puts the article back, and its write waits until the pick's write resolves", async () => {
   const server = stubServer();
   const { result } = await renderFeed();
 
@@ -180,6 +178,11 @@ test("undo during a pending pick sends a second write and puts the article back"
 
   assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
   assert.equal(result.current.canUndo, false);
+  await waitFor(() => assert.equal(server.writes.length, 1));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(server.writes.length, 1);
+
+  await act(async () => server.writes[0].respond(ok("a", "PICKED")));
   await waitFor(() => assert.equal(server.writes.length, 2));
   assert.deepEqual(
     server.sent().map((w) => [w.url, w.state]),
@@ -189,11 +192,9 @@ test("undo during a pending pick sends a second write and puts the article back"
     ],
   );
 
-  await act(async () => {
-    server.writes[0].respond(ok("a", "PICKED"));
-    server.writes[1].respond(ok("a", "RECEIVED"));
-  });
+  await act(async () => server.writes[1].respond(ok("a", "RECEIVED")));
   assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  assert.equal(result.current.toast, null);
   assert.equal(server.feedReads(), 1);
 });
 
@@ -229,7 +230,7 @@ test("a reset on sign-in or logout drops the previous user's pending writes", as
   });
   await waitFor(() => assert.equal(server.writes.length, 1));
 
-  act(() => resetReader());
+  act(() => switchUser());
   window.localStorage.setItem(TOKEN_KEY, "account-token");
   window.dispatchEvent(new Event("pagehide"));
 
@@ -273,4 +274,154 @@ test("only the first article can be decided, and the last one cannot be held", a
   });
   assert.equal(held, false);
   assert.deepEqual(ids(result.current.feed), ["c"]);
+});
+
+test("with three overlapping writes, the one that fails brings back only its article", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  for (const [action, id] of [
+    ["pick", "a"],
+    ["discard", "b"],
+    ["pick", "c"],
+  ] as const)
+    act(() => {
+      result.current.choose(action, id);
+    });
+  await waitFor(() => assert.equal(server.writes.length, 3));
+
+  await act(async () => {
+    server.writes[1].respond(new Response(null, { status: 500 }));
+  });
+  await act(async () => {
+    server.writes[0].respond(ok("a", "PICKED"));
+    server.writes[2].respond(ok("c", "PICKED"));
+  });
+
+  await waitFor(() => assert.deepEqual(ids(result.current.feed), ["b"]));
+  assert.match(result.current.toast?.message ?? "", /되돌렸어요/);
+  assert.equal(result.current.canUndo, true);
+});
+
+test("the pagehide flush sends only the latest pending state per article", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  act(() => result.current.undo());
+  await waitFor(() => assert.equal(server.writes.length, 1));
+
+  window.dispatchEvent(new Event("pagehide"));
+
+  await waitFor(() => assert.equal(server.writes.length, 2));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(
+    server.sent().map((w) => [w.url, w.state, w.keepalive]),
+    [
+      ["/v1/articles/a/state", "PICKED", false],
+      ["/v1/articles/a/state", "RECEIVED", true],
+    ],
+  );
+});
+
+test("a write that fails after switchUser() leaves the new session's Feed, Undo history and toast unchanged", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  await waitFor(() => assert.equal(server.writes.length, 1));
+
+  act(() => switchUser());
+  await waitFor(() => assert.equal(server.feedReads(), 2));
+  await waitFor(() =>
+    assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]),
+  );
+  act(() => {
+    result.current.choose("hold", "a");
+  });
+  act(() => {
+    result.current.choose("pick", "b");
+  });
+  // The new session's write isn't queued behind the previous user's.
+  await waitFor(() => assert.equal(server.writes.length, 2));
+  await act(async () => server.writes[0].fail());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.deepEqual(ids(result.current.feed), ["c", "a"]);
+  assert.equal(result.current.toast, null);
+  act(() => result.current.undo());
+  act(() => result.current.undo());
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  assert.equal(result.current.canUndo, false);
+});
+
+test("a queued undo is dropped when its pick fails, and no RECEIVED request is sent", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  act(() => result.current.undo());
+  await waitFor(() => assert.equal(server.writes.length, 1));
+
+  await act(async () => server.writes[0].fail());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.deepEqual(
+    server.sent().map((w) => w.state),
+    ["PICKED"],
+  );
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  assert.equal(result.current.canUndo, false);
+  assert.match(result.current.toast?.message ?? "", /되돌렸어요/);
+});
+
+test("a failed undo takes the article out of the feed again, and undo can run again", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  await waitFor(() => assert.equal(server.writes.length, 1));
+  await act(async () => server.writes[0].respond(ok("a", "PICKED")));
+
+  act(() => result.current.undo());
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  await waitFor(() => assert.equal(server.writes.length, 2));
+  await act(async () =>
+    server.writes[1].respond(new Response(null, { status: 503 })),
+  );
+
+  await waitFor(() => assert.deepEqual(ids(result.current.feed), ["b", "c"]));
+  assert.equal(result.current.canUndo, true);
+  assert.match(result.current.toast?.message ?? "", /되돌렸어요/);
+
+  act(() => result.current.undo());
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  await waitFor(() => assert.equal(server.writes.length, 3));
+  assert.equal(server.sent()[2].state, "RECEIVED");
+  await act(async () => server.writes[2].respond(ok("a", "RECEIVED")));
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  assert.equal(result.current.canUndo, false);
+});
+
+test("an undone article reappears in its server position, not at the front", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  act(() => {
+    result.current.choose("pick", "b");
+  });
+  await waitFor(() => assert.equal(server.writes.length, 2));
+  await act(async () => server.writes[1].respond(ok("b", "PICKED")));
+  // The server Feed is a, b, c; a's failed write brings it back ahead of c.
+  await act(async () => server.writes[0].fail());
+  await waitFor(() => assert.deepEqual(ids(result.current.feed), ["a", "c"]));
+
+  act(() => result.current.undo());
+
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
 });
