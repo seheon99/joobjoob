@@ -13,6 +13,8 @@ export type Session = {
   generation: number;
   /** Articles picked or discarded this session, each with the step that decided it. */
   decided: Record<string, DecideStep>;
+  /** Articles undone this session, shown even when a refetch since dropped them from the server Feed. */
+  undone: Record<string, Article>;
   /** Held article ids, oldest first; the order lives only for this session. */
   held: string[];
   /** Undo history, a stack with the latest step last. */
@@ -23,6 +25,7 @@ export type Session = {
 export const session = createStore<Session>(() => ({
   generation: 0,
   decided: {},
+  undone: {},
   held: [],
   history: [],
   toast: null,

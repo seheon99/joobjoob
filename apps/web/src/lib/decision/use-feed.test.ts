@@ -57,17 +57,18 @@ type Write = {
   fail: () => void;
 };
 
-/** A server whose feed holds a, b and c, and whose state writes wait until the test answers them. */
+/** A server whose feed holds a, b and c (until `serve` changes it), and whose state writes wait until the test answers them. */
 function stubServer() {
   const writes: Write[] = [];
   let feedReads = 0;
+  let feed = articles;
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init = {}) => {
       const url = String(input);
       if (url === "/v1/feed") {
         feedReads++;
-        return Promise.resolve(Response.json({ articles }));
+        return Promise.resolve(Response.json({ articles: feed }));
       }
       return new Promise((resolve, reject) =>
         writes.push({
@@ -86,7 +87,12 @@ function stubServer() {
       keepalive: w.init.keepalive ?? false,
       authorization: new Headers(w.init.headers).get("Authorization"),
     }));
-  return { writes, sent, feedReads: () => feedReads, fetchMock };
+  const serve = (ids: string[]) => {
+    feed = articles
+      .filter((a) => ids.includes(a.id))
+      .sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id));
+  };
+  return { writes, sent, feedReads: () => feedReads, serve, fetchMock };
 }
 
 const ok = (articleId: string, state: string) =>
@@ -96,7 +102,13 @@ async function renderFeed() {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       SWRConfig,
-      { value: { provider: () => new Map(), dedupingInterval: 0 } },
+      {
+        value: {
+          provider: () => new Map(),
+          dedupingInterval: 0,
+          focusThrottleInterval: 0,
+        },
+      },
       children,
     );
   const hook = renderHook(() => useFeed(), { wrapper });
@@ -424,4 +436,37 @@ test("an undone article reappears in its server position, not at the front", asy
   act(() => result.current.undo());
 
   assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+});
+
+test("undoing a pick that a refetch dropped from the server feed puts the article back first", async () => {
+  const server = stubServer();
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  await waitFor(() => assert.equal(server.writes.length, 1));
+  await act(async () => server.writes[0].respond(ok("a", "PICKED")));
+  // Coming back to the tab refetches the Feed, which no longer has a.
+  server.serve(["b", "c"]);
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await waitFor(() => assert.equal(server.feedReads(), 2));
+
+  act(() => result.current.undo());
+
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  await waitFor(() => assert.equal(server.writes.length, 2));
+  assert.equal(server.sent()[1].state, "RECEIVED");
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  // Once the server Feed has it again, it is shown once, at its server position.
+  server.serve(["b", "a", "c"]);
+  await act(async () => server.writes[1].respond(ok("a", "RECEIVED")));
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await waitFor(() => assert.equal(server.feedReads(), 3));
+  await waitFor(() =>
+    assert.deepEqual(ids(result.current.feed), ["b", "a", "c"]),
+  );
 });

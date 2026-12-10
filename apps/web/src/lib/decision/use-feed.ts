@@ -19,10 +19,11 @@ export function useFeed() {
     getFeed(window.localStorage),
   );
   const decided = useStore(session, (s) => s.decided);
+  const undone = useStore(session, (s) => s.undone);
   const held = useStore(session, (s) => s.held);
   const toast = useStore(session, (s) => s.toast);
   const canUndo = useStore(session, (s) => s.history.length > 0);
-  const feed = arrangeFeed(data ?? [], decided, held);
+  const feed = arrangeFeed(data ?? [], decided, undone, held);
 
   /** Decides about the first article in the feed; returns false when it isn't `id` or can't be held. */
   function choose(action: Decision, id: string) {

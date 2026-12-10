@@ -3,13 +3,14 @@ import type { Article } from "@/lib/reader/types";
 import { queueWrite } from "./queue-write";
 import { type DecideStep, session } from "./session";
 import { showFailure } from "./show-failure";
-import { withoutDecision } from "./without-decision";
+import { withoutEntry } from "./without-entry";
 
 /** Picks or discards `article`: it leaves the Feed now, and comes back only if its write fails. */
 export function decide(article: Article, state: ArticleState) {
   const step: DecideStep = { kind: "decide", article };
-  session.setState(({ decided, history }) => ({
+  session.setState(({ decided, undone, history }) => ({
     decided: { ...decided, [article.id]: step },
+    undone: withoutEntry(undone, article.id),
     history: [...history, step],
   }));
   void queueWrite(article.id, state).then((outcome) => {
@@ -18,7 +19,7 @@ export function decide(article: Article, state: ArticleState) {
     session.setState(({ decided, history }) => ({
       decided:
         decided[article.id] === step
-          ? withoutDecision(decided, article.id)
+          ? withoutEntry(decided, article.id)
           : decided,
       history: history.filter((s) => s !== step),
     }));

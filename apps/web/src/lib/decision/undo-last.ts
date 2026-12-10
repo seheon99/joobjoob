@@ -1,7 +1,7 @@
 import { queueWrite, type WriteOutcome } from "./queue-write";
 import { session } from "./session";
 import { showFailure } from "./show-failure";
-import { withoutDecision } from "./without-decision";
+import { withoutEntry } from "./without-entry";
 
 /**
  * Takes back the last step. Undoing a Pick or Discard returns the article to its server position and
@@ -18,17 +18,22 @@ export function undoLast(): Promise<WriteOutcome> | undefined {
     return undefined;
   }
   const { id } = step.article;
-  session.setState(({ decided, history }) => ({
-    decided: withoutDecision(decided, id),
+  session.setState(({ decided, undone, history }) => ({
+    decided: withoutEntry(decided, id),
+    undone: { ...undone, [id]: step.article },
     history: history.slice(0, -1),
   }));
   return queueWrite(id, "RECEIVED").then((outcome) => {
     if (outcome !== "failed") return outcome;
     // Unless the article was decided again meanwhile, it goes back to being decided.
-    session.setState(({ decided, history }) =>
+    session.setState(({ decided, undone, history }) =>
       Object.hasOwn(decided, id)
         ? {}
-        : { decided: { ...decided, [id]: step }, history: [...history, step] },
+        : {
+            decided: { ...decided, [id]: step },
+            undone: withoutEntry(undone, id),
+            history: [...history, step],
+          },
     );
     showFailure();
     return outcome;

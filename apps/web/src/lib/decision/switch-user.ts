@@ -11,6 +11,7 @@ export function switchUser() {
   session.setState(({ generation }) => ({
     generation: generation + 1,
     decided: {},
+    undone: {},
     held: [],
     history: [],
     toast: null,
