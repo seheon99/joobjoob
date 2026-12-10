@@ -1,15 +1,14 @@
 "use client";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Text } from "@/components/base/text";
-import { useFeed } from "@/hooks/use-feed";
+import { useFeed } from "@/lib/decision/use-feed";
 import type { Decision } from "@/lib/reader/types";
-import { readerStore } from "@/stores/use-reader-store";
 import { ArticleActions } from "./article-actions";
 import { EmptyState } from "./empty-state";
 import { SwipeCard } from "./swipe-card";
 
 export function ArticleCard() {
-  const { articles, feed, choose, undo, canUndo, toast, error, isLoading } =
+  const { feed, choose, undo, canUndo, toast, dismissToast, error, isLoading } =
     useFeed();
   const canHold = feed.length > 1;
   const [message, setMessage] = useState("");
@@ -35,12 +34,9 @@ export function ArticleCard() {
   }
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(
-      () => readerStore.getState().dismissToast(toast.id),
-      3000,
-    );
+    const timer = setTimeout(() => dismissToast(toast.id), 3000);
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [toast, dismissToast]);
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (
       e.target instanceof HTMLElement &&
@@ -87,7 +83,7 @@ export function ArticleCard() {
         <EmptyState
           loading={isLoading}
           failed={!!error}
-          articles={articles.length}
+          articles={feed.length}
         />
       )}
       <ArticleActions

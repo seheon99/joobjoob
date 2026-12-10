@@ -5,9 +5,9 @@ import { type CSSProperties, type ReactNode, useEffect } from "react";
 import { Button } from "@/components/base/button";
 import { Heading } from "@/components/base/heading";
 import { Link } from "@/components/base/link";
-import { useFeed } from "@/hooks/use-feed";
 import { useLibrary } from "@/hooks/use-library";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
+import { useFeed } from "@/lib/decision/use-feed";
 
 const tabs = [
   ["/", "피드"],
