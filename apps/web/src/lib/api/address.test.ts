@@ -9,6 +9,7 @@ import { renameAddress } from "./rename-address";
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "account" : null),
   setItem: () => {},
+  removeItem: () => {},
 };
 
 const issued = {

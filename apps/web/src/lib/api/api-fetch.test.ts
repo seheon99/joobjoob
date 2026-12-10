@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { apiFetch } from "./api-fetch";
 import { getGuestToken, TOKEN_KEY } from "./get-guest-token";
+import { onSessionEnded } from "./on-session-ended";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial));
   return {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
   };
 }
 
@@ -86,4 +88,70 @@ test("with an API origin set, guest tokens and v1 calls go to that origin", asyn
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test("a session that ended elsewhere continues as a new guest and says so", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "revoked" });
+  const ended = vi.fn();
+  const stop = onSessionEnded(ended);
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ token: "fresh" }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({ articles: [] }));
+  try {
+    const response = await apiFetch("/v1/feed", storage);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(
+      fetchMock.mock.calls.map(([url]) => url),
+      ["/v1/feed", "/v1/me", "/v1/guest-tokens", "/v1/feed"],
+    );
+    assert.equal(
+      new Headers(fetchMock.mock.calls[3][1]?.headers).get("Authorization"),
+      "Bearer fresh",
+    );
+    assert.equal(storage.getItem(TOKEN_KEY), "fresh");
+    assert.equal(ended.mock.calls.length, 1);
+  } finally {
+    stop();
+  }
+});
+
+test("a 401 while the session is still valid is passed through", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "live" });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ id: "u", linked: false }));
+
+  const response = await apiFetch("/v1/sessions/google", storage, {
+    method: "POST",
+  });
+
+  assert.equal(response.status, 401);
+  assert.equal(fetchMock.mock.calls.length, 2);
+  assert.equal(storage.getItem(TOKEN_KEY), "live");
+});
+
+test("a write whose session ended is not resent as the new guest", async () => {
+  const storage = memoryStorage({ [TOKEN_KEY]: "revoked" });
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ token: "fresh" }, { status: 201 }));
+
+  const response = await apiFetch("/v1/rss-subscriptions", storage, {
+    method: "POST",
+    body: "{}",
+  });
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(
+    fetchMock.mock.calls.map(([url]) => url),
+    ["/v1/rss-subscriptions", "/v1/me", "/v1/guest-tokens"],
+  );
+  assert.equal(storage.getItem(TOKEN_KEY), "fresh");
 });

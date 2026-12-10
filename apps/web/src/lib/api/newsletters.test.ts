@@ -8,6 +8,7 @@ import type { CatalogNewsletter } from "./types";
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "account" : null),
   setItem: () => {},
+  removeItem: () => {},
 };
 
 const manual: CatalogNewsletter = {

@@ -7,6 +7,8 @@ import { Heading } from "@/components/base/heading";
 import { Link } from "@/components/base/link";
 import { useLibrary } from "@/hooks/use-library";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
+import { switchAccount } from "@/lib/account/switch-account";
+import { onSessionEnded } from "@/lib/api/on-session-ended";
 import { useFeed } from "@/lib/decision/use-feed";
 
 const tabs = [
@@ -20,6 +22,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const activeTab = tabs.findIndex(([href]) => href === path);
   const { feed } = useFeed();
   const { subscriptions } = useRssSubscriptions();
+  useEffect(
+    () =>
+      // The session ended and a new guest took over: drop the previous user's decisions and cached responses.
+      onSessionEnded(switchAccount),
+    [],
+  );
   useEffect(() => {
     // The feed now lives on the server; drop reader state older builds persisted.
     try {

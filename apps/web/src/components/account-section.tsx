@@ -1,15 +1,16 @@
 "use client";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
-import { mutate } from "swr";
 import { Button } from "@/components/base/button";
 import { Subheading } from "@/components/base/heading";
 import { Text } from "@/components/base/text";
+import { switchAccount } from "@/lib/account/switch-account";
 import { apiFetch } from "@/lib/api/api-fetch";
 import { getSignInNonce } from "@/lib/api/get-sign-in-nonce";
 import { logOut } from "@/lib/api/log-out";
+import { onSessionEnded } from "@/lib/api/on-session-ended";
 import { signIn } from "@/lib/api/sign-in";
-import { switchUser } from "@/lib/decision/switch-user";
+import { withdraw } from "@/lib/api/withdraw";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 const APPLE_CLIENT_ID = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID;
@@ -59,7 +60,21 @@ export function AccountSection({
       .then((response) => (response.ok ? response.json() : null))
       .then((me: { linked: boolean } | null) => setLinked(me?.linked ?? null))
       .catch(() => {});
+    // Signed out elsewhere (expired, revoked, or withdrawn on another device): now a new guest.
+    return onSessionEnded(() => setLinked(false));
   }, []);
+
+  function confirmWithdrawal() {
+    const message = linked
+      ? "탈퇴하면 구독, 소식, 선택 기록과 개인 주소가 모두 삭제되고 되돌릴 수 없어요. 탈퇴할까요?"
+      : "이 기기에서 쓰던 구독, 소식, 선택 기록이 서버에서 모두 삭제되고 되돌릴 수 없어요. 삭제할까요?";
+    if (!window.confirm(message)) return;
+    void run(
+      () => withdraw(window.localStorage),
+      false,
+      linked ? "탈퇴하지 못했어요." : "삭제하지 못했어요.",
+    );
+  }
 
   // Each ID token must carry a fresh nonce from the server, so every attempt is prepared with a new one.
   async function prepareGoogle() {
@@ -98,22 +113,21 @@ export function AccountSection({
     setFeedback("로그인을 준비하지 못했어요.");
   }
 
-  /** Resolves to whether `action` succeeded. */
+  /** Resolves to whether `action` succeeded; `failure` is shown when it didn't. */
   async function run(
     action: () => Promise<void>,
     next: boolean,
+    failure = next ? "로그인하지 못했어요." : "로그아웃하지 못했어요.",
   ): Promise<boolean> {
     try {
       await action();
-      // Another user now: start a new Decision session, then drop and refetch the previous user's cached responses.
-      switchUser();
-      void mutate(() => true, undefined, { revalidate: true });
+      switchAccount();
       setLinked(next);
       setFeedback("");
       onChange?.();
       return true;
     } catch {
-      setFeedback(next ? "로그인하지 못했어요." : "로그아웃하지 못했어요.");
+      setFeedback(failure);
       return false;
     }
   }
@@ -170,6 +184,9 @@ export function AccountSection({
           )}
         </>
       )}
+      <Button plain onClick={confirmWithdrawal}>
+        {linked ? "회원 탈퇴" : "내 데이터 삭제"}
+      </Button>
       <Text role="status" className="text-sm! text-muted! empty:hidden">
         {feedback}
       </Text>

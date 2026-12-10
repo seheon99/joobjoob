@@ -7,6 +7,7 @@ import { subscribeRss } from "./subscribe-rss";
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "stored" : null),
   setItem: () => {},
+  removeItem: () => {},
 };
 
 test("subscribing posts the URL to /v1 with the guest token and returns the feed", async () => {

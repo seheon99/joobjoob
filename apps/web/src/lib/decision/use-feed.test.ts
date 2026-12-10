@@ -12,6 +12,7 @@ import { useFeed } from "./use-feed";
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "stored" : null),
   setItem: () => {},
+  removeItem: () => {},
 };
 
 const article = {

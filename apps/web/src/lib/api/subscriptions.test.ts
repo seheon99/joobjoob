@@ -9,6 +9,7 @@ import type { NewsletterRequest, NewsletterSubscription } from "./types";
 const storage = {
   getItem: (key: string) => (key === TOKEN_KEY ? "account" : null),
   setItem: () => {},
+  removeItem: () => {},
 };
 
 const active: NewsletterSubscription = {

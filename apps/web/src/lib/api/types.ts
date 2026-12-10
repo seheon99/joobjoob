@@ -1,5 +1,5 @@
 /** The token store every API call reads the guest or account token from. */
-export type ApiStorage = Pick<Storage, "getItem" | "setItem">;
+export type ApiStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** An article's stored state; Undo writes `RECEIVED` back. */
 export type ArticleState = "RECEIVED" | "PICKED" | "DISCARDED";
