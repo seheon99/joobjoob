@@ -26,7 +26,7 @@ class SecurityConfiguration {
 		return http
 			.cors(cors -> cors.configurationSource(cors(allowedOrigins)))
 			.authorizeHttpRequests(requests -> requests
-				.requestMatchers(HttpMethod.POST, "/v1/guest-tokens").permitAll()
+				.requestMatchers(HttpMethod.POST, "/v1/guest-tokens", "/v1/notifications/apple").permitAll()
 				.requestMatchers("/v1/**").authenticated()
 				.anyRequest().permitAll())
 			// Keep CSRF enabled by default; ignore token-only API routes and Stalwart's server-to-server calls.
