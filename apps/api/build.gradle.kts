@@ -52,4 +52,6 @@ dependencyManagement {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	systemProperty("joobjoob.identity.withdrawal-ledger.path",
+			layout.buildDirectory.file("withdrawals.ledger").get().asFile.path)
 }

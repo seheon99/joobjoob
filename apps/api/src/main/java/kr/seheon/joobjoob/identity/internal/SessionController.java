@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,10 +26,13 @@ class SessionController {
 
 	private final SignInNonces nonces;
 
-	SessionController(Sessions sessions, IdTokenVerifier verifier, SignInNonces nonces) {
+	private final Withdrawals withdrawals;
+
+	SessionController(Sessions sessions, IdTokenVerifier verifier, SignInNonces nonces, Withdrawals withdrawals) {
 		this.sessions = sessions;
 		this.verifier = verifier;
 		this.nonces = nonces;
+		this.withdrawals = withdrawals;
 	}
 
 	@PostMapping("/v1/guest-tokens")
@@ -40,6 +44,13 @@ class SessionController {
 	@GetMapping("/v1/me")
 	Map<String, Object> me(@AuthenticationPrincipal UUID user) {
 		return Map.of("id", user, "linked", sessions.linked(user));
+	}
+
+	/** Withdraws an Account User, or deletes a Guest User's data: the user and everything they own are deleted. */
+	@DeleteMapping("/v1/me")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void withdraw(@AuthenticationPrincipal UUID user) {
+		withdrawals.withdraw(user);
 	}
 
 	/** A nonce to pass to Google or Apple, which copy it into the ID token that {@code /v1/sessions} then accepts. */

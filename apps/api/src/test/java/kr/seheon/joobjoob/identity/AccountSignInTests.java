@@ -2,27 +2,16 @@ package kr.seheon.joobjoob.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.RSASSASigner;
-import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
-import com.sun.net.httpserver.HttpServer;
-import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Consumer;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,24 +28,13 @@ import org.springframework.web.client.RestClient;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AccountSignInTests {
 
-	static final RSAKey KEY = generateKey();
+	static final RSAKey KEY = StubIdentityProvider.KEY;
 
-	static final RSAKey OTHER_KEY = generateKey();
-
-	static final HttpServer JWKS = serveJwks();
+	static final RSAKey OTHER_KEY = StubIdentityProvider.OTHER_KEY;
 
 	@DynamicPropertySource
 	static void providers(DynamicPropertyRegistry registry) {
-		String jwks = "http://localhost:" + JWKS.getAddress().getPort() + "/jwks";
-		registry.add("joobjoob.identity.providers.google.jwk-set-uri", () -> jwks);
-		registry.add("joobjoob.identity.providers.google.audiences", () -> "google-client");
-		registry.add("joobjoob.identity.providers.apple.jwk-set-uri", () -> jwks);
-		registry.add("joobjoob.identity.providers.apple.audiences", () -> "apple-client");
-	}
-
-	@AfterAll
-	static void stopJwks() {
-		JWKS.stop(0);
+		StubIdentityProvider.register(registry);
 	}
 
 	@LocalServerPort
@@ -272,15 +250,7 @@ class AccountSignInTests {
 			.issueTime(new Date())
 			.expirationTime(Date.from(Instant.now().plusSeconds(300)));
 		customize.accept(claims);
-		try {
-			SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),
-					claims.build());
-			jwt.sign(new RSASSASigner(key));
-			return jwt.serialize();
-		}
-		catch (Exception e) {
-			throw new IllegalStateException(e);
-		}
+		return StubIdentityProvider.sign(key, claims.build());
 	}
 
 	private String guestToken() {
@@ -335,33 +305,6 @@ class AccountSignInTests {
 
 	private RestClient client() {
 		return RestClient.create("http://localhost:" + port);
-	}
-
-	private static RSAKey generateKey() {
-		try {
-			return new RSAKeyGenerator(2048).keyID(UUID.randomUUID().toString()).generate();
-		}
-		catch (Exception e) {
-			throw new IllegalStateException(e);
-		}
-	}
-
-	private static HttpServer serveJwks() {
-		try {
-			HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-			byte[] body = new JWKSet(KEY.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
-			server.createContext("/jwks", exchange -> {
-				exchange.getResponseHeaders().add("Content-Type", "application/json");
-				exchange.sendResponseHeaders(200, body.length);
-				exchange.getResponseBody().write(body);
-				exchange.close();
-			});
-			server.start();
-			return server;
-		}
-		catch (IOException e) {
-			throw new IllegalStateException(e);
-		}
 	}
 
 }

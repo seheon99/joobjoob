@@ -87,6 +87,24 @@ class PersonalAddressTests {
 	}
 
 	@Test
+	void aWithdrawnUsersHandleIsNeverIssuedAgainEvenAfterTheOperatorDeletesTheirMailbox() {
+		String user = accountUser(null);
+		issue(user, "gina", "gggggg", null);
+		withdraw(user);
+		// The operator deletes the Stalwart account by hand once its retention ends.
+		stalwart.jmap("[[\"x:Account/set\",{\"destroy\":[\"%s\"]},\"0\"]]"
+			.formatted(stalwart.account("gina-gggggg").path("id").asString()));
+		assertThat(stalwart.account("gina-gggggg").isMissingNode()).isTrue();
+
+		String next = accountUser(null);
+		assertThat(issue(next, "gina", "gggggg", null).getStatusCode().value()).isEqualTo(409);
+		assertThat(stalwart.account("gina-gggggg").isMissingNode()).as("no new mailbox for the retired handle").isTrue();
+		assertThat(jdbc.queryForList("select * from retired_handles where handle = 'gina-gggggg'"))
+			.singleElement()
+			.satisfies(row -> assertThat(row.keySet()).doesNotContain("user_id"));
+	}
+
+	@Test
 	void optionsOfferRandomBackPartsAndSuggestAProfileNameOrTheFrontPart() {
 		var options = options(accountUser("Erin Kim"), "erin").getBody();
 
@@ -153,6 +171,10 @@ class PersonalAddressTests {
 		jdbc.update("insert into user_identities (user_id, provider, subject, name) values (?::uuid, 'google', ?, ?)",
 				id, "g-" + id, profileName);
 		return token;
+	}
+
+	private void withdraw(String token) {
+		client().delete().uri("/v1/me").header("Authorization", "Bearer " + token).retrieve().toBodilessEntity();
 	}
 
 	private String guest() {

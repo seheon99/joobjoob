@@ -2,6 +2,7 @@ package kr.seheon.joobjoob.mail.internal;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -24,6 +25,8 @@ class PersonalAddresses {
 
 	private static final String GUEST_REFUSED = "Link Google or Apple to get an address";
 
+	private static final String HANDLE_TAKEN = "Handle taken, pick another option";
+
 	private static final String BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
 	private static final int OPTIONS = 5;
@@ -38,10 +41,13 @@ class PersonalAddresses {
 
 	private final Stalwart stalwart;
 
-	PersonalAddresses(JdbcClient jdbc, Users users, Stalwart stalwart) {
+	private final RetiredHandles retiredHandles;
+
+	PersonalAddresses(JdbcClient jdbc, Users users, Stalwart stalwart, RetiredHandles retiredHandles) {
 		this.jdbc = jdbc;
 		this.users = users;
 		this.stalwart = stalwart;
+		this.retiredHandles = retiredHandles;
 	}
 
 	Optional<Address> find(UUID user) {
@@ -64,8 +70,11 @@ class PersonalAddresses {
 			}
 			backs.add(back.toString());
 		}
-		// Stalwart holds every handle ever issued, including those of withdrawn users, so it alone decides "taken".
-		Set<String> taken = stalwart.taken(backs.stream().map(back -> front + "-" + back).toList());
+		// Stalwart holds every live handle, including a withdrawn user's until the operator deletes their account;
+		// retired handles stay taken after that.
+		List<String> handles = backs.stream().map(back -> front + "-" + back).toList();
+		Set<String> taken = new HashSet<>(stalwart.taken(handles));
+		taken.addAll(retiredHandles.retired(handles));
 		return new Options(backs.stream().filter(back -> !taken.contains(front + "-" + back)).toList(),
 				users.profileName(user).orElse(front));
 	}
@@ -83,10 +92,13 @@ class PersonalAddresses {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Address already issued");
 		}
 		String handle = front + "-" + back;
+		if (!retiredHandles.retired(List.of(handle)).isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, HANDLE_TAKEN);
+		}
 		// shortcut: if this transaction fails after Stalwart created the account, the handle stays taken in Stalwart
 		// and the user picks another option; add a cleanup job if that ever happens in practice.
 		String accountId = stalwart.createAccount(handle)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Handle taken, pick another option"));
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, HANDLE_TAKEN));
 		jdbc.sql("""
 				insert into personal_addresses (user_id, handle, display_name, stalwart_account_id) values (?, ?, ?, ?)
 				""")

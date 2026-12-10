@@ -10,6 +10,15 @@ services:
     restart: unless-stopped
     env_file:
     - ./api/.env
+    # API logs carry user ids; rotating them bounds how long a withdrawn user's id stays (docs/adr/0003-withdrawal.md).
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+    # The withdrawal ledger, on its own volume: never restore it together with the database.
+    volumes:
+    - joobjoob-withdrawal-ledger:/var/lib/joobjoob
     depends_on:
       joobjoob-database:
         condition: service_healthy
@@ -73,6 +82,7 @@ networks:
   private-joobjoob-database-net: null
   private-joobjoob-mail-net: null
 volumes:
+  joobjoob-withdrawal-ledger: null
   joobjoob-database-data:
     external: true
     name: joobjoob_joobjoob-database-data

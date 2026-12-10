@@ -216,15 +216,15 @@ class MailSyncTests {
 	void mailOfAWithdrawnUserIsNeverRecorded() {
 		stalwart.spamScore(100);
 		var user = userWithAddress();
-		jdbc.update("delete from users where id = (select user_id from personal_addresses where handle = ?)",
-				user.handle());
+		client().delete().uri("/v1/me").header("Authorization", "Bearer " + user.token()).retrieve().toBodilessEntity();
 
 		stalwart.deliver(user.address(), "news@weekly.test", "withdrawn-1@weekly.test", null, "Gone");
 		reconciliation.run();
 
 		await().during(Duration.ofSeconds(3)).atMost(WAIT)
 			.until(() -> jdbc.queryForObject("select count(*) from mails where message_id = 'withdrawn-1@weekly.test'",
-					Integer.class) == 0);
+					Integer.class) == 0
+					&& jdbc.queryForObject("select count(*) from articles where title = 'Gone'", Integer.class) == 0);
 	}
 
 	private record User(String token, String address) {

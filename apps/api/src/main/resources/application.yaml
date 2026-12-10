@@ -18,6 +18,11 @@ spring:
 
 joobjoob:
   identity:
+    # Withdrawn users' ids, so a database restore can't bring them back (docs/adr/0003-withdrawal.md). The file must be
+    # on its own volume, never restored with the database; retention must be at least the longest backup retention.
+    withdrawal-ledger:
+      path: ${WITHDRAWAL_LEDGER_PATH:/var/lib/joobjoob/withdrawals.ledger}
+      retention: ${WITHDRAWAL_LEDGER_RETENTION:P90D}
     providers:
       google:
         issuers: https://accounts.google.com,accounts.google.com
