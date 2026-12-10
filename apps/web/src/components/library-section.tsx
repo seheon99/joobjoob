@@ -1,29 +1,35 @@
 import type { ComponentType, SVGProps } from "react";
 import { Subheading } from "@/components/base/heading";
+import { Text } from "@/components/base/text";
 import { formatDate } from "@/lib/format-date";
-import type { LibraryEntry } from "@/lib/reader/types";
+import type { LibraryArticle } from "@/lib/reader/types";
 
 export function LibrarySection({
   title,
   Icon,
-  entries,
+  articles,
+  empty,
   compact = false,
 }: {
   title: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
-  entries: LibraryEntry[];
+  articles: LibraryArticle[];
+  /** Shown in place of the list when it has no articles. */
+  empty: string;
   compact?: boolean;
 }) {
-  if (!entries.length) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-3">
       <Subheading className="flex items-center gap-1.5 px-1 pt-3 text-sm! font-bold! text-secondary!">
         <Icon className="size-4" aria-hidden="true" />
-        {title} <span className="font-medium text-muted">{entries.length}</span>
+        {title}{" "}
+        <span className="font-medium text-muted">{articles.length}</span>
       </Subheading>
-      {compact ? (
+      {!articles.length ? (
+        <Text className="px-1 text-sm! text-muted!">{empty}</Text>
+      ) : compact ? (
         <ul className="divide-y divide-line rounded-3xl border border-line">
-          {entries.map(({ article }) => (
+          {articles.map((article) => (
             <li key={article.id}>
               <a
                 href={article.url}
@@ -40,7 +46,7 @@ export function LibrarySection({
           ))}
         </ul>
       ) : (
-        entries.map(({ article, at }) => (
+        articles.map((article) => (
           <a
             key={article.id}
             href={article.url}
@@ -56,7 +62,7 @@ export function LibrarySection({
                 {article.source.title}
               </span>
               <time className="flex-none whitespace-nowrap text-muted">
-                {formatDate(at)}
+                {formatDate(article.decidedAt)}
               </time>
             </div>
           </a>

@@ -6,8 +6,8 @@ import { Button } from "@/components/base/button";
 import { Heading } from "@/components/base/heading";
 import { Link } from "@/components/base/link";
 import { useFeed } from "@/hooks/use-feed";
+import { useLibrary } from "@/hooks/use-library";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
-import { useReaderStore } from "@/stores/use-reader-store";
 
 const tabs = [
   ["/", "피드"],
@@ -31,12 +31,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
         window.localStorage.removeItem(key);
     } catch {}
   }, []);
-  const picked = useReaderStore(
-    (s) => Object.values(s.decided).filter((d) => d.state === "picked").length,
-  );
+  const { picked } = useLibrary();
   const [title, count] =
     path === "/library"
-      ? ["보관함", picked]
+      ? ["보관함", picked.length]
       : path === "/subscriptions"
         ? ["구독", subscriptions.length]
         : ["피드", feed.length];

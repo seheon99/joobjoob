@@ -26,9 +26,8 @@ export function useFeed() {
       readerStore.getState().hold(id);
       return true;
     }
-    const { decided, stored } = DECISION_STATES[action];
-    readerStore.getState().decide(article, decided);
-    void writeArticleState(mutate, article, stored, () =>
+    readerStore.getState().decide(article);
+    void writeArticleState(mutate, article, DECISION_STATES[action], () =>
       readerStore.getState().forget(article.id),
     );
     return true;
