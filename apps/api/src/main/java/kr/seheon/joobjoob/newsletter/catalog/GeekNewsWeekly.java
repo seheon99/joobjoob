@@ -13,17 +13,14 @@ import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
 
 /**
- * GeekNews Weekly (news.hada.io): a weekly digest where each piece is a title linking to its GeekNews topic, followed
- * by a one-paragraph summary. A sponsor block has the same shape under a "스폰서" mark.
+ * GeekNews Weekly (news.hada.io), a weekly digest with an ordered list of topics and their summaries.
  */
-// shortcut: List-Id, From and layout come from a hand-built fixture, not a delivered letter; check them against the
-// first real letter and bump PARSER_VERSION with any fix.
 @Component
 class GeekNewsWeekly implements NewsletterSource {
 
-	private static final String PARSER_VERSION = "geeknews-weekly/1";
+	private static final String PARSER_VERSION = "geeknews-weekly/2";
 
-	private static final Pattern AD_MARK = Pattern.compile("^(스폰서|광고|AD|Sponsored?)$", Pattern.CASE_INSENSITIVE);
+	private static final Pattern AD_MARK = Pattern.compile("^(스폰서|광고|AD|Sponsor(?:ed)?)$", Pattern.CASE_INSENSITIVE);
 
 	private static final Pattern SERVICE_SUBJECT = Pattern.compile("구독 ?확인|구독을 환영|구독 해지|confirm",
 			Pattern.CASE_INSENSITIVE);
@@ -55,7 +52,7 @@ class GeekNewsWeekly implements NewsletterSource {
 
 	@Override
 	public Set<String> senders() {
-		return Set.of("weekly@hada.io");
+		return Set.of("news@hada.io", "weekly@hada.io");
 	}
 
 	@Override
@@ -95,8 +92,26 @@ class GeekNewsWeekly implements NewsletterSource {
 		if (letter.html() == null) {
 			return List.of();
 		}
+		Element html = Jsoup.parse(letter.html());
+		Element topics = html.selectFirst("ol.topics");
+		if (topics != null) {
+			return topics.select("> li.topic-item > a.topiclink[href]")
+				.stream()
+				.filter(link -> !link.attr("href").isBlank() && !link.text().isBlank())
+				.map(link -> {
+					Element topic = link.parent();
+					Element summary = topic.selectFirst("> .content");
+					boolean ad = topic.select("> .topic-meta span")
+						.stream()
+						.anyMatch(label -> AD_MARK.matcher(label.text()).matches());
+					return new LetterArticle(link.text(), summary == null ? null : summary.text(), link.attr("href"),
+							ad);
+				})
+				.toList();
+		}
+
 		List<LetterArticle> articles = new ArrayList<>();
-		for (Element link : Jsoup.parse(letter.html()).select("h3 > a[href]")) {
+		for (Element link : html.select("h3 > a[href]")) {
 			Element block = link.parent().parent();
 			Element summary = block.selectFirst("p");
 			boolean ad = block.children().stream().anyMatch(child -> AD_MARK.matcher(child.text().strip()).matches());

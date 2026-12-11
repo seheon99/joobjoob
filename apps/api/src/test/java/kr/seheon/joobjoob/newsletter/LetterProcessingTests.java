@@ -69,7 +69,7 @@ class LetterProcessingTests {
 				select distinct a.parser_version from articles a
 				join user_article_states s on s.article_id = a.id
 				join personal_addresses p on p.user_id = s.user_id
-				where p.handle = ?""", String.class, user.handle())).containsExactly("geeknews-weekly/1");
+				where p.handle = ?""", String.class, user.handle())).containsExactly("geeknews-weekly/2");
 	}
 
 	@Test
@@ -112,7 +112,7 @@ class LetterProcessingTests {
 		await().atMost(WAIT).until(() -> inMailbox(user, "Failed") == 1);
 		assertThat(output).contains("event=newsletter_parse_failed newsletter=geeknews-weekly sender=weekly@hada.io")
 			.contains("message_id=weekly-broken@news.hada.io")
-			.contains("parser_version=geeknews-weekly/1");
+			.contains("parser_version=geeknews-weekly/2");
 		assertThat(feed(user)).isEmpty();
 		assertThat(mails(user)).isEmpty();
 	}

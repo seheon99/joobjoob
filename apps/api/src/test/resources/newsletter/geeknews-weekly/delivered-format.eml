@@ -1,0 +1,22 @@
+From: GeekNews Weekly <news@hada.io>
+Subject: [GN#387] Example digest
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<h1><a href="https://news.hada.io/weekly">Example digest</a></h1>
+<p>Introduction with <a href="https://news.hada.io/topic?id=10">a topic link</a>.</p>
+<a class="promo-card-link" href="https://news.hada.io/geekbots">Publisher promotion</a>
+<ol class="topics">
+  <li class="topic-item keepall">
+    <div class="topic-meta"><span class="topic-number">01</span><a class="topic-host" href="https://example.com">example.com</a></div>
+    <a class="topiclink" href="https://news.hada.io/topic?id=1&amp;utm_source=weekly"><span class="topic-title-text">First topic</span></a>
+    <div class="content"><p>First paragraph.</p><p>Second paragraph.</p></div>
+  </li>
+  <li class="topic-item keepall">
+    <div class="topic-meta"><span>Sponsored</span></div>
+    <a class="topiclink" href="https://example.com/sponsor">Sponsor topic</a>
+    <div class="content"><p>Sponsor description.</p></div>
+  </li>
+  <li class="topic-item keepall"><a class="topiclink">Missing URL</a></li>
+  <li class="topic-item keepall"><a class="topiclink" href="https://news.hada.io/topic?id=3">Last topic</a></li>
+</ol>
