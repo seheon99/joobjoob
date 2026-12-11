@@ -1,22 +1,22 @@
-# 줍줍 마스코트 가이드라인
+# joobjoob Mascot Guidelines
 
-마스코트는 새 소식을 발견하는 즐거움을 표현한다. 사용자가 자신의 속도로 소식을 탐색할 수 있도록 필요한 순간에만 등장한다.
+The mascot expresses the joy of discovering new articles. Use it sparingly so users can explore at their own pace.
 
-## 디자인 원칙
+## Design Principles
 
-- 작은 크기에서도 알아볼 수 있도록 실루엣과 표정을 단순하게 유지한다.
-- 줍줍을 알아볼 수 있는 고유한 실루엣을 사용한다.
-- 캐릭터가 소식이나 조작 요소를 가리거나 탐색 흐름을 끊지 않도록 배치한다.
-- 기본 형태가 작은 아이콘, 표정 변화, 짧은 애니메이션으로 확장될 수 있게 설계한다.
+- Keep the silhouette and facial expressions simple enough to recognize at small sizes.
+- Use a distinctive silhouette that users can associate with joobjoob.
+- Place the mascot where it leaves articles and controls visible and fits into the browsing flow.
+- Design the base form to work as a small icon and support changes in expression and short animations.
 
-## 첫 출시
+## First Release
 
-기본 캐릭터와 최소한의 상태 표현을 제공한다. 새 소식 도착, 챙기기 완료, 탐색 완료, 빈 화면, 오류는 적용할 수 있는 화면이다. 각 화면의 본문과 조작 요소를 먼저 읽고 사용할 수 있어야 한다.
+Provide a base mascot and a minimal set of state illustrations. Possible placements include new article arrivals, confirmation after picking an article, the end of a browsing session, empty states, and errors. Keep each screen's main content readable and its controls easy to use.
 
-## 에셋 검수
+## Asset Review
 
-- 확정된 캐릭터의 SVG 원본과 투명 배경 PNG를 함께 제공한다.
-- 아이콘에 사용하는 형태는 32px에서 실루엣을 알아볼 수 있는지 확인한다.
-- SVG와 PNG의 기본 포즈, 색상, 여백이 일치하는지 확인한다.
+- Provide the approved character artwork as SVG source files and transparent PNG exports.
+- Check that the silhouette is recognizable at 32 px when used as an icon.
+- Check that the SVG and PNG versions match in pose, color, and padding.
 
-[마스코트 및 상태 애니메이션 이슈 #6](https://github.com/seheon99/joobjoob/issues/6)
+[Mascot and state animations, issue #6](https://github.com/seheon99/joobjoob/issues/6)
