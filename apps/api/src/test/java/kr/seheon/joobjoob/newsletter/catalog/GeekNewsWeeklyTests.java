@@ -49,6 +49,24 @@ class GeekNewsWeeklyTests {
 	}
 
 	@Test
+	void recognizesTheDeliveredSenderWithoutAListId() {
+		MailContent letter = fixture("delivered-format.eml");
+
+		assertThat(letter.listId()).isNull();
+		assertThat(source.senders()).contains(letter.from());
+		assertThat(source.isNotALetter(letter)).isFalse();
+	}
+
+	@Test
+	void parsesTheDeliveredTopicListInOrder() {
+		assertThat(source.parse(fixture("delivered-format.eml"))).containsExactly(
+				new LetterArticle("First topic", "First paragraph. Second paragraph.",
+						"https://news.hada.io/topic?id=1&utm_source=weekly", false),
+				new LetterArticle("Sponsor topic", "Sponsor description.", "https://example.com/sponsor", true),
+				new LetterArticle("Last topic", null, "https://news.hada.io/topic?id=3", false));
+	}
+
+	@Test
 	void mailWithoutPiecesParsesToNothing() {
 		assertThat(source.parse(MailContent.parse("""
 				From: weekly@hada.io\r
