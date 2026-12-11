@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The Stalwart mail server, reached over JMAP using a dedicated API key with impersonation permission. Its domain
- * and webhook come from {@code apps/mail/plan.ndjson}. Properties are optional so the app starts without Stalwart;
+ * and webhook come from the deployment plan. Properties are optional so the app starts without Stalwart;
  * mail calls then fail.
  */
 @Component

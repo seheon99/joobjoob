@@ -40,15 +40,15 @@ class PersonalAddressTests {
 
 		assertThat(issued.getStatusCode().value()).isEqualTo(201);
 		assertThat(issued.getBody()).containsEntry("handle", "alice-abc234")
-			.containsEntry("address", "alice-abc234@joobjoob.seheon.kr")
+			.containsEntry("address", "alice-abc234@mail.example.test")
 			.containsEntry("displayName", "Alice");
 		assertThat(stalwart.account("alice-abc234").path("emailAddress").asString())
-			.isEqualTo("alice-abc234@joobjoob.seheon.kr");
+			.isEqualTo("alice-abc234@mail.example.test");
 		var mailbox = stalwart.account("alice-abc234");
 		assertThat(mailbox.at("/quotas/maxDiskQuota").asLong()).isEqualTo(256L * 1024 * 1024);
 		assertThat(mailbox.at("/roles/@type").asString()).isEqualTo("Custom");
 		assertThat(mailbox.at("/permissions/enabledPermissions/emailReceive").asBoolean()).isTrue();
-		assertThat(address(user).getBody()).containsEntry("address", "alice-abc234@joobjoob.seheon.kr");
+		assertThat(address(user).getBody()).containsEntry("address", "alice-abc234@mail.example.test");
 	}
 
 	@Test
@@ -77,7 +77,7 @@ class PersonalAddressTests {
 	@Test
 	void aHandleStalwartAlreadyHoldsIsNeverAdopted() {
 		// e.g. the account a withdrawn user left behind, still holding their mail
-		String domain = stalwart.jmap("[[\"x:Domain/query\",{\"filter\":{\"name\":\"joobjoob.seheon.kr\"}},\"0\"]]")
+		String domain = stalwart.jmap("[[\"x:Domain/query\",{\"filter\":{\"name\":\"mail.example.test\"}},\"0\"]]")
 			.at("/0/1/ids/0")
 			.asString();
 		stalwart.jmap("""
@@ -132,7 +132,7 @@ class PersonalAddressTests {
 		assertThat(rename(user, null).getBody()).containsEntry("displayName", null);
 		assertThat(rename(user, "").getBody()).containsEntry("displayName", null);
 		assertThat(address(user).getBody()).containsEntry("displayName", null)
-			.containsEntry("address", "frank-ffffff@joobjoob.seheon.kr");
+			.containsEntry("address", "frank-ffffff@mail.example.test");
 		assertThat(rename(user, "Frank\r\nBcc: x@example.org").getStatusCode().value()).isEqualTo(400);
 		assertThat(rename(accountUser(null), "No address").getStatusCode().value()).isEqualTo(404);
 	}

@@ -8,7 +8,6 @@ import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.time.Duration;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
@@ -16,9 +15,9 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.JsonNode;
 
 /** Talks to the test Stalwart as its recovery admin, the way an operator would. */
@@ -31,10 +30,6 @@ public class StalwartAdmin {
 	static final String RECOVERY_ADMIN = "admin:test-admin-password";
 
 	private static final String ALIAS = "stalwart";
-
-	/** The production plan image, built from {@code apps/mail} once per test run. */
-	private static final ImageFromDockerfile PLAN_IMAGE = new ImageFromDockerfile("joobjoob-mail-setup-test", false)
-		.withFileFromPath(".", Path.of("../mail"));
 
 	private final GenericContainer<?> container;
 
@@ -70,10 +65,13 @@ public class StalwartAdmin {
 			.waitingFor(Wait.forHttp("/healthz/ready").forPort(HTTP_PORT));
 	}
 
-	/** Runs the {@code apps/mail} image against this Stalwart, as a deploy does; fails when the plan does. */
+	/** Applies the synthetic plan using the same CLI as the deployment. */
 	public void applyPlan() {
 		String[] admin = RECOVERY_ADMIN.split(":");
-		try (var cli = new GenericContainer<>(PLAN_IMAGE).withNetwork(container.getNetwork())
+		try (var cli = new GenericContainer<>(DockerImageName.parse("stalwartlabs/cli:1.0.14"))
+			.withNetwork(container.getNetwork())
+			.withCopyFileToContainer(MountableFile.forClasspathResource("stalwart/plan.ndjson"), "/plan.ndjson")
+			.withCommand("apply", "--file", "/plan.ndjson")
 			.withEnv("STALWART_URL", "http://" + ALIAS + ":" + HTTP_PORT)
 			.withEnv("STALWART_USER", admin[0])
 			.withEnv("STALWART_PASSWORD", admin[1])

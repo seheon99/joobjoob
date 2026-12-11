@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.JsonNode;
 
-/** {@code apps/mail/plan.ndjson} sets up a bare Stalwart, and applying it again changes nothing. */
+/** {@code stalwart/plan.ndjson} sets up a bare Stalwart, and applying it again changes nothing. */
 class MailPlanTests {
 
 	@Test
@@ -22,9 +22,9 @@ class MailPlanTests {
 			admin.applyPlan();
 			admin.applyPlan();
 
-			assertThat(names(admin, "Domain", "name")).isEqualTo(List.of("joobjoob.seheon.kr"));
+			assertThat(names(admin, "Domain", "name")).isEqualTo(List.of("mail.example.test"));
 			assertThat(names(admin, "WebHook", "url"))
-				.isEqualTo(List.of("http://joobjoob-api:8080/internal/stalwart/events"));
+				.isEqualTo(List.of("http://receiver.example.test/events"));
 		}
 	}
 
