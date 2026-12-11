@@ -252,41 +252,14 @@ test("a reset on sign-in or logout drops the previous user's pending writes", as
   assert.equal(result.current.canUndo, false);
 });
 
-test("hold moves the article to the back without a write, and undo brings it forward", async () => {
+test("only the first article can be decided", async () => {
   const server = stubServer();
   const { result } = await renderFeed();
 
-  act(() => {
-    result.current.choose("hold", "a");
-  });
-  act(() => {
-    result.current.choose("hold", "b");
-  });
-  assert.deepEqual(ids(result.current.feed), ["c", "a", "b"]);
-
-  act(() => result.current.undo());
-  assert.deepEqual(ids(result.current.feed), ["b", "c", "a"]);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(server.writes.length, 0);
-});
-
-test("only the first article can be decided, and the last one cannot be held", async () => {
-  stubServer();
-  const { result } = await renderFeed();
-
   assert.equal(result.current.choose("pick", "b"), false);
-  act(() => {
-    result.current.choose("pick", "a");
-  });
-  act(() => {
-    result.current.choose("discard", "b");
-  });
-  let held = true;
-  act(() => {
-    held = result.current.choose("hold", "c");
-  });
-  assert.equal(held, false);
-  assert.deepEqual(ids(result.current.feed), ["c"]);
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+  assert.equal(result.current.canUndo, false);
+  assert.equal(server.writes.length, 0);
 });
 
 test("with three overlapping writes, the one that fails brings back only its article", async () => {
@@ -351,19 +324,15 @@ test("a write that fails after switchUser() leaves the new session's Feed, Undo 
     assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]),
   );
   act(() => {
-    result.current.choose("hold", "a");
-  });
-  act(() => {
-    result.current.choose("pick", "b");
+    result.current.choose("pick", "a");
   });
   // The new session's write isn't queued behind the previous user's.
   await waitFor(() => assert.equal(server.writes.length, 2));
   await act(async () => server.writes[0].fail());
   await new Promise((resolve) => setTimeout(resolve, 20));
 
-  assert.deepEqual(ids(result.current.feed), ["c", "a"]);
+  assert.deepEqual(ids(result.current.feed), ["b", "c"]);
   assert.equal(result.current.toast, null);
-  act(() => result.current.undo());
   act(() => result.current.undo());
   assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
   assert.equal(result.current.canUndo, false);

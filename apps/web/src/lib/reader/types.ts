@@ -10,7 +10,7 @@ export type Article = {
   source: { kind: string; title: string };
 };
 
-export type Decision = "pick" | "discard" | "hold";
+export type Decision = "pick" | "discard";
 
 /** A decided article in the Library, with when it was decided. */
 export type LibraryArticle = Article & { decidedAt: string };

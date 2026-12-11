@@ -10,7 +10,6 @@ import { SwipeCard } from "./swipe-card";
 export function ArticleCard() {
   const { feed, choose, undo, canUndo, toast, dismissToast, error, isLoading } =
     useFeed();
-  const canHold = feed.length > 1;
   const [message, setMessage] = useState("");
   const [announcement, setAnnouncement] = useState(0);
   const article = feed[0];
@@ -23,7 +22,6 @@ export function ArticleCard() {
         {
           discard: "버렸어요.",
           pick: "챙겼어요.",
-          hold: "맨 뒤로 보류했어요.",
         }[action]
       } ${title}`,
     );
@@ -54,7 +52,6 @@ export function ArticleCard() {
       {
         ArrowLeft: "discard",
         ArrowRight: "pick",
-        ArrowUp: "hold",
       } as const
     )[e.key as "ArrowLeft"];
     if (action && article) {
@@ -73,12 +70,7 @@ export function ArticleCard() {
   return (
     <div className="relative flex min-h-0 w-full flex-1 flex-col">
       {article ? (
-        <SwipeCard
-          key={article.id}
-          article={article}
-          canHold={canHold}
-          onChoose={act}
-        />
+        <SwipeCard key={article.id} article={article} onChoose={act} />
       ) : (
         <EmptyState
           loading={isLoading}
@@ -89,7 +81,6 @@ export function ArticleCard() {
       <ArticleActions
         hasArticle={!!article}
         canUndo={canUndo}
-        canHold={canHold}
         onChoose={act}
         onUndo={undoLast}
       />
