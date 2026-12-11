@@ -17,6 +17,23 @@ Constrain the Traefik API router to ``Host(`api.joobjoob.seheon.kr`) && (Path(`/
 
 Configure a certificate valid for the MX hostname and confirm that the SMTP listener offers STARTTLS before exchanging test mail. The Compose health check tests HTTP readiness and local STARTTLS. The off-host check below verifies the certificate and forwarding.
 
+## Install a SafeLine certificate
+
+Stage the CA-issued chain and matching key in the Stalwart container's persistent
+configuration volume at `/etc/stalwart/smtp-tls/fullchain.pem` and
+`/etc/stalwart/smtp-tls/privkey.pem`. Give the Stalwart user read access and keep
+the key private. Then run:
+
+```sh
+python3 apps/mail/initialize-smtp-certificate.py --project-directory /srv/apps/joobjoob
+```
+
+The script briefly recreates only Stalwart with a generated recovery password,
+registers the file-backed certificate with the CLI, and recreates the service
+again without the recovery credential. Run it once for initial registration.
+After renewal, replace both staged files and reload the certificate or restart
+Stalwart. Verify the presented certificate using the off-host STARTTLS check.
+
 ## Launch checks
 
 - From an off-host network, resolve the MX and connect to its TCP port 25. Run `openssl s_client -starttls smtp -connect mail.joobjoob.seheon.kr:25 -servername mail.joobjoob.seheon.kr -verify_hostname mail.joobjoob.seheon.kr -verify_return_error`.
