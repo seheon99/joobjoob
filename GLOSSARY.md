@@ -39,10 +39,6 @@ How an article is shown in the swipe UI. "Card" is used only in the UI, never in
 
 ### Deciding
 
-**Decision**:
-A Pick or a Discard: the user's choice about an article. Undo takes the latest one back.
-_Avoid_: Action, choice, swipe
-
 **Feed**:
 A user's articles that are still Received, in the order they're shown.
 _UI_: 피드
