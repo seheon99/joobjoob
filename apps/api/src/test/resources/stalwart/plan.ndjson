@@ -1,0 +1,3 @@
+{"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"joobjoob":{"name":"mail.example.test"}}}
+{"@type":"reconcile","object":"WebHook","matchOn":["url"],"value":{"ingest":{"url":"http://receiver.example.test/events","events":{"message-ingest.ham":true,"message-ingest.spam":true},"eventsPolicy":"include","httpAuth":{"@type":"Unauthenticated"},"httpHeaders":{},"signatureKey":{"@type":"None"}}}}
+{"@type":"create","object":"Action","value":{"reload":{"@type":"ReloadSettings"}}}

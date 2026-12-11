@@ -38,9 +38,9 @@ joobjoob:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   mail:
     stalwart:
-      # JMAP base URL, e.g. http://joobjoob-mail:8080, and the same user:password as Stalwart's STALWART_RECOVERY_ADMIN.
+      # JMAP base URL, e.g. http://joobjoob-mail:8080.
       url: ${STALWART_URL:}
-      admin: ${STALWART_ADMIN:}
+      api-key: ${STALWART_API_KEY:}
       domain: ${STALWART_DOMAIN:joobjoob.seheon.kr}
     # How often every account is synced, catching mail whose webhook was dropped.
     reconcile-interval: ${MAIL_RECONCILE_INTERVAL:PT15M}
