@@ -37,6 +37,9 @@ _Avoid_: Sponsored item, promo
 **Card**:
 How an article is shown in the swipe UI. "Card" is used only in the UI, never in the domain.
 
+**Deck**:
+How the Feed is shown in the swipe UI: its next cards, stacked. "Deck" is used only in the UI, never in the domain.
+
 ### Deciding
 
 **Feed**:
