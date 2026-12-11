@@ -7,7 +7,6 @@ import { arrangeFeed } from "./arrange-feed";
 import { decide } from "./decide";
 import { DECISION_STATES } from "./decision-states";
 import { dismissToast } from "./dismiss-toast";
-import { hold } from "./hold";
 import { session } from "./session";
 import { undoLast } from "./undo-last";
 
@@ -20,18 +19,15 @@ export function useFeed() {
   );
   const decided = useStore(session, (s) => s.decided);
   const undone = useStore(session, (s) => s.undone);
-  const held = useStore(session, (s) => s.held);
   const toast = useStore(session, (s) => s.toast);
   const canUndo = useStore(session, (s) => s.history.length > 0);
-  const feed = arrangeFeed(data ?? [], decided, undone, held);
+  const feed = arrangeFeed(data ?? [], decided, undone);
 
-  /** Decides about the first article in the feed; returns false when it isn't `id` or can't be held. */
+  /** Decides about the first article in the feed; returns false when it isn't `id`. */
   function choose(action: Decision, id: string) {
     const article = feed[0];
-    if (article?.id !== id || (action === "hold" && feed.length < 2))
-      return false;
-    if (action === "hold") hold(id);
-    else decide(article, DECISION_STATES[action]);
+    if (article?.id !== id) return false;
+    decide(article, DECISION_STATES[action]);
     return true;
   }
 

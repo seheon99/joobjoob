@@ -39,6 +39,10 @@ How an article is shown in the swipe UI. "Card" is used only in the UI, never in
 
 ### Deciding
 
+**Decision**:
+A Pick or a Discard: the user's choice about an article. Undo takes the latest one back.
+_Avoid_: Action, choice, swipe
+
 **Feed**:
 A user's articles that are still Received, in the order they're shown.
 _UI_: 피드
@@ -57,13 +61,8 @@ The state of an article the user deliberately let go. A discard is a valid decis
 _UI_: 버리기 (action), 버린 소식 (list)
 _Avoid_: Skipped, deleted, dismissed
 
-**Hold**:
-Moving an article to the back of the feed, for the current session only, without deciding about it. A held article stays Received.
-_UI_: 보류
-_Avoid_: Defer, snooze, postpone
-
 **Undo**:
-Reversing the user's last Pick, Discard or Hold in the current session. Undoing a Pick or a Discard returns the article to Received.
+Reversing the user's latest Decision in the current session. Undoing it returns the article to Received.
 _UI_: 직전 선택 되돌리기
 
 **Read**:

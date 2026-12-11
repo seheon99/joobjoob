@@ -1,7 +1,6 @@
 "use client";
 import {
   ArchiveBoxIcon,
-  ArrowUpIcon,
   ArrowUturnLeftIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
@@ -14,13 +13,11 @@ const actionButton =
 export function ArticleActions({
   hasArticle,
   canUndo,
-  canHold,
   onChoose,
   onUndo,
 }: {
   hasArticle: boolean;
   canUndo: boolean;
-  canHold: boolean;
   onChoose: (action: Decision) => void;
   onUndo: () => void;
 }) {
@@ -42,7 +39,7 @@ export function ArticleActions({
   return (
     <fieldset
       aria-label="카드 선택"
-      className="grid min-w-0 grid-cols-[44px_minmax(0,1fr)_44px_minmax(0,1fr)] gap-[5px] pt-3.5"
+      className="grid min-w-0 grid-cols-[44px_repeat(2,minmax(0,1fr))] gap-[5px] pt-3.5"
     >
       {[
         {
@@ -56,12 +53,6 @@ export function ArticleActions({
           icon: <TrashIcon />,
           visibleLabel: "버리기",
           run: () => onChoose("discard"),
-        },
-        {
-          label: "피드 맨 뒤로 보류",
-          icon: <ArrowUpIcon />,
-          disabled: !canHold,
-          run: () => onChoose("hold"),
         },
         {
           label: "챙기기",

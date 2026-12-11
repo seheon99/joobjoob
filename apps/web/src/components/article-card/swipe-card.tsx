@@ -1,9 +1,5 @@
 "use client";
-import {
-  ArchiveBoxIcon,
-  ArrowUpIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
+import { ArchiveBoxIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/base/badge";
 import { gestureAction, SWIPE_TRIGGER } from "@/lib/gesture";
@@ -16,18 +12,11 @@ const FLY_MS = 200;
 
 export function SwipeCard({
   article,
-  canHold,
   onChoose,
 }: {
   article: Article;
-  canHold: boolean;
   onChoose: (action: Decision, id: string) => void;
 }) {
-  // Masking here keeps the last card from flying off and snapping back.
-  const gesture = (x: number, y: number) => {
-    const action = gestureAction(x, y);
-    return action === "hold" && !canHold ? null : action;
-  };
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{
     x: number;
@@ -37,15 +26,14 @@ export function SwipeCard({
   } | null>(null);
   const suppress = useRef(false);
   const [leaving, setLeaving] = useState(false);
-  const armed = gesture(offset.x, offset.y);
+  const armed = gestureAction(offset.x, offset.y);
   const horizontal = Math.abs(offset.x) > Math.abs(offset.y);
   useEffect(() => {
-    if (armed === "discard" || armed === "pick") vibrate();
+    if (armed) vibrate();
   }, [armed]);
-  const reveal = Math.min(
-    Math.abs(horizontal ? offset.x : offset.y) / SWIPE_TRIGGER,
-    1,
-  );
+  const reveal = horizontal
+    ? Math.min(Math.abs(offset.x) / SWIPE_TRIGGER, 1)
+    : 0;
   const settling = !offset.x && !offset.y;
   function down(e: PointerEvent<HTMLElement>) {
     if (leaving || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -73,7 +61,7 @@ export function SwipeCard({
     }
     const x = e.clientX - start.x,
       y = e.clientY - start.y;
-    const action = cancel ? null : gesture(x, y);
+    const action = cancel ? null : gestureAction(x, y);
     if (!action) return setOffset({ x: 0, y: 0 });
     const k = (Math.max(innerWidth, innerHeight) * 1.2) / Math.hypot(x, y);
     setLeaving(true);
@@ -100,14 +88,6 @@ export function SwipeCard({
         className="justify-start bg-indigo-600"
         opacity={offset.x > 0 ? reveal : 0}
         armed={armed === "pick"}
-        settling={settling}
-      />
-      <SwipeHint
-        icon={<ArrowUpIcon />}
-        label="보류하기"
-        className="items-end! justify-center bg-yellow-400 pb-10"
-        opacity={canHold && !horizontal && offset.y < 0 ? reveal : 0}
-        armed={armed === "hold"}
         settling={settling}
       />
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the title link is the keyboard path to the original */}

@@ -5,9 +5,9 @@ supersedes: "spec #60, Implementation Decisions › Client feed state: SWR `muta
 
 # The Feed on screen is derived from a session decision record, not SWR's optimistic data
 
-> **Implemented in #83.** The Decision module lives in `apps/web/src/lib/decision`; only `useFeed()` and `switchUser()` are imported from outside it.
+> **Implemented in #83.** The Decision module lives in `apps/web/src/lib/decision`; only `useFeed()` and `switchUser()` are imported from outside it. Hold was removed in #99.
 
-The web client's SWR cache holds only what the server returned for the Feed. What the user did this session lives in one in-memory record inside the Decision module: each Pick, Discard or Undo per article, with its write's status, plus the Hold order. The Feed on screen is derived from both: the server Feed, minus decided articles, with held articles moved to the back. A failed write removes only that article's entry, so the screen goes back to what the server holds.
+The web client's SWR cache holds only what the server returned for the Feed. What the user did this session lives in one in-memory record inside the Decision module: each Pick, Discard or Undo per article, with its write's status. The Feed on screen is derived from both: the server Feed, minus decided articles. A failed write removes only that article's entry, so the screen goes back to what the server holds.
 
 This reverses spec #60's decision to run every swipe through SWR `mutate` with `optimisticData`, `rollbackOnError` and `revalidate: false`. That approach split optimistic state between SWR's cache and the reader store. Its rollback restores a whole-Feed snapshot, or skips the rollback when mutations overlap, so one failure during fast swiping could undo other articles' decisions (#81). It also needed hand-written repairs (`moveBack`, `forget`, `restore`) to keep the two in step.
 

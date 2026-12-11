@@ -7,7 +7,7 @@ import { withoutEntry } from "./without-entry";
 
 /** Picks or discards `article`: it leaves the Feed now, and comes back only if its write fails. */
 export function decide(article: Article, state: ArticleState) {
-  const step: DecideStep = { kind: "decide", article };
+  const step: DecideStep = { article };
   session.setState(({ decided, undone, history }) => ({
     decided: { ...decided, [article.id]: step },
     undone: withoutEntry(undone, article.id),

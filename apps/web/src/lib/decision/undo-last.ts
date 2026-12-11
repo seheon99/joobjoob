@@ -10,13 +10,6 @@ import { withoutEntry } from "./without-entry";
 export function undoLast(): Promise<WriteOutcome> | undefined {
   const step = session.getState().history.at(-1);
   if (!step) return undefined;
-  if (step.kind === "hold") {
-    session.setState(({ history }) => ({
-      held: step.held,
-      history: history.slice(0, -1),
-    }));
-    return undefined;
-  }
   const { id } = step.article;
   session.setState(({ decided, undone, history }) => ({
     decided: withoutEntry(decided, id),
