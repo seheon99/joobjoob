@@ -1,6 +1,7 @@
 "use client";
 import useSWR from "swr";
 import { useStore } from "zustand";
+import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
 import { FEED_KEY, getFeed } from "@/lib/api/get-feed";
 import type { Decision } from "@/lib/reader/types";
 import { arrangeFeed } from "./arrange-feed";
@@ -21,7 +22,12 @@ export function useFeed() {
   const undone = useStore(session, (s) => s.undone);
   const toast = useStore(session, (s) => s.toast);
   const canUndo = useStore(session, (s) => s.history.length > 0);
-  const feed = arrangeFeed(data ?? [], decided, undone);
+  const { subscriptions, hasLoaded } = useRssSubscriptions();
+  const activeFeeds = new Set(subscriptions.map(({ id }) => id));
+  const feed = arrangeFeed(data ?? [], decided, undone).filter(
+    ({ source }) =>
+      !source.feedId || !hasLoaded || activeFeeds.has(source.feedId),
+  );
 
   /** Decides about the first article in the feed; returns false when it isn't `id`. */
   function choose(action: Decision, id: string) {

@@ -59,10 +59,18 @@ type Write = {
 };
 
 /** A server whose feed holds a, b and c (until `serve` changes it), and whose state writes wait until the test answers them. */
-function stubServer() {
+function stubServer(rssFeedId?: string) {
   const writes: Write[] = [];
   let feedReads = 0;
-  let feed = articles;
+  let subscribed = rssFeedId !== undefined;
+  const fixture = rssFeedId
+    ? articles.map((item) =>
+        item.id === "a"
+          ? { ...item, source: { ...item.source, feedId: rssFeedId } }
+          : item,
+      )
+    : articles;
+  let feed = fixture;
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init = {}) => {
@@ -70,6 +78,21 @@ function stubServer() {
       if (url === "/v1/feed") {
         feedReads++;
         return Promise.resolve(Response.json({ articles: feed }));
+      }
+      if (url === "/v1/rss-subscriptions") {
+        return Promise.resolve(
+          Response.json({
+            subscriptions: subscribed
+              ? [
+                  {
+                    id: rssFeedId,
+                    title: "Example",
+                    url: "https://example.com/rss",
+                  },
+                ]
+              : [],
+          }),
+        );
       }
       return new Promise((resolve, reject) =>
         writes.push({
@@ -89,11 +112,21 @@ function stubServer() {
       authorization: new Headers(w.init.headers).get("Authorization"),
     }));
   const serve = (ids: string[]) => {
-    feed = articles
+    feed = fixture
       .filter((a) => ids.includes(a.id))
       .sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id));
   };
-  return { writes, sent, feedReads: () => feedReads, serve, fetchMock };
+  return {
+    writes,
+    sent,
+    feedReads: () => feedReads,
+    serve,
+    fetchMock,
+    unsubscribe: () => {
+      subscribed = false;
+      serve(["b", "c"]);
+    },
+  };
 }
 
 const ok = (articleId: string, state: string) =>
@@ -464,4 +497,22 @@ test("undoing a pick that a refetch dropped from the server feed puts the articl
   await waitFor(() =>
     assert.deepEqual(ids(result.current.feed), ["b", "a", "c"]),
   );
+});
+
+test("an undone RSS article stays hidden after its subscription ends", async () => {
+  const server = stubServer("rss-1");
+  const { result } = await renderFeed();
+  act(() => {
+    result.current.choose("pick", "a");
+  });
+  await waitFor(() => assert.equal(server.writes.length, 1));
+  await act(async () => server.writes[0].respond(ok("a", "PICKED")));
+  act(() => result.current.undo());
+  await waitFor(() => assert.equal(server.writes.length, 2));
+  await act(async () => server.writes[1].respond(ok("a", "RECEIVED")));
+  assert.deepEqual(ids(result.current.feed), ["a", "b", "c"]);
+
+  server.unsubscribe();
+  act(() => window.dispatchEvent(new Event("focus")));
+  await waitFor(() => assert.deepEqual(ids(result.current.feed), ["b", "c"]));
 });

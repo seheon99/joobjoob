@@ -9,5 +9,9 @@ export function useRssSubscriptions() {
   const { data, error } = useSWR(RSS_SUBSCRIPTIONS_KEY, () =>
     getRssSubscriptions(window.localStorage),
   );
-  return { subscriptions: data ?? [], error: error as Error | undefined };
+  return {
+    subscriptions: data ?? [],
+    hasLoaded: data !== undefined,
+    error: error as Error | undefined,
+  };
 }

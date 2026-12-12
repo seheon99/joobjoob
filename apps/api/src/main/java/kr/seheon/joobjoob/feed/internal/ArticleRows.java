@@ -1,5 +1,6 @@
 package kr.seheon.joobjoob.feed.internal;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -13,7 +14,7 @@ import java.util.UUID;
 final class ArticleRows {
 
 	/** Where an article came from: kind is {@code rss} or {@code newsletter}. */
-	record Source(String kind, String title) {
+	record Source(String kind, String title, @JsonInclude(JsonInclude.Include.NON_NULL) UUID feedId) {
 	}
 
 	/** {@code ad} marks an Ad, shown with the 광고 label. */
@@ -24,7 +25,7 @@ final class ArticleRows {
 	static final String SELECT = """
 			select a.id, a.title, a.summary, a.url, a.image_url, a.published_at, a.ad,
 			       o.snapshot_id is not null as rss, coalesce(f.title, a.source_title) as source_title,
-			       s.state, s.read_at, s.decided_at
+			       sn.feed_id, s.state, s.read_at, s.decided_at
 			from user_article_states s
 			join articles a on a.id = s.article_id
 			left join lateral (
@@ -40,7 +41,8 @@ final class ArticleRows {
 	static FeedArticle article(ResultSet rs) throws SQLException {
 		return new FeedArticle(rs.getObject("id", UUID.class), rs.getString("title"), rs.getString("summary"),
 				rs.getString("url"), rs.getString("image_url"), instant(rs.getTimestamp("published_at")),
-				rs.getBoolean("ad"), new Source(rs.getBoolean("rss") ? "rss" : "newsletter", rs.getString("source_title")));
+				rs.getBoolean("ad"), new Source(rs.getBoolean("rss") ? "rss" : "newsletter", rs.getString("source_title"),
+						rs.getObject("feed_id", UUID.class)));
 	}
 
 	static Instant instant(Timestamp timestamp) {

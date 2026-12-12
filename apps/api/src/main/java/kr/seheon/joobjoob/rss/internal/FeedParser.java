@@ -24,8 +24,6 @@ final class FeedParser {
 	record ParsedFeed(String title, String siteUrl, List<NewArticle> articles) {
 	}
 
-	private static final int MAX_ARTICLES = 100;
-
 	private static final Pattern TAG = Pattern.compile("<[^>]*>");
 
 	private static final Pattern SPACE = Pattern.compile("\\s+");
@@ -62,7 +60,7 @@ final class FeedParser {
 		NodeList items = root.getElementsByTagNameNS("*", atom ? "entry" : "item");
 		List<NewArticle> articles = new ArrayList<>();
 		Set<String> keys = new HashSet<>();
-		for (int i = 0; i < items.getLength() && articles.size() < MAX_ARTICLES; i++) {
+		for (int i = 0; i < items.getLength(); i++) {
 			Element item = (Element) items.item(i);
 			String url = resolve(baseUrl, link(item));
 			if (url == null) {

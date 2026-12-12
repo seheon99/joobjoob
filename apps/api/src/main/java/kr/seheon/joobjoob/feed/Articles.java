@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -22,17 +23,23 @@ public class Articles {
 		this.jdbc = jdbc;
 	}
 
+	/** Keys from this feed that already have a state for the recipient, including discarded articles. */
+	public Set<String> receivedRssKeys(UUID recipient, UUID feed) {
+		return Set.copyOf(jdbc.sql("""
+				select distinct o.article_key from article_occurrences o
+				join rss_snapshots s on s.id = o.snapshot_id
+				join user_article_states a on a.article_id = o.article_id
+				where s.feed_id = ? and a.user_id = ?
+				""").params(feed, recipient).query(String.class).list());
+	}
+
 	/**
-	 * Records the articles seen in one RSS snapshot and makes each one Received for {@code recipient}, unless they
-	 * already have it. An article already seen in an earlier snapshot of the same feed is reused, so fetching or
-	 * subscribing again never duplicates it. The caller must hold a lock on the feed.
+	 * Records every entry in the snapshot and reuses articles seen in earlier snapshots of the feed.
+	 * The caller must hold a lock on the feed.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void receiveFromSnapshot(UUID owner, UUID snapshot, List<NewArticle> articles, UUID recipient,
-			Instant fetchedAt) {
-		for (NewArticle article : articles) {
-			byte[] urlHash = sha256(article.url());
-			Timestamp publishedAt = article.publishedAt() == null ? null : Timestamp.from(article.publishedAt());
+	public void ingestRssSnapshot(UUID snapshot, List<NewArticle> entries) {
+		for (NewArticle article : entries) {
 			UUID id = jdbc.sql("""
 					select o.article_id from article_occurrences o
 					join rss_snapshots s on s.id = o.snapshot_id
@@ -45,9 +52,12 @@ public class Articles {
 				.optional()
 				.orElseGet(() -> jdbc.sql("""
 						insert into articles (owner_id, title, summary, url, url_hash, published_at)
-						values (?, ?, ?, ?, ?, ?) returning id
+						select f.owner_id, ?, ?, ?, ?, ?
+						from rss_snapshots s join rss_feeds f on f.id = s.feed_id where s.id = ?
+						returning id
 						""")
-					.params(owner, article.title(), article.summary(), article.url(), urlHash, publishedAt)
+					.params(article.title(), article.summary(), article.url(), sha256(article.url()),
+							article.publishedAt() == null ? null : Timestamp.from(article.publishedAt()), snapshot)
 					.query(UUID.class)
 					.single());
 			jdbc.sql("""
@@ -56,14 +66,33 @@ public class Articles {
 					""")
 				.params(id, snapshot, article.key())
 				.update();
-			jdbc.sql("""
-					insert into user_article_states (user_id, article_id, url_hash, sort_at)
-					select ?, id, url_hash, coalesce(published_at, ?) from articles where id = ?
-					on conflict do nothing
-					""")
-				.params(recipient, Timestamp.from(fetchedAt), id)
-				.update();
 		}
+	}
+
+	/** Delivers selected entries from this snapshot to an active subscriber and preserves existing article states. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void deliverRssEntries(UUID recipient, UUID snapshot, List<String> keys) {
+		if (keys.isEmpty()) {
+			return;
+		}
+		jdbc.sql("""
+				with active as (
+				    select s.id, s.captured_at
+				    from rss_snapshots s join rss_subscriptions sub on sub.feed_id = s.feed_id
+				    where s.id = :snapshot and sub.user_id = :recipient and sub.unsubscribed_at is null
+				    for update of sub
+				)
+				insert into user_article_states (user_id, article_id, url_hash, sort_at)
+				select :recipient, a.id, a.url_hash, coalesce(a.published_at, active.captured_at)
+				from active join article_occurrences o on o.snapshot_id = active.id
+				join articles a on a.id = o.article_id
+				where o.article_key in (:keys)
+				on conflict do nothing
+				""")
+			.param("recipient", recipient)
+			.param("snapshot", snapshot)
+			.param("keys", keys)
+			.update();
 	}
 
 	/**
