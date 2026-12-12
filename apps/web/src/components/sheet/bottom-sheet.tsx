@@ -28,12 +28,12 @@ export function BottomSheet({
         transition
         className="fixed inset-0 bg-foreground/40 transition duration-200 data-closed:opacity-0 motion-reduce:transition-none"
       />
-      <div className="fixed inset-0 flex items-end justify-center">
+      <div className="fixed inset-0 flex items-end justify-center pt-[env(safe-area-inset-top)]">
         <Headless.DialogPanel
           transition
           as="form"
           onSubmit={onSubmit}
-          className="flex w-full max-w-105 flex-col gap-6 rounded-t-3xl bg-background px-6 pt-2 pb-[max(24px,env(safe-area-inset-bottom))] transition duration-200 ease-out data-closed:translate-y-full motion-reduce:transition-none"
+          className="flex w-full max-w-105 flex-col gap-6 rounded-t-3xl bg-background px-6 pt-2 pb-[max(24px,calc(env(safe-area-inset-bottom)+8px))] transition duration-200 ease-out data-closed:translate-y-full motion-reduce:transition-none"
         >
           <div
             aria-hidden="true"

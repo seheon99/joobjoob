@@ -22,8 +22,8 @@ test("groups articles by local day, labelling today, yesterday and older dates",
     [
       ["오늘", 2],
       ["어제", 1],
-      ["12월 9일", 1],
-      ["2025년 1월 3일", 1],
+      ["12월 9일 수요일", 1],
+      ["2025년 1월 3일 금요일", 1],
     ],
   );
 });

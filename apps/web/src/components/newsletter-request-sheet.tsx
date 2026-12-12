@@ -12,7 +12,8 @@ export function NewsletterRequestSheet({
 }: {
   open: boolean;
   onClose: () => void;
-  onSent: () => void;
+  /** Called with the requested newsletter's name. */
+  onSent: (name: string) => void;
 }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -29,9 +30,9 @@ export function NewsletterRequestSheet({
         [name.trim(), url.trim()].filter(Boolean).join(" "),
         window.localStorage,
       );
+      onSent(name.trim());
       setName("");
       setUrl("");
-      onSent();
       onClose();
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "실패했어요.");
@@ -45,7 +46,7 @@ export function NewsletterRequestSheet({
       open={open}
       onClose={onClose}
       title="추가 요청"
-      description="보고 싶은 뉴스레터를 알려 주세요. 검토한 뒤 빠르게 추가할게요."
+      description="보고 싶은 뉴스레터를 알려 주세요. 검토한 뒤 빠른 시일 안에 추가할게요."
       submitLabel="요청 보내기"
       busy={busy}
       onSubmit={send}

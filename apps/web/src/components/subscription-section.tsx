@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/base/button";
-import { Text } from "@/components/base/text";
+import { Link } from "@/components/base/link";
 import { STATE_LABEL } from "@/components/catalog-section";
+import { ListRow } from "@/components/list/list-row";
+import { SourceMark } from "@/components/list/source-mark";
 import { getSubscriptions } from "@/lib/api/get-subscriptions";
 import { markUnsubscribed } from "@/lib/api/mark-unsubscribed";
 import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
@@ -61,88 +62,97 @@ export function SubscriptionSection() {
     );
   }
 
+  const smallButton =
+    "flex min-h-10 flex-none cursor-pointer items-center rounded-lg bg-accent px-3 text-[13px]/[1.45] font-medium text-secondary disabled:opacity-50";
   return (
     <section aria-label="내 구독" className="flex flex-col gap-2 empty:hidden">
       {items.length > 0 && (
         <>
-          <h2 className="px-1 text-[13px]/[1.45] font-bold">
+          <h2 className="text-[13px]/[1.45] font-bold">
             구독 중인 뉴스레터
             <span className="ml-1 font-normal text-muted">{items.length}</span>
           </h2>
-          <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-line">
+          <ul className="-mx-6">
             {items.map((item) =>
               item.kind === "REQUEST" ? (
-                <li
+                <ListRow
                   key={item.id}
-                  className="flex min-h-12 items-center gap-2 px-4 py-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <strong className="block truncate text-base/normal font-medium">
-                      {item.nameOrUrl}
-                    </strong>
-                    <Text className="text-[13px]/[1.45]! text-secondary!">
+                  mark={<SourceMark name={item.nameOrUrl} />}
+                  title={item.nameOrUrl}
+                  description={
+                    <>
                       {REQUEST_LABEL[item.status]}
                       {item.reason && ` · ${item.reason}`}
-                    </Text>
-                  </div>
-                  {item.status === "ADDED" && item.newsletterId && (
-                    <Button
-                      plain
-                      className="flex-none"
-                      href={`/subscriptions/catalog#newsletter-${item.newsletterId}`}
-                    >
-                      {item.name ?? "카탈로그"}에서 보기
-                    </Button>
-                  )}
-                </li>
+                    </>
+                  }
+                  trailing={
+                    item.status === "ADDED" &&
+                    item.newsletterId && (
+                      <Link
+                        className={smallButton}
+                        href={`/subscriptions/catalog#newsletter-${item.newsletterId}`}
+                      >
+                        카탈로그에서 보기
+                      </Link>
+                    )
+                  }
+                />
               ) : (
-                <li
+                <ListRow
                   key={item.newsletterId}
-                  className="flex min-h-12 items-center gap-2 px-4 py-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <strong className="block truncate text-base/normal font-medium">
+                  mark={<SourceMark name={item.name} />}
+                  title={
+                    <span className="flex min-w-0 items-center gap-2">
                       {item.name}
-                    </strong>
-                    <Text className="text-[13px]/[1.45]! text-secondary!">
+                      {item.actions.includes("RETRY") && (
+                        <span className="flex-none rounded-sm bg-red-50 px-1.5 text-[13px]/[1.45] font-medium text-discard">
+                          오류
+                        </span>
+                      )}
+                    </span>
+                  }
+                  description={
+                    <>
                       {STATE_LABEL[item.state]}
                       {item.latestLetterAt &&
                         ` · 최근 레터 ${formatDate(item.latestLetterAt)}`}
                       {item.lastError && ` · ${item.lastError}`}
-                    </Text>
-                  </div>
-                  {item.actions.includes("RETRY") && (
-                    <button
-                      type="button"
-                      className="min-h-10 flex-none cursor-pointer rounded-lg bg-red-50 px-2 py-1 text-[13px]/[1.45] font-medium text-discard disabled:opacity-50"
-                      disabled={busy !== null}
-                      onClick={() => retry(item)}
-                    >
-                      다시 시도
-                    </button>
-                  )}
-                  {item.actions.includes("UNSUBSCRIBE") &&
-                    item.unsubscribeUrl && (
-                      <Button
-                        plain
-                        className="flex-none"
-                        href={item.unsubscribeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => unsubscribed(item)}
+                    </>
+                  }
+                  trailing={
+                    item.actions.includes("RETRY") ? (
+                      <button
+                        type="button"
+                        className={smallButton}
+                        disabled={busy !== null}
+                        onClick={() => retry(item)}
                       >
-                        구독 해지
-                      </Button>
-                    )}
-                </li>
+                        다시 시도
+                      </button>
+                    ) : (
+                      item.actions.includes("UNSUBSCRIBE") &&
+                      item.unsubscribeUrl && (
+                        <a
+                          className={smallButton}
+                          href={item.unsubscribeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => unsubscribed(item)}
+                        >
+                          구독 해지
+                        </a>
+                      )
+                    )
+                  }
+                />
               ),
             )}
           </ul>
         </>
       )}
-      <Text role="status" className="px-1 text-sm! text-muted! empty:hidden">
+      <p role="status" className="text-[13px]/[1.45] text-muted empty:hidden">
         {feedback}
-      </Text>
+      </p>
     </section>
   );
 }

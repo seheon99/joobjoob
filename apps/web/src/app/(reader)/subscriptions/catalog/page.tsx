@@ -1,28 +1,21 @@
 "use client";
-import { ChevronLeftIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
-import { Link } from "@/components/base/link";
 import { CatalogSection } from "@/components/catalog-section";
 import { NewsletterRequestSheet } from "@/components/newsletter-request-sheet";
+import { PageHeader } from "@/components/page-header";
+import { DoneSheet } from "@/components/sheet/done-sheet";
+import { objectParticle } from "@/lib/object-particle";
 
 export default function Catalog() {
   const [query, setQuery] = useState("");
   const [requesting, setRequesting] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
   return (
     <>
-      <header className="flex flex-none items-center gap-2 pt-4 pr-6 pb-2 pl-3">
-        <Link
-          href="/subscriptions"
-          aria-label="구독으로 돌아가기"
-          className="flex size-11 items-center justify-center text-foreground"
-        >
-          <ChevronLeftIcon className="size-6" />
-        </Link>
-        <h1 className="flex-1 text-2xl/[1.3] font-bold tracking-[-0.02em]">
-          카탈로그
-        </h1>
-      </header>
+      <PageHeader
+        title="카탈로그"
+        back={{ href: "/subscriptions", label: "구독으로 돌아가기" }}
+      />
       <div className="flex flex-col gap-4 px-6 pt-2 pb-4">
         <p className="text-[13px]/[1.45] text-secondary">
           운영자가 고른 출처예요. 뉴스레터는 카탈로그에 있는 것만 구독할 수
@@ -44,14 +37,23 @@ export default function Catalog() {
         >
           찾는 뉴스레터가 없나요? 추가 요청하기
         </button>
-        <p role="status" className="text-center text-[13px]/[1.45] text-muted">
-          {sent && "요청을 보냈어요. 구독 화면에서 진행 상황을 볼 수 있어요."}
-        </p>
       </div>
       <NewsletterRequestSheet
         open={requesting}
         onClose={() => setRequesting(false)}
-        onSent={() => setSent(true)}
+        onSent={setSent}
+      />
+      <DoneSheet
+        open={sent !== null}
+        onClose={() => setSent(null)}
+        title="추가 요청을 보냈어요!"
+        description={
+          <>
+            <span className="font-medium text-foreground">{sent}</span>
+            {sent && objectParticle(sent)} 검토한 뒤 빠른 시일 안에 카탈로그에
+            추가할게요.
+          </>
+        }
       />
     </>
   );

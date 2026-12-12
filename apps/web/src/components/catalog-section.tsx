@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
+import { AddressFlow } from "@/components/address-flow";
 import { ListRow } from "@/components/list/list-row";
 import { SourceMark } from "@/components/list/source-mark";
 import { SignupDetails } from "@/components/signup-details";
+import { getAddress } from "@/lib/api/get-address";
 import { getCatalog } from "@/lib/api/get-catalog";
 import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
 import type { CatalogNewsletter, SubscriptionState } from "@/lib/api/types";
@@ -21,6 +23,7 @@ export function CatalogSection({ query }: { query: string }) {
   const [newsletters, setNewsletters] = useState<CatalogNewsletter[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
+  const [flow, setFlow] = useState<CatalogNewsletter | null>(null);
 
   useEffect(() => {
     getCatalog(window.localStorage)
@@ -28,12 +31,33 @@ export function CatalogSection({ query }: { query: string }) {
       .catch(() => {});
   }, []);
 
-  async function subscribe(id: string) {
+  function replace(updated: CatalogNewsletter) {
+    setNewsletters((all) =>
+      all.map((n) => (n.id === updated.id ? updated : n)),
+    );
+  }
+
+  async function subscribe(newsletter: CatalogNewsletter) {
+    const id = newsletter.id;
     setBusy(id);
     setFeedback("");
     try {
+      // A first subscription needs a personal address; without one, the address flow makes it first.
+      if (newsletter.state === null) {
+        const address = await getAddress(window.localStorage);
+        if (address.kind === "guest") {
+          setFeedback(
+            "뉴스레터를 받으려면 먼저 Google 또는 Apple 계정을 연결해 주세요.",
+          );
+          return;
+        }
+        if (address.kind === "none") {
+          setFlow(newsletter);
+          return;
+        }
+      }
       const updated = await subscribeNewsletter(id, window.localStorage);
-      setNewsletters((all) => all.map((n) => (n.id === id ? updated : n)));
+      replace(updated);
     } catch (error) {
       setFeedback(
         error instanceof Error ? error.message : "구독하지 못했어요.",
@@ -89,7 +113,7 @@ export function CatalogSection({ query }: { query: string }) {
                 <button
                   type="button"
                   disabled={busy !== null}
-                  onClick={() => void subscribe(newsletter.id)}
+                  onClick={() => void subscribe(newsletter)}
                   className="min-h-10 flex-none cursor-pointer rounded-lg bg-primary px-4 text-[13px]/[1.45] font-medium text-white disabled:opacity-50"
                 >
                   {newsletter.state === null ? "구독" : "다시 시도"}
@@ -107,6 +131,11 @@ export function CatalogSection({ query }: { query: string }) {
       <p role="status" className="text-[13px]/[1.45] text-muted empty:hidden">
         {feedback}
       </p>
+      <AddressFlow
+        newsletter={flow}
+        onClose={() => setFlow(null)}
+        onSubscribed={replace}
+      />
     </>
   );
 }

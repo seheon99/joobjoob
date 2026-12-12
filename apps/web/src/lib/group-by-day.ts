@@ -5,7 +5,7 @@ const dayKey = (at: Date) =>
 
 /**
  * Splits articles (newest decision first) into one group per local calendar day, labelled
- * 오늘, 어제, or the date — with the year only when it isn't this year.
+ * 오늘, 어제, or the date and weekday — with the year only when it isn't this year.
  */
 export function groupByDay(articles: LibraryArticle[], now = new Date()) {
   const yesterday = new Date(now);
@@ -29,6 +29,7 @@ export function groupByDay(articles: LibraryArticle[], now = new Date()) {
                     : "numeric",
                 month: "long",
                 day: "numeric",
+                weekday: "long",
               });
       group = { key, label, articles: [] };
       groups.push(group);

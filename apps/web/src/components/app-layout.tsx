@@ -7,9 +7,8 @@ import {
 } from "@heroicons/react/24/outline";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { Heading } from "@/components/base/heading";
 import { Link } from "@/components/base/link";
-import { useLibrary } from "@/hooks/use-library";
+import { PageHeader } from "@/components/page-header";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
 import { switchAccount } from "@/lib/account/switch-account";
 import { onSessionEnded } from "@/lib/api/on-session-ended";
@@ -46,45 +45,41 @@ export function AppLayout({ children }: { children: ReactNode }) {
         window.localStorage.removeItem(key);
     } catch {}
   }, []);
-  const { picked } = useLibrary();
+  // Screens not listed here (보관함, 카탈로그) draw their own header.
   const header =
-    path === "/library"
-      ? (["보관함", picked.length] as const)
-      : path === "/subscriptions"
-        ? (["구독", subscriptions.length] as const)
-        : path === "/"
-          ? (["받은 항목", feed.length] as const)
-          : null;
+    path === "/subscriptions"
+      ? (["구독", subscriptions.length] as const)
+      : path === "/"
+        ? (["받은 항목", feed.length] as const)
+        : null;
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-105 flex-col">
+    <div className="mx-auto flex h-dvh w-full max-w-105 flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       {header && (
-        <header className="flex flex-none items-center gap-2 px-6 pt-4 pb-2">
-          <Heading className="flex-1 text-2xl/[1.3]! font-bold! tracking-[-0.02em] text-foreground!">
-            {header[0]}
-            <span className="ml-1.5 font-normal tracking-normal text-muted">
-              {header[1]}
-            </span>
-          </Heading>
-          {path === "/" && (
-            <Link
-              href="/subscriptions"
-              aria-label="구독 설정"
-              className="flex size-10 items-center justify-center rounded-full bg-accent text-foreground"
-            >
-              <Cog6ToothIcon className="size-5" />
-            </Link>
-          )}
-        </header>
+        <PageHeader
+          title={header[0]}
+          count={header[1]}
+          action={
+            path === "/" && (
+              <Link
+                href="/subscriptions"
+                aria-label="구독 설정"
+                className="flex size-10 items-center justify-center rounded-full bg-accent text-foreground"
+              >
+                <Cog6ToothIcon className="size-5" />
+              </Link>
+            )
+          }
+        />
       )}
       <main
-        className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" ? "" : "overflow-y-auto"}`}
+        className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" || path === "/library" ? "" : "overflow-y-auto"}`}
       >
         {children}
       </main>
       <nav
         aria-label="주 메뉴"
-        className="flex flex-none border-t border-divider bg-background px-2 pt-1.5 pb-[max(20px,env(safe-area-inset-bottom))]"
+        className="flex flex-none border-t border-divider bg-background px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"
       >
         {tabs.map(([href, label, Icon]) => (
           <Link

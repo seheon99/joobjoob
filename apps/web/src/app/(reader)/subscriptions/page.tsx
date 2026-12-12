@@ -5,6 +5,8 @@ import { AccountSection } from "@/components/account-section";
 import { AddressSection } from "@/components/address-section";
 import { FeedImportSheet } from "@/components/feed-import-sheet";
 import { LegalLinks } from "@/components/legal-links";
+import { ListRow } from "@/components/list/list-row";
+import { SourceMark } from "@/components/list/source-mark";
 import { MailSection } from "@/components/mail-section";
 import { NavCard } from "@/components/nav-card";
 import { SubscriptionSection } from "@/components/subscription-section";
@@ -54,7 +56,7 @@ export default function Subscriptions() {
         </div>
       )}
       <section className="flex flex-col gap-2 pt-2">
-        <h2 className="px-1 text-[13px]/[1.45] font-bold">
+        <h2 className="text-[13px]/[1.45] font-bold">
           구독 중인 피드
           <span className="ml-1 font-normal text-muted">
             {subscriptions.length}
@@ -65,14 +67,14 @@ export default function Subscriptions() {
             등록한 출처가 없어요.
           </p>
         ) : (
-          <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-line">
+          <ul className="-mx-6">
             {subscriptions.map(({ id, title, url }) => (
-              <li key={id} className="flex min-h-12 flex-col px-4 py-2">
-                <span className="text-base/normal font-medium">{title}</span>
-                <span className="truncate text-[13px]/[1.45] text-secondary">
-                  {host(url)}
-                </span>
-              </li>
+              <ListRow
+                key={id}
+                mark={<SourceMark name={title} />}
+                title={title}
+                description={host(url)}
+              />
             ))}
           </ul>
         )}
