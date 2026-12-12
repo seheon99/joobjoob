@@ -1,5 +1,11 @@
 "use client";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { AccountSection } from "@/components/account-section";
 import { AddressSection } from "@/components/address-section";
@@ -17,6 +23,7 @@ import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
 import { FEED_KEY } from "@/lib/api/get-feed";
 import { getRssCatalog, RSS_CATALOG_KEY } from "@/lib/api/get-rss-catalog";
 import { RSS_SUBSCRIPTIONS_KEY } from "@/lib/api/get-rss-subscriptions";
+import { onSessionEnded } from "@/lib/api/on-session-ended";
 import { previewRss, type RssPreview } from "@/lib/api/preview-rss";
 import { subscribeRss } from "@/lib/api/subscribe-rss";
 import { unsubscribeRss } from "@/lib/api/unsubscribe-rss";
@@ -42,6 +49,15 @@ export default function Subscriptions() {
   const [busy, setBusy] = useState(false);
   const [account, setAccount] = useState(0);
 
+  const accountGeneration = useRef(0);
+  const clearAccountPreview = useCallback(() => {
+    accountGeneration.current += 1;
+    setPreview(null);
+    setFeedback("");
+  }, []);
+
+  useEffect(() => onSessionEnded(clearAccountPreview), [clearAccountPreview]);
+
   function submitUrl(event: FormEvent) {
     event.preventDefault();
     void checkFeed(url.trim());
@@ -52,13 +68,23 @@ export default function Subscriptions() {
     setPreview(null);
     setDays(0);
     setFeedback("피드를 확인하고 있어요.");
+    const generation = accountGeneration.current;
     try {
-      setPreview(await previewRss(feedUrl, window.localStorage));
+      const result = await previewRss(feedUrl, window.localStorage);
+      if (accountGeneration.current !== generation) return;
+      if (result.subscribed) {
+        setFeedback("이미 구독 중인 RSS예요.");
+        void mutate(RSS_SUBSCRIPTIONS_KEY);
+        return;
+      }
+      setPreview(result);
       setFeedback("");
     } catch (cause) {
-      setFeedback(
-        cause instanceof Error ? cause.message : "피드를 확인하지 못했어요.",
-      );
+      if (accountGeneration.current === generation) {
+        setFeedback(
+          cause instanceof Error ? cause.message : "피드를 확인하지 못했어요.",
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -277,7 +303,7 @@ export default function Subscriptions() {
       <AccountSection
         onChange={() => {
           setAccount((n) => n + 1);
-          setPreview(null);
+          clearAccountPreview();
         }}
       />
       <LegalLinks className="pt-4 pb-2" />

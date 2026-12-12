@@ -33,7 +33,7 @@ class RssSubscriptionController {
 	record CatalogFeed(String url, String title, String description) {
 	}
 
-	record Preview(String url, String title, int maxLookbackDays, List<Integer> articleAges) {
+	record Preview(String url, String title, int maxLookbackDays, List<Integer> articleAges, boolean subscribed) {
 	}
 
 	private record Feed(UUID id, UUID ownerId) {
@@ -80,17 +80,25 @@ class RssSubscriptionController {
 	@PostMapping("/v1/rss-subscriptions/preview")
 	Preview preview(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
 		String url = normalizedUrl(request);
-		FeedDownloader.Download download = downloader.download(url);
-		FeedParser.ParsedFeed parsed = FeedParser.parse(download.body(), download.url());
-		Instant fetchedAt = Instant.now();
-		int maxDays = oldestAge(parsed.articles(), fetchedAt);
-		List<Integer> ages = findFeed(user, url, false)
+		Optional<Feed> existing = findFeed(user, url, false);
+		var subscribedTitle = jdbc.sql("""
+				select f.title from rss_subscriptions s join rss_feeds f on f.id = s.feed_id
+				where s.user_id = ? and f.feed_url = ? and s.unsubscribed_at is null
+				order by s.subscribed_at, f.id limit 1
+				""").params(user, url).query(String.class).optional();
+		if (subscribedTitle.isPresent()) {
+			return new Preview(url, subscribedTitle.get(), 0, List.of(), true);
+		}
+		FetchedFeed fetched = fetch(url);
+		FeedParser.ParsedFeed parsed = fetched.parsed();
+		int maxDays = oldestAge(parsed.articles(), fetched.at());
+		List<Integer> ages = existing
 			.map(feed -> availableArticles(user, feed.id(), parsed.articles()))
 			.orElse(parsed.articles())
 			.stream()
-			.map(article -> age(article, fetchedAt, maxDays))
+			.map(article -> age(article, fetched.at(), maxDays))
 			.toList();
-		return new Preview(url, parsed.title(), maxDays, ages);
+		return new Preview(url, parsed.title(), maxDays, ages, false);
 	}
 
 	@DeleteMapping("/v1/rss-subscriptions/{id}")
@@ -110,9 +118,10 @@ class RssSubscriptionController {
 		if (days < 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 기간은 0일 이상이어야 해요.");
 		}
-		FeedDownloader.Download download = downloader.download(url);
-		FeedParser.ParsedFeed parsed = FeedParser.parse(download.body(), download.url());
-		Instant fetchedAt = Instant.now();
+		FetchedFeed fetched = fetch(url);
+		FeedDownloader.Download download = fetched.download();
+		FeedParser.ParsedFeed parsed = fetched.parsed();
+		Instant fetchedAt = fetched.at();
 		transaction.executeWithoutResult(status -> {
 			Feed feed = findFeed(user, url, true).orElseGet(() -> jdbc.sql("""
 					insert into rss_feeds (owner_id, title, site_url, feed_url) values (:user, :title, :site, :url)
@@ -133,6 +142,7 @@ class RssSubscriptionController {
 				.params(user, feed.id())
 				.update();
 			if (activated == 0) {
+				checkExpectedCount(request, 0);
 				return;
 			}
 			int maxDays = oldestAge(parsed.articles(), fetchedAt);
@@ -140,9 +150,7 @@ class RssSubscriptionController {
 				.stream()
 				.filter(article -> age(article, fetchedAt, maxDays) <= days)
 				.toList();
-			if (request.expectedCount() != null && request.expectedCount() != imported.size()) {
-				throw new ResponseStatusException(HttpStatus.CONFLICT, "피드가 변경됐어요. 가져올 소식을 다시 확인해 주세요.");
-			}
+			checkExpectedCount(request, imported.size());
 			jdbc.sql("""
 					update rss_feeds set last_checked_at = now(), last_successful_fetch_at = now() where id = ?
 					""")
@@ -175,13 +183,22 @@ class RssSubscriptionController {
 			.optional();
 	}
 
+	private record FetchedFeed(FeedDownloader.Download download, FeedParser.ParsedFeed parsed, Instant at) {
+	}
+
+	private FetchedFeed fetch(String url) {
+		FeedDownloader.Download download = downloader.download(url);
+		return new FetchedFeed(download, FeedParser.parse(download.body(), download.url()), Instant.now());
+	}
+
+	private static void checkExpectedCount(SubscribeRequest request, int count) {
+		if (request.expectedCount() != null && request.expectedCount() != count) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "피드가 변경됐어요. 가져올 소식을 다시 확인해 주세요.");
+		}
+	}
+
 	private List<NewArticle> availableArticles(UUID user, UUID feed, List<NewArticle> entries) {
-		Set<String> seen = Set.copyOf(jdbc.sql("""
-				select distinct o.article_key from article_occurrences o
-				join rss_snapshots s on s.id = o.snapshot_id
-				join user_article_states a on a.article_id = o.article_id
-				where s.feed_id = ? and a.user_id = ?
-				""").params(feed, user).query(String.class).list());
+		Set<String> seen = articles.receivedRssKeys(user, feed);
 		return entries.stream().filter(article -> !seen.contains(article.key())).toList();
 	}
 

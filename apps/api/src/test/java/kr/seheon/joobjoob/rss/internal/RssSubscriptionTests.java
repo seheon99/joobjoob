@@ -8,9 +8,12 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
+import kr.seheon.joobjoob.feed.Inflow;
 import org.apache.hc.client5.http.DnsResolver;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -46,6 +49,9 @@ class RssSubscriptionTests {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	Inflow inflow;
 
 	@AfterAll
 	static void stopStub() {
@@ -112,12 +118,7 @@ class RssSubscriptionTests {
 		assertThat(catalog.get("feeds")).extracting(feed -> feed.get("url")).contains(url, "https://news.hada.io/rss/news");
 		assertThat(rssSubscriptions(reader)).isEmpty();
 
-		var preview = client().post()
-			.uri("/v1/rss-subscriptions/preview")
-			.header("Authorization", "Bearer " + reader)
-			.body(Map.of("url", url))
-			.retrieve()
-			.body(new ParameterizedTypeReference<Map<String, Object>>() {});
+		var preview = preview(reader, url);
 		assertThat(preview.get("articleAges")).asList().hasSize(2);
 		int newestAge = ((List<?>) preview.get("articleAges")).stream()
 			.mapToInt(age -> (Integer) age)
@@ -125,9 +126,24 @@ class RssSubscriptionTests {
 			.orElseThrow();
 		assertThat(feed(reader)).isEmpty();
 
+		Instant beforeImport = Instant.now();
+		var me = client().get()
+			.uri("/v1/me")
+			.header("Authorization", "Bearer " + reader)
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {});
+		UUID readerId = UUID.fromString(me.get("id").toString());
+
 		subscribe(reader, url, 0);
 		assertThat(feed(reader)).isEmpty();
 		var subscription = rssSubscriptions(reader).getFirst();
+		assertThat(preview(reader, url)).containsEntry("subscribed", true).containsEntry("articleAges", List.of());
+		int staleStatus = client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", url, "lookbackDays", newestAge, "expectedCount", 1))
+			.exchange((request, response) -> response.getStatusCode().value());
+		assertThat(staleStatus).isEqualTo(409);
 		unsubscribe(reader, subscription.get("id"));
 		assertThat(rssSubscriptions(reader)).isEmpty();
 
@@ -153,6 +169,17 @@ class RssSubscriptionTests {
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, List<Map<String, Object>>>>() {});
 		assertThat(library.get("discarded")).extracting(article -> article.get("id")).containsExactly(discarded);
+		assertThat(inflow.count(readerId, beforeImport, Instant.now())).isEqualTo(2);
+		assertThat(inflow.count(readerId, Instant.EPOCH, beforeImport)).isZero();
+	}
+
+	private Map<String, Object> preview(String token, String url) {
+		return client().post()
+			.uri("/v1/rss-subscriptions/preview")
+			.header("Authorization", "Bearer " + token)
+			.body(Map.of("url", url))
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
 	}
 
 	private void unsubscribe(String token, Object id) {
@@ -162,7 +189,6 @@ class RssSubscriptionTests {
 			.retrieve()
 			.toBodilessEntity();
 	}
-
 
 	private Integer sharedArticles() {
 		return jdbc.queryForObject("select count(*) from articles where owner_id is null", Integer.class);

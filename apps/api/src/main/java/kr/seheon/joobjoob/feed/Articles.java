@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,16 @@ public class Articles {
 
 	Articles(JdbcClient jdbc) {
 		this.jdbc = jdbc;
+	}
+
+	/** Keys from this feed that already have a state for the recipient, including discarded articles. */
+	public Set<String> receivedRssKeys(UUID recipient, UUID feed) {
+		return Set.copyOf(jdbc.sql("""
+				select distinct o.article_key from article_occurrences o
+				join rss_snapshots s on s.id = o.snapshot_id
+				join user_article_states a on a.article_id = o.article_id
+				where s.feed_id = ? and a.user_id = ?
+				""").params(feed, recipient).query(String.class).list());
 	}
 
 	/**

@@ -6,6 +6,7 @@ export type RssPreview = {
   title: string;
   maxLookbackDays: number;
   articleAges: number[];
+  subscribed: boolean;
 };
 
 export async function previewRss(
