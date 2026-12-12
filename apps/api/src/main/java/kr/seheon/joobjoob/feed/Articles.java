@@ -17,6 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Articles {
 
+	private static final String INSERT_RECEIVED_RSS_ENTRIES = """
+			insert into user_article_states (user_id, article_id, url_hash, sort_at)
+			select active.user_id, a.id, a.url_hash, coalesce(a.published_at, active.captured_at)
+			from active join article_occurrences o on o.snapshot_id = active.id
+			join articles a on a.id = o.article_id
+			""";
+
 	private final JdbcClient jdbc;
 
 	Articles(JdbcClient jdbc) {
@@ -77,15 +84,12 @@ public class Articles {
 		}
 		jdbc.sql("""
 				with active as (
-				    select s.id, s.captured_at
+				    select sub.user_id, s.id, s.captured_at
 				    from rss_snapshots s join rss_subscriptions sub on sub.feed_id = s.feed_id
 				    where s.id = :snapshot and sub.user_id = :recipient and sub.unsubscribed_at is null
 				    for update of sub
 				)
-				insert into user_article_states (user_id, article_id, url_hash, sort_at)
-				select :recipient, a.id, a.url_hash, coalesce(a.published_at, active.captured_at)
-				from active join article_occurrences o on o.snapshot_id = active.id
-				join articles a on a.id = o.article_id
+				""" + INSERT_RECEIVED_RSS_ENTRIES + """
 				where o.article_key in (:keys)
 				on conflict do nothing
 				""")
@@ -95,7 +99,10 @@ public class Articles {
 			.update();
 	}
 
-	/** Delivers entries first observed during each active subscription, preserving historical import choices. */
+	/**
+	 * Delivers entries first observed after each active subscription started. A subscription and the entries it
+	 * first observes during registration share a transaction timestamp and are handled by historical import.
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void deliverNewRssEntries(UUID snapshot) {
 		jdbc.sql("""
@@ -106,10 +113,7 @@ public class Articles {
 				    order by sub.user_id
 				    for update of sub
 				)
-				insert into user_article_states (user_id, article_id, url_hash, sort_at)
-				select active.user_id, a.id, a.url_hash, coalesce(a.published_at, active.captured_at)
-				from active join article_occurrences o on o.snapshot_id = active.id
-				join articles a on a.id = o.article_id
+				""" + INSERT_RECEIVED_RSS_ENTRIES + """
 				where not exists (
 				    select 1 from article_occurrences earlier
 				    where earlier.article_id = a.id and earlier.observed_at <= active.subscribed_at

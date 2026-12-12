@@ -47,6 +47,7 @@ class RssSnapshots {
 			.query(UUID.class)
 			.single();
 		articles.ingestRssSnapshot(snapshot, fetched.parsed().articles());
+		articles.deliverNewRssEntries(snapshot);
 		return snapshot;
 	}
 

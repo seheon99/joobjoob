@@ -1,7 +1,6 @@
 package kr.seheon.joobjoob.rss.internal;
 
 import java.util.UUID;
-import kr.seheon.joobjoob.feed.Articles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,15 +18,12 @@ class RssCollection {
 
 	private final RssSnapshots snapshots;
 
-	private final Articles articles;
-
 	private final JdbcClient jdbc;
 
 	private final TransactionTemplate transaction;
 
-	RssCollection(RssSnapshots snapshots, Articles articles, JdbcClient jdbc, TransactionTemplate transaction) {
+	RssCollection(RssSnapshots snapshots, JdbcClient jdbc, TransactionTemplate transaction) {
 		this.snapshots = snapshots;
-		this.articles = articles;
 		this.jdbc = jdbc;
 		this.transaction = transaction;
 	}
@@ -68,8 +64,7 @@ class RssCollection {
 				select exists (select 1 from rss_subscriptions where feed_id = ? and unsubscribed_at is null)
 				""").param(feed).query(Boolean.class).single();
 		if (subscribed) {
-			UUID snapshot = snapshots.ingest(feed, fetched);
-			articles.deliverNewRssEntries(snapshot);
+			snapshots.ingest(feed, fetched);
 		}
 	}
 

@@ -121,8 +121,16 @@ class RssSubscriptionTests {
 		collection.run();
 		assertThat(feed(first)).extracting(a -> a.get("title")).containsExactly("Fresh", "Older");
 
+		PERIODIC.set(withArticle("Transient"));
+		subscribe(outsider, url, 0);
+		PERIODIC.set(RSS);
+		collection.run();
+		assertThat(feed(second)).extracting(a -> a.get("title")).containsExactly("Transient", "Later", "Fresh");
+		assertThat(feed(outsider)).isEmpty();
+
 		unsubscribe(first, feedId);
 		unsubscribe(second, feedId);
+		unsubscribe(outsider, feedId);
 		int requests = PERIODIC_REQUESTS.get();
 		collection.run();
 		assertThat(PERIODIC_REQUESTS.get()).isEqualTo(requests);
