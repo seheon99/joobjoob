@@ -49,12 +49,12 @@ The state of an article nobody has decided about yet. Every article starts here.
 
 **Picked**:
 The state of an article the user chose to keep.
-_UI_: 챙기기 (action), 챙긴 소식 (list)
+_UI_: 챙기기 (action), 챙긴 글 (Library tab)
 _Avoid_: Saved, stored, bookmarked
 
 **Discarded**:
 The state of an article the user deliberately let go. A discard is a valid decision.
-_UI_: 버리기 (action), 버린 소식 (list)
+_UI_: 버리기 (action), 버린 글 (Library tab)
 _Avoid_: Skipped, deleted, dismissed
 
 **Undo**:
@@ -63,11 +63,11 @@ _UI_: 직전 선택 되돌리기
 
 **Read**:
 A mark the user sets by hand on a Picked article. Opening the original never sets it. It is independent of decisions: it doesn't change the article's state, and no decision or Undo clears it.
-_UI_: 읽은 소식 (list)
+_UI_: none: the Library has no separate Read list; Read articles stay under 챙긴 글
 _Avoid_: Opened, visited
 
 **Library**:
-Where a user reviews their decided articles. It has three lists: Picked and not Read (챙긴 소식), Read (읽은 소식), and Discarded (버린 소식). Each list shows the most recently decided article first; the Feed's order setting doesn't apply, and marking an article Read doesn't move it within its list.
+Where a user reviews their decided articles. It has two tabs: Picked, Read included (챙긴 글), and Discarded (버린 글). Each tab groups its articles by the local day they were decided (오늘, 어제, then the date and weekday), most recently decided first; the Feed's order setting doesn't apply, and marking an article Read doesn't move it.
 _UI_: 보관함
 _Avoid_: Archive, bookmarks
 
