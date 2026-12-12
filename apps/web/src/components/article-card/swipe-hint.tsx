@@ -43,7 +43,7 @@ export function SwipeHint({
             maskSize: "7px 6px, 11px 9px, 100% 100%",
             maskComposite: "intersect",
           }}
-          className={`flex items-center gap-2 rounded-sm border-3 border-current px-4 py-1.5 text-[28px]/[1.3] font-bold tracking-[0.08em] mix-blend-multiply outline-[1.5px] outline-offset-3 outline-current [&>svg]:size-8 ${settling ? "transition-[opacity,transform] duration-200 ease-[cubic-bezier(.3,1.6,.6,1)] motion-reduce:transition-none" : ""}`}
+          className={`flex items-center gap-2 rounded-xs border-3 border-current px-4 py-1.5 text-[28px]/[1.3] font-bold tracking-[0.08em] mix-blend-multiply outline-[1.5px] outline-offset-3 outline-current [&>svg]:size-8 ${settling ? "transition-[opacity,transform] duration-200 ease-[cubic-bezier(.3,1.6,.6,1)] motion-reduce:transition-none" : ""}`}
         >
           {icon}
           {label}

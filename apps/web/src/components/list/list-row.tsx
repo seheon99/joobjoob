@@ -23,10 +23,10 @@ export function ListRow({
       {mark}
       <div className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-3 pr-6 [li+li_&]:border-t [li+li_&]:border-divider">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="text-base/normal font-medium wrap-anywhere text-foreground">
+          <div className="text-u-body font-medium wrap-anywhere text-ink">
             {title}
           </div>
-          <div className="text-[13px]/[1.45] text-secondary">{description}</div>
+          <div className="text-u-small text-ink-secondary">{description}</div>
         </div>
         {trailing}
       </div>
@@ -40,7 +40,7 @@ export function ListRow({
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${row} text-muted transition-colors duration-100 hover:bg-foreground/4 active:bg-foreground/8`}
+          className={`${row} text-ink-muted transition-colors duration-100 hover:bg-ink/4 active:bg-ink/8`}
         >
           {body}
         </a>

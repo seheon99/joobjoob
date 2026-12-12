@@ -10,7 +10,7 @@ export function DialogButton({
     <button
       type="button"
       {...props}
-      className={`min-h-12 cursor-pointer rounded-lg px-4 text-base font-medium disabled:cursor-default disabled:opacity-50 ${primary ? "bg-primary text-white" : "border border-line bg-background text-foreground"} ${className}`}
+      className={`min-h-12 cursor-pointer rounded-sm px-4 text-base font-medium disabled:cursor-default disabled:opacity-50 ${primary ? "bg-primary text-on-primary" : "border border-hairline bg-canvas text-ink"} ${className}`}
     />
   );
 }

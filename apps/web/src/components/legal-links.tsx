@@ -5,7 +5,7 @@ export function LegalLinks({ className = "" }: { className?: string }) {
   return (
     <nav
       aria-label="약관 및 정책"
-      className={`flex justify-center gap-4 text-xs text-muted ${className}`}
+      className={`flex justify-center gap-4 text-xs text-ink-muted ${className}`}
     >
       <Link href="/terms" className="underline underline-offset-2">
         이용약관

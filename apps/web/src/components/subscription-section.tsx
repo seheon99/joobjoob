@@ -63,14 +63,16 @@ export function SubscriptionSection() {
   }
 
   const smallButton =
-    "flex min-h-10 flex-none cursor-pointer items-center rounded-lg bg-accent px-3 text-[13px]/[1.45] font-medium text-secondary disabled:opacity-50";
+    "flex min-h-10 flex-none cursor-pointer items-center rounded-sm bg-fill px-3 text-u-small font-medium text-ink-secondary disabled:opacity-50";
   return (
     <section aria-label="내 구독" className="flex flex-col gap-2 empty:hidden">
       {items.length > 0 && (
         <>
-          <h2 className="text-[13px]/[1.45] font-bold">
+          <h2 className="text-u-small font-bold">
             구독 중인 뉴스레터
-            <span className="ml-1 font-normal text-muted">{items.length}</span>
+            <span className="ml-1 font-normal text-ink-muted">
+              {items.length}
+            </span>
           </h2>
           <ul className="-mx-6">
             {items.map((item) =>
@@ -105,7 +107,7 @@ export function SubscriptionSection() {
                     <span className="flex min-w-0 items-center gap-2">
                       {item.name}
                       {item.actions.includes("RETRY") && (
-                        <span className="flex-none rounded-sm bg-red-50 px-1.5 text-[13px]/[1.45] font-medium text-discard">
+                        <span className="flex-none rounded-xs bg-negative/10 px-1.5 text-u-small font-medium text-negative">
                           오류
                         </span>
                       )}
@@ -150,7 +152,7 @@ export function SubscriptionSection() {
           </ul>
         </>
       )}
-      <p role="status" className="text-[13px]/[1.45] text-muted empty:hidden">
+      <p role="status" className="text-u-small text-ink-muted empty:hidden">
         {feedback}
       </p>
     </section>

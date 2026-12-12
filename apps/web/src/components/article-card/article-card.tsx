@@ -93,13 +93,13 @@ export function ArticleCard() {
       {toast && (
         <p
           role="alert"
-          className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-fit rounded-full bg-foreground px-4 py-2 text-sm text-white shadow-lg"
+          className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-canvas shadow-lg"
         >
           {toast.message}
         </p>
       )}
       {error && article && (
-        <Text className="min-h-5 px-6 text-center text-xs! text-muted!">
+        <Text className="min-h-5 px-6 text-center text-xs! text-ink-muted!">
           {error.message}
         </Text>
       )}

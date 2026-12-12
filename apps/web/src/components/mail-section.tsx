@@ -34,10 +34,11 @@ export function MailSection() {
   if (!mails.length) return null;
   return (
     <section aria-label="받은 메일" className="flex flex-col gap-3">
-      <Subheading className="px-1 pt-3 text-sm! font-bold! text-secondary!">
-        받은 메일 <span className="font-medium text-muted">{mails.length}</span>
+      <Subheading className="px-1 pt-3 text-sm! font-bold! text-ink-secondary!">
+        받은 메일{" "}
+        <span className="font-medium text-ink-muted">{mails.length}</span>
       </Subheading>
-      <ul className="divide-y divide-line rounded-3xl border border-line">
+      <ul className="divide-y divide-hairline rounded-lg border border-hairline">
         {mails.map((mail) => (
           <li key={mail.id}>
             <button
@@ -49,23 +50,23 @@ export function MailSection() {
               <span className="min-w-0 flex-1 truncate">
                 {mail.subject ?? "(제목 없음)"}
               </span>
-              <span className="max-w-[40%] flex-none truncate text-xs text-muted">
+              <span className="max-w-[40%] flex-none truncate text-xs text-ink-muted">
                 {mail.from}
               </span>
-              <span className="flex-none text-xs text-muted">
+              <span className="flex-none text-xs text-ink-muted">
                 {formatDate(mail.receivedAt)}
               </span>
             </button>
             {open === mail.id && (
               <div className="px-4 pb-3">
-                {error && <p className="text-xs text-red-700">{error}</p>}
+                {error && <p className="text-xs text-negative">{error}</p>}
                 {body?.id === mail.id && body.html != null ? (
                   // No allow-scripts or allow-same-origin: the mail can't run code or reach this page.
                   <iframe
                     title={mail.subject ?? "메일"}
                     sandbox="allow-popups allow-popups-to-escape-sandbox"
                     srcDoc={mailFrame(body.html)}
-                    className="h-96 w-full rounded-2xl border border-line bg-white"
+                    className="h-96 w-full rounded-md border border-hairline bg-white"
                   />
                 ) : (
                   body?.id === mail.id && (

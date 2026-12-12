@@ -22,15 +22,15 @@ export function PageHeader({
         <Link
           href={back.href}
           aria-label={back.label}
-          className="flex size-11 items-center justify-center text-foreground"
+          className="flex size-11 items-center justify-center text-ink"
         >
           <ChevronLeftIcon className="size-6" />
         </Link>
       )}
-      <h1 className="flex-1 text-2xl/[1.3] font-bold tracking-[-0.02em]">
+      <h1 className="flex-1 text-u-title">
         {title}
         {count !== undefined && (
-          <span className="ml-1.5 font-normal tracking-normal text-muted">
+          <span className="ml-1.5 font-normal tracking-normal text-ink-muted">
             {count}
           </span>
         )}

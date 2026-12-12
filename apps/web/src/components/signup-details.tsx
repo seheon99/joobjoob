@@ -10,7 +10,7 @@ export function SignupDetails({
   onCopy: (label: string, value: string) => void;
 }) {
   return (
-    <dl className="mt-2 flex flex-col gap-1.5 rounded-2xl bg-accent p-3 text-sm text-foreground">
+    <dl className="mt-2 flex flex-col gap-1.5 rounded-md bg-fill p-3 text-sm text-ink">
       {(
         [
           ["가입 주소", signup.url],
@@ -21,7 +21,7 @@ export function SignupDetails({
         ([label, value]) =>
           value && (
             <div key={label} className="flex items-center gap-2">
-              <dt className="w-16 flex-none text-xs text-muted">{label}</dt>
+              <dt className="w-16 flex-none text-xs text-ink-muted">{label}</dt>
               <dd className="min-w-0 flex-1 truncate font-mono">{value}</dd>
               <Button
                 plain

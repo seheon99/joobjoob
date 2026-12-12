@@ -1,20 +1,11 @@
 @import "tailwindcss";
-
-@custom-variant dark (&:where(.dark, .dark *));
+@import "./tokens.css";
 
 @font-face {
   font-family: "Maru Buri";
   src: url("/fonts/maru-buri-regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Maru Buri";
-  src: url("/fonts/maru-buri-semibold.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 600;
   font-display: swap;
 }
 
@@ -28,7 +19,7 @@
 
 @font-face {
   font-family: "Spoqa Han Sans Neo";
-  src: url("/fonts/spoqa-han-sans-neo-regular.woff2") format("woff2");
+  src: url("/fonts/SpoqaHanSansNeo-Regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -36,7 +27,7 @@
 
 @font-face {
   font-family: "Spoqa Han Sans Neo";
-  src: url("/fonts/spoqa-han-sans-neo-medium.woff2") format("woff2");
+  src: url("/fonts/SpoqaHanSansNeo-Medium.woff2") format("woff2");
   font-style: normal;
   font-weight: 500;
   font-display: swap;
@@ -44,32 +35,15 @@
 
 @font-face {
   font-family: "Spoqa Han Sans Neo";
-  src: url("/fonts/spoqa-han-sans-neo-bold.woff2") format("woff2");
+  src: url("/fonts/SpoqaHanSansNeo-Bold.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
   font-display: swap;
 }
 
-@theme {
-  /* UI text is Spoqa Han Sans Neo; article titles and summaries are set in Maru Buri. */
-  --font-sans: "Spoqa Han Sans Neo", system-ui, sans-serif;
-  --font-serif: "Maru Buri", serif;
-  --color-background: #ffffff;
-  --color-card: #ffffff;
-  --color-line: #d1d5db;
-  --color-divider: #e5e7eb;
-  --color-foreground: #111827;
-  --color-secondary: #4b5563;
-  --color-muted: #5b6474;
-  --color-accent: #f3f4f6;
-  --color-primary: #1e3a5f;
-  --color-pick: #047857;
-  --color-discard: #b91c1c;
-}
-
 @layer base {
   body {
-    @apply overflow-hidden bg-background text-foreground font-sans break-keep;
+    @apply overflow-hidden bg-canvas text-ink font-sans break-keep wrap-break-word;
   }
 
   :where(a, button, input):focus-visible {

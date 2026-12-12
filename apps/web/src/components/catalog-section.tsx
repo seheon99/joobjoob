@@ -106,7 +106,7 @@ export function CatalogSection({ query }: { query: string }) {
             }
             trailing={
               newsletter.state === "ACTIVE" ? (
-                <span className="flex-none text-[13px]/[1.45] text-muted">
+                <span className="flex-none text-u-small text-ink-muted">
                   {STATE_LABEL.ACTIVE}
                 </span>
               ) : (
@@ -114,7 +114,7 @@ export function CatalogSection({ query }: { query: string }) {
                   type="button"
                   disabled={busy !== null}
                   onClick={() => void subscribe(newsletter)}
-                  className="min-h-10 flex-none cursor-pointer rounded-lg bg-primary px-4 text-[13px]/[1.45] font-medium text-white disabled:opacity-50"
+                  className="min-h-10 flex-none cursor-pointer rounded-sm bg-primary px-4 text-u-small font-medium text-on-primary disabled:opacity-50"
                 >
                   {newsletter.state === null ? "구독" : "다시 시도"}
                 </button>
@@ -124,11 +124,11 @@ export function CatalogSection({ query }: { query: string }) {
         ))}
       </ul>
       {newsletters.length > 0 && !shown.length && (
-        <p className="py-8 text-center text-[13px]/[1.45] text-muted">
+        <p className="py-8 text-center text-u-small text-ink-muted">
           찾는 뉴스레터가 없어요.
         </p>
       )}
-      <p role="status" className="text-[13px]/[1.45] text-muted empty:hidden">
+      <p role="status" className="text-u-small text-ink-muted empty:hidden">
         {feedback}
       </p>
       <AddressFlow

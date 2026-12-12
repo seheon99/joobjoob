@@ -34,29 +34,29 @@ export default function Subscriptions() {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-discard p-4"
+          className="flex items-start gap-2 rounded-md border border-negative p-4"
         >
           <ExclamationTriangleIcon
-            className="size-5 flex-none text-discard"
+            className="size-5 flex-none text-negative"
             aria-hidden="true"
           />
           <div className="flex flex-col gap-1">
-            <p className="text-base/normal font-medium text-discard">
+            <p className="text-u-body font-medium text-negative">
               구독 목록을 불러오지 못했어요
             </p>
-            <p className="text-[13px]/[1.45] text-secondary">{error.message}</p>
+            <p className="text-u-small text-ink-secondary">{error.message}</p>
           </div>
         </div>
       )}
       <section className="flex flex-col gap-2 pt-2">
-        <h2 className="text-[13px]/[1.45] font-bold">
+        <h2 className="text-u-small font-bold">
           구독 중인 피드
-          <span className="ml-1 font-normal text-muted">
+          <span className="ml-1 font-normal text-ink-muted">
             {subscriptions.length}
           </span>
         </h2>
         {subscriptions.length === 0 ? (
-          <p className="px-1 py-8 text-center text-[13px]/[1.45] text-muted">
+          <p className="px-1 py-8 text-center text-u-small text-ink-muted">
             등록한 출처가 없어요.
           </p>
         ) : (

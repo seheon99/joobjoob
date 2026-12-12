@@ -11,13 +11,15 @@ export function SheetField({
 } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="flex flex-col gap-2">
-      <span className="text-[13px]/[1.45] font-medium text-secondary">
+      <span className="text-u-small font-medium text-ink-secondary">
         {label}
-        {hint && <span className="ml-1 font-normal text-muted">{hint}</span>}
+        {hint && (
+          <span className="ml-1 font-normal text-ink-muted">{hint}</span>
+        )}
       </span>
       <input
         {...input}
-        className="min-h-12 rounded-lg border border-line bg-background px-4 py-2 text-base/normal text-foreground placeholder:text-muted"
+        className="min-h-12 rounded-sm border border-hairline bg-canvas px-4 py-2 text-u-body text-ink placeholder:text-ink-muted"
       />
     </label>
   );

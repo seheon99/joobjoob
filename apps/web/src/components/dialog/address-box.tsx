@@ -9,10 +9,10 @@ export function AddressBox({
   action: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2 self-stretch rounded-lg bg-[#e8eef6] py-3 pr-2 pl-3.5 text-left">
+    <div className="flex items-center gap-2 self-stretch rounded-sm bg-primary-soft py-3 pr-2 pl-3.5 text-left">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13px]/[1.45] text-secondary">내 주소</span>
-        <span className="text-base/normal font-bold wrap-anywhere text-primary">
+        <span className="text-u-small text-ink-secondary">내 주소</span>
+        <span className="text-u-body font-bold wrap-anywhere text-primary">
           {address}
         </span>
       </div>

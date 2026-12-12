@@ -4,7 +4,7 @@ const TONES = [
   "bg-[#e2f0e6] text-[#275c36]",
   "bg-[#efe6f5] text-[#5b3478]",
   "bg-[#f5e3e3] text-[#7a2a2a]",
-  "bg-accent text-[#374151]",
+  "bg-fill text-ink-secondary",
 ];
 
 /** A source's first letter on a tile whose tone stays the same for the same name. */
@@ -16,7 +16,7 @@ export function SourceMark({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`text-[15px]/none flex size-10 flex-none items-center justify-center rounded-xl font-bold ${TONES[Math.abs(hash) % TONES.length]}`}
+      className={`text-[15px]/none flex size-10 flex-none items-center justify-center rounded-tile font-bold ${TONES[Math.abs(hash) % TONES.length]}`}
     >
       {trimmed.charAt(0)}
     </span>

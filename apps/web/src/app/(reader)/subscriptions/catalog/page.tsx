@@ -17,7 +17,7 @@ export default function Catalog() {
         back={{ href: "/subscriptions", label: "구독으로 돌아가기" }}
       />
       <div className="flex flex-col gap-4 px-6 pt-2 pb-4">
-        <p className="text-[13px]/[1.45] text-secondary">
+        <p className="text-u-small text-ink-secondary">
           운영자가 고른 출처예요. 뉴스레터는 카탈로그에 있는 것만 구독할 수
           있어요.
         </p>
@@ -27,13 +27,13 @@ export default function Catalog() {
           placeholder="이름이나 주제로 찾기"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="min-h-12 rounded-lg border border-line bg-background px-4 py-2 text-base/normal placeholder:text-muted"
+          className="min-h-12 rounded-sm border border-hairline bg-canvas px-4 py-2 text-u-body placeholder:text-ink-muted"
         />
         <CatalogSection query={query} />
         <button
           type="button"
           onClick={() => setRequesting(true)}
-          className="cursor-pointer self-center text-[13px]/[1.45] text-primary underline"
+          className="cursor-pointer self-center text-u-small text-primary underline"
         >
           찾는 뉴스레터가 없나요? 추가 요청하기
         </button>
@@ -49,7 +49,7 @@ export default function Catalog() {
         title="추가 요청을 보냈어요!"
         description={
           <>
-            <span className="font-medium text-foreground">{sent}</span>
+            <span className="font-medium text-ink">{sent}</span>
             {sent && objectParticle(sent)} 검토한 뒤 빠른 시일 안에 카탈로그에
             추가할게요.
           </>

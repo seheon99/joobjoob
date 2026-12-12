@@ -68,7 +68,7 @@ export function NewsletterRequestSheet({
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
-        <p role="status" className="text-[13px]/[1.45] text-muted empty:hidden">
+        <p role="status" className="text-u-small text-ink-muted empty:hidden">
           {feedback}
         </p>
       </div>

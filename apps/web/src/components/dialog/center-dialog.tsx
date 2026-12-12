@@ -39,30 +39,30 @@ export function CenterDialog({
     >
       <Headless.DialogBackdrop
         transition
-        className="fixed inset-0 bg-foreground/50 transition duration-150 data-closed:opacity-0 motion-reduce:transition-none"
+        className="fixed inset-0 bg-black/50 transition duration-150 data-closed:opacity-0 motion-reduce:transition-none"
       />
       <div className="fixed inset-0 flex items-center justify-center px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))]">
         <Headless.DialogPanel
           transition
-          className={`relative flex w-full max-w-97 flex-col gap-4 rounded-2xl border border-divider bg-background p-6 shadow-[0_10px_30px_rgba(17,24,39,0.15)] transition duration-150 data-closed:scale-95 data-closed:opacity-0 motion-reduce:transition-none ${centered ? "items-center text-center" : ""}`}
+          className={`relative flex w-full max-w-97 flex-col gap-4 rounded-md border border-divider bg-canvas p-6 shadow-[0_10px_30px_rgba(17,24,39,0.15)] transition duration-150 data-closed:scale-95 data-closed:opacity-0 motion-reduce:transition-none ${centered ? "items-center text-center" : ""}`}
         >
           {closable && (
             <button
               type="button"
               aria-label="닫기"
               onClick={onClose}
-              className="absolute top-2 right-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-muted"
+              className="absolute top-2 right-2 flex size-11 cursor-pointer items-center justify-center rounded-sm text-ink-muted"
             >
               <XMarkIcon className="size-5" />
             </button>
           )}
           {icon}
           <div className={`flex flex-col gap-1 ${closable ? "pr-8" : ""}`}>
-            <Headless.DialogTitle className="text-xl/[1.4] font-bold">
+            <Headless.DialogTitle className="text-u-heading font-bold">
               {title}
             </Headless.DialogTitle>
             {description && (
-              <Headless.Description className="text-[13px]/[1.45] text-secondary">
+              <Headless.Description className="text-u-small text-ink-secondary">
                 {description}
               </Headless.Description>
             )}

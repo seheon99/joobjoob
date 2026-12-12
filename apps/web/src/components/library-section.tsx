@@ -13,9 +13,9 @@ export function LibrarySection({
 }) {
   return (
     <section aria-label={label} className="flex flex-col gap-2 pt-4">
-      <h2 className="flex items-center gap-1 px-6 text-[13px]/[1.45] font-bold">
+      <h2 className="flex items-center gap-1 px-6 text-u-small font-bold">
         {label}
-        <span className="font-normal text-muted">{articles.length}</span>
+        <span className="font-normal text-ink-muted">{articles.length}</span>
       </h2>
       <ul>
         {articles.map((article) => (

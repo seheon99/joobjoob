@@ -75,11 +75,11 @@ export function SwipeCard({
     <div className="relative flex min-h-0 flex-1 pb-3">
       <div
         aria-hidden="true"
-        className="absolute inset-x-4 bottom-0 h-12 rounded-3xl border border-line bg-accent"
+        className="absolute inset-x-4 bottom-0 h-12 rounded-lg border border-hairline bg-fill"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-x-2 bottom-1.5 h-12 rounded-3xl border border-line bg-card"
+        className="absolute inset-x-2 bottom-1.5 h-12 rounded-lg border border-hairline bg-surface"
       />
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the title link is the keyboard path to the original */}
       <article
@@ -90,7 +90,7 @@ export function SwipeCard({
         style={{
           transform: `translate(${offset.x}px, ${offset.y}px) rotate(${offset.x / 20}deg)`,
         }}
-        className={`relative grid min-h-0 flex-1 cursor-grab touch-none grid-rows-[auto_minmax(0,1fr)_auto] gap-y-4 overflow-hidden rounded-3xl border border-line bg-card p-6 select-none ${
+        className={`relative grid min-h-0 flex-1 cursor-grab touch-none grid-rows-[auto_minmax(0,1fr)_auto] gap-y-4 overflow-hidden rounded-lg border border-hairline bg-surface p-6 select-none ${
           leaving
             ? "transition-transform duration-200 ease-in motion-reduce:transition-none"
             : offset.x || offset.y
@@ -102,7 +102,7 @@ export function SwipeCard({
             window.open(article.url, "_blank", "noopener,noreferrer");
         }}
       >
-        <h2 className="font-serif text-[21px]/[1.4] font-bold tracking-[-0.01em] wrap-anywhere">
+        <h2 className="font-content text-c-title wrap-anywhere">
           <a
             href={article.url}
             target="_blank"
@@ -116,16 +116,16 @@ export function SwipeCard({
             {article.title}
           </a>
         </h2>
-        <p className="min-h-0 overflow-hidden mask-b-from-70% font-serif text-[17px]/[1.65] wrap-anywhere text-secondary">
+        <p className="min-h-0 overflow-hidden mask-b-from-70% font-content text-c-body wrap-anywhere text-ink-secondary">
           {article.summary}
         </p>
-        <footer className="flex items-baseline justify-between gap-2 text-[13px]/[1.45] text-muted tabular-nums">
+        <footer className="flex items-baseline justify-between gap-2 text-u-small text-ink-muted tabular-nums">
           {article.ad && (
-            <span className="flex-none rounded-sm bg-accent px-2 font-medium text-secondary">
+            <span className="flex-none rounded-xs bg-fill px-2 font-medium text-ink-secondary">
               광고
             </span>
           )}
-          <span className="min-w-0 flex-1 truncate font-medium text-secondary">
+          <span className="min-w-0 flex-1 truncate font-medium text-ink-secondary">
             {article.source.title}
           </span>
           <time className="flex-none whitespace-nowrap">
@@ -137,7 +137,7 @@ export function SwipeCard({
         <SwipeHint
           icon={<ArchiveBoxIcon />}
           label="챙기기"
-          className="text-pick"
+          className="text-swipe-pick"
           rotate={-12}
           reveal={horizontal && offset.x > 0 ? reveal : 0}
           settling={settling}
@@ -145,7 +145,7 @@ export function SwipeCard({
         <SwipeHint
           icon={<TrashIcon />}
           label="버리기"
-          className="text-discard"
+          className="text-swipe-discard"
           rotate={12}
           reveal={horizontal && offset.x < 0 ? reveal : 0}
           settling={settling}

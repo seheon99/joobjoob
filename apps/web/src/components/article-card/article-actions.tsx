@@ -52,7 +52,7 @@ export function ArticleActions({
           title={a.label}
           disabled={a.disabled}
           onClick={a.run}
-          className="flex size-14 cursor-pointer items-center justify-center rounded-full bg-accent text-secondary disabled:cursor-default disabled:opacity-50 [&>svg]:size-6"
+          className="flex size-14 cursor-pointer items-center justify-center rounded-full bg-fill text-ink-secondary disabled:cursor-default disabled:opacity-50 [&>svg]:size-6"
         >
           {a.icon}
         </button>

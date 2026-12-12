@@ -38,10 +38,10 @@ export default function Library() {
             aria-selected={tab === key}
             aria-controls="library-panel"
             onClick={() => setTab(key)}
-            className="-mb-px min-h-12 flex-1 cursor-pointer border-b-2 border-transparent px-3 text-[13px]/[1.45] font-medium text-muted aria-selected:border-primary aria-selected:font-bold aria-selected:text-primary"
+            className="-mb-px min-h-12 flex-1 cursor-pointer border-b-2 border-transparent px-3 text-u-small font-medium text-ink-muted aria-selected:border-primary aria-selected:font-bold aria-selected:text-primary"
           >
             {label}
-            <span className="ml-1 font-normal text-muted">
+            <span className="ml-1 font-normal text-ink-muted">
               {lists[key].length}
             </span>
           </button>
@@ -54,7 +54,7 @@ export default function Library() {
         className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pt-2 pb-4"
       >
         {!isLoading && !shown.length && (
-          <p className="px-6 py-12 text-center text-muted">
+          <p className="px-6 py-12 text-center text-ink-muted">
             {tab === "picked" ? "챙긴 글이 없어요." : "버린 글이 없어요."}
           </p>
         )}

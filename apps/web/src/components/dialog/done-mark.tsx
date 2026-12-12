@@ -5,7 +5,7 @@ export function DoneMark() {
   return (
     <span
       aria-hidden="true"
-      className="flex size-14 flex-none items-center justify-center rounded-full bg-emerald-50 text-pick"
+      className="flex size-14 flex-none items-center justify-center rounded-full bg-positive/10 text-positive"
     >
       <CheckIcon className="size-7 stroke-2" />
     </span>

@@ -54,7 +54,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         : null;
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-105 flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+    <div className="mx-auto flex h-dvh w-full max-w-app flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       {header && (
         <PageHeader
           title={header[0]}
@@ -64,7 +64,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Link
                 href="/subscriptions"
                 aria-label="구독 설정"
-                className="flex size-10 items-center justify-center rounded-full bg-accent text-foreground"
+                className="flex size-10 items-center justify-center rounded-full bg-fill text-ink"
               >
                 <Cog6ToothIcon className="size-5" />
               </Link>
@@ -79,7 +79,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </main>
       <nav
         aria-label="주 메뉴"
-        className="flex flex-none border-t border-divider bg-background px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"
+        className="flex flex-none border-t border-divider bg-canvas px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"
       >
         {tabs.map(([href, label, Icon]) => (
           <Link
@@ -87,7 +87,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             href={href}
             aria-current={path === href ? "page" : undefined}
             data-active={activeTab === href || undefined}
-            className="flex min-h-13 flex-1 flex-col items-center justify-center gap-1 text-xs/[1.3] font-medium text-muted data-active:font-bold data-active:text-primary data-active:[&>svg]:stroke-2"
+            className="flex min-h-13 flex-1 flex-col items-center justify-center gap-1 text-xs/[1.3] font-medium text-ink-muted data-active:font-bold data-active:text-primary data-active:[&>svg]:stroke-2"
           >
             <Icon className="size-6" />
             {label}
