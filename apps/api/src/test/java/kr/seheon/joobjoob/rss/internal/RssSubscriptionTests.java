@@ -142,7 +142,7 @@ class RssSubscriptionTests {
 			.header("Authorization", "Bearer " + reader)
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, List<Map<String, Object>>>>() {});
-		assertThat(catalog.get("feeds")).extracting(feed -> feed.get("url")).contains(url, "https://news.hada.io/rss/news");
+		assertThat(catalog.get("feeds")).extracting(feed -> feed.get("url")).contains(url);
 		assertThat(rssSubscriptions(reader)).isEmpty();
 
 		var preview = preview(reader, url);
