@@ -11,14 +11,7 @@ import { MailSection } from "@/components/mail-section";
 import { NavCard } from "@/components/nav-card";
 import { SubscriptionSection } from "@/components/subscription-section";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
-
-const host = (url: string) => {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-};
+import { urlHost } from "@/lib/url-host";
 
 export default function Subscriptions() {
   const { subscriptions, error } = useRssSubscriptions();
@@ -73,7 +66,7 @@ export default function Subscriptions() {
                 key={id}
                 mark={<SourceMark name={title} />}
                 title={title}
-                description={host(url)}
+                description={urlHost(url)}
               />
             ))}
           </ul>

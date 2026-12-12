@@ -1,7 +1,6 @@
 "use client";
 import { ArchiveBoxIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/base/badge";
 import { gestureAction, SWIPE_TRIGGER } from "@/lib/gesture";
 import { vibrate } from "@/lib/haptic";
 import type { Article, Decision } from "@/lib/reader/types";
@@ -121,7 +120,11 @@ export function SwipeCard({
           {article.summary}
         </p>
         <footer className="flex items-baseline justify-between gap-2 text-[13px]/[1.45] text-muted tabular-nums">
-          {article.ad && <Badge color="amber">광고</Badge>}
+          {article.ad && (
+            <span className="flex-none rounded-sm bg-accent px-2 font-medium text-secondary">
+              광고
+            </span>
+          )}
           <span className="min-w-0 flex-1 truncate font-medium text-secondary">
             {article.source.title}
           </span>
