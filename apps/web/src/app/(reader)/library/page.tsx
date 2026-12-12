@@ -1,12 +1,8 @@
 "use client";
-import {
-  ArchiveBoxIcon,
-  CheckCircleIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
 import { Text } from "@/components/base/text";
 import { LibrarySection } from "@/components/library-section";
 import { useLibrary } from "@/hooks/use-library";
+import { groupByDay } from "@/lib/group-by-day";
 
 export default function Library() {
   const { picked, read, discarded, isLoading } = useLibrary();
@@ -17,26 +13,23 @@ export default function Library() {
         아직 보관한 소식이 없어요.
       </Text>
     );
+  // Days first, newest on top; within a day, 챙긴, 읽은 and 버린 소식.
+  const all = [...picked, ...read, ...discarded].sort((a, b) =>
+    b.decidedAt.localeCompare(a.decidedAt),
+  );
   return (
     <div className="flex flex-col gap-2 pt-2 pb-4">
-      <LibrarySection
-        title="챙긴 소식"
-        Icon={ArchiveBoxIcon}
-        articles={picked}
-        empty="챙긴 소식이 없어요."
-      />
-      <LibrarySection
-        title="읽은 소식"
-        Icon={CheckCircleIcon}
-        articles={read}
-        empty="읽은 소식이 없어요."
-      />
-      <LibrarySection
-        title="버린 소식"
-        Icon={TrashIcon}
-        articles={discarded}
-        empty="버린 소식이 없어요."
-      />
+      {groupByDay(all).map((day) => (
+        <LibrarySection
+          key={day.key}
+          label={day.label}
+          lists={{
+            picked: day.articles.filter((a) => picked.includes(a)),
+            read: day.articles.filter((a) => read.includes(a)),
+            discarded: day.articles.filter((a) => discarded.includes(a)),
+          }}
+        />
+      ))}
     </div>
   );
 }
