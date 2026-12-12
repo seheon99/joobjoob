@@ -70,7 +70,9 @@ export function ArticleCard() {
   return (
     <div className="relative flex min-h-0 w-full flex-1 flex-col">
       {article ? (
-        <SwipeCard key={article.id} article={article} onChoose={act} />
+        <div className="flex min-h-0 flex-1 flex-col px-6 pt-2">
+          <SwipeCard key={article.id} article={article} onChoose={act} />
+        </div>
       ) : (
         <EmptyState
           loading={isLoading}
@@ -97,7 +99,7 @@ export function ArticleCard() {
         </p>
       )}
       {error && article && (
-        <Text className="min-h-5 text-center text-xs! text-muted!">
+        <Text className="min-h-5 px-6 text-center text-xs! text-muted!">
           {error.message}
         </Text>
       )}

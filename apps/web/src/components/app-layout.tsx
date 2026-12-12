@@ -1,8 +1,12 @@
 "use client";
-import { Cog6ToothIcon } from "@heroicons/react/24/outline";
+import {
+  ArchiveBoxIcon,
+  Cog6ToothIcon,
+  InboxIcon,
+  RssIcon,
+} from "@heroicons/react/24/outline";
 import { usePathname } from "next/navigation";
-import { type CSSProperties, type ReactNode, useEffect } from "react";
-import { Button } from "@/components/base/button";
+import { type ReactNode, useEffect } from "react";
 import { Heading } from "@/components/base/heading";
 import { Link } from "@/components/base/link";
 import { useLibrary } from "@/hooks/use-library";
@@ -12,14 +16,17 @@ import { onSessionEnded } from "@/lib/api/on-session-ended";
 import { useFeed } from "@/lib/decision/use-feed";
 
 const tabs = [
-  ["/", "피드"],
-  ["/library", "보관함"],
-  ["/subscriptions", "구독"],
+  ["/", "받은 항목", InboxIcon],
+  ["/library", "보관함", ArchiveBoxIcon],
+  ["/subscriptions", "구독", RssIcon],
 ] as const;
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const activeTab = tabs.findIndex(([href]) => href === path);
+  // Pages under a tab (the catalog under 구독) keep that tab current.
+  const activeTab = tabs.findLast(
+    ([href]) => path === href || (href !== "/" && path.startsWith(`${href}/`)),
+  )?.[0];
   const { feed } = useFeed();
   const { subscriptions } = useRssSubscriptions();
   useEffect(
@@ -40,58 +47,54 @@ export function AppLayout({ children }: { children: ReactNode }) {
     } catch {}
   }, []);
   const { picked } = useLibrary();
-  const [title, count] =
+  const header =
     path === "/library"
-      ? ["보관함", picked.length]
+      ? (["보관함", picked.length] as const)
       : path === "/subscriptions"
-        ? ["구독", subscriptions.length]
-        : ["피드", feed.length];
+        ? (["구독", subscriptions.length] as const)
+        : path === "/"
+          ? (["받은 항목", feed.length] as const)
+          : null;
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-105 flex-col pb-[env(safe-area-inset-bottom)]">
-      <header className="flex-none px-6 pt-5 pb-2 max-[420px]:px-5 max-[420px]:pt-3">
-        <div className="flex w-full items-center justify-between">
-          <Heading className="text-3xl/[1.45]! font-bold! tracking-[-0.04em] text-foreground!">
-            {title}{" "}
-            <span className="pl-1 align-[2px] text-xl font-medium text-foreground/60">
-              {count}
+    <div className="mx-auto flex h-dvh w-full max-w-105 flex-col">
+      {header && (
+        <header className="flex flex-none items-center gap-2 px-6 pt-4 pb-2">
+          <Heading className="flex-1 text-2xl/[1.3]! font-bold! tracking-[-0.02em] text-foreground!">
+            {header[0]}
+            <span className="ml-1.5 font-normal tracking-normal text-muted">
+              {header[1]}
             </span>
           </Heading>
-          {path !== "/subscriptions" && (
-            <Button
+          {path === "/" && (
+            <Link
               href="/subscriptions"
-              outline
               aria-label="구독 설정"
-              className="size-10 items-center! rounded-full! bg-white p-0! [--btn-icon:var(--color-foreground)]! *:data-[slot=icon]:size-6!"
+              className="flex size-10 items-center justify-center rounded-full bg-accent text-foreground"
             >
-              <Cog6ToothIcon />
-            </Button>
+              <Cog6ToothIcon className="size-5" />
+            </Link>
           )}
-        </div>
-      </header>
+        </header>
+      )}
       <main
-        className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" ? "" : "overflow-y-auto"} px-6 pt-2 pb-4 max-[420px]:px-5 max-[420px]:pb-3`}
+        className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" ? "" : "overflow-y-auto"}`}
       >
         {children}
       </main>
       <nav
         aria-label="주 메뉴"
-        style={{ "--active-index": activeTab } as CSSProperties}
-        className="relative mx-auto mt-2 mb-3 flex w-[min(240px,calc(100%-40px))] flex-none gap-1 self-center rounded-full border border-black/10 bg-card p-1"
+        className="flex flex-none border-t border-divider bg-background px-2 pt-1.5 pb-[max(20px,env(safe-area-inset-bottom))]"
       >
-        {activeTab >= 0 && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1 left-1 h-10 w-[calc((100%-16px)/3)] translate-x-[calc(var(--active-index)*(100%+4px))] rounded-full bg-accent transition-transform duration-200 motion-reduce:transition-none"
-          />
-        )}
-        {tabs.map(([href, label]) => (
+        {tabs.map(([href, label, Icon]) => (
           <Link
             key={href}
             href={href}
             aria-current={path === href ? "page" : undefined}
-            className="relative z-10 flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full text-sm font-medium whitespace-nowrap text-muted aria-[current=page]:font-bold aria-[current=page]:text-foreground"
+            data-active={activeTab === href || undefined}
+            className="flex min-h-13 flex-1 flex-col items-center justify-center gap-1 text-xs/[1.3] font-medium text-muted data-active:font-bold data-active:text-primary data-active:[&>svg]:stroke-2"
           >
+            <Icon className="size-6" />
             {label}
           </Link>
         ))}

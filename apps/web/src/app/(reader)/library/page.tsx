@@ -13,12 +13,12 @@ export default function Library() {
   if (isLoading) return null;
   if (!picked.length && !read.length && !discarded.length)
     return (
-      <Text className="px-3 py-12 text-center text-muted!">
+      <Text className="px-6 py-12 text-center text-muted!">
         아직 보관한 소식이 없어요.
       </Text>
     );
   return (
-    <div className="flex flex-col gap-4 pb-2">
+    <div className="flex flex-col gap-2 pt-2 pb-4">
       <LibrarySection
         title="챙긴 소식"
         Icon={ArchiveBoxIcon}
@@ -36,7 +36,6 @@ export default function Library() {
         Icon={TrashIcon}
         articles={discarded}
         empty="버린 소식이 없어요."
-        compact
       />
     </div>
   );

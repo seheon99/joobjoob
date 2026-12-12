@@ -26,23 +26,53 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Spoqa Han Sans Neo";
+  src: url("/fonts/spoqa-han-sans-neo-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Spoqa Han Sans Neo";
+  src: url("/fonts/spoqa-han-sans-neo-medium.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Spoqa Han Sans Neo";
+  src: url("/fonts/spoqa-han-sans-neo-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans: "Maru Buri", serif;
-  --color-background: #f6f4eb;
-  --color-card: #fffdf7;
-  --color-line: #dcddd0;
-  --color-foreground: #182b35;
-  --color-secondary: #46534b;
-  --color-muted: #647168;
-  --color-accent: #eeeee5;
+  /* UI text is Spoqa Han Sans Neo; article titles and summaries are set in Maru Buri. */
+  --font-sans: "Spoqa Han Sans Neo", system-ui, sans-serif;
+  --font-serif: "Maru Buri", serif;
+  --color-background: #ffffff;
+  --color-card: #ffffff;
+  --color-line: #d1d5db;
+  --color-divider: #e5e7eb;
+  --color-foreground: #111827;
+  --color-secondary: #4b5563;
+  --color-muted: #5b6474;
+  --color-accent: #f3f4f6;
+  --color-primary: #1e3a5f;
+  --color-pick: #047857;
+  --color-discard: #b91c1c;
 }
 
 @layer base {
   body {
-    @apply overflow-hidden bg-background text-foreground font-sans;
+    @apply overflow-hidden bg-background text-foreground font-sans break-keep;
   }
 
   :where(a, button, input):focus-visible {
-    @apply outline-2 outline-offset-3 outline-secondary;
+    @apply outline-2 outline-offset-3 outline-primary;
   }
 }

@@ -1,115 +1,87 @@
 "use client";
-import { type FormEvent, useState } from "react";
-import { mutate } from "swr";
+import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
+import { useState } from "react";
 import { AccountSection } from "@/components/account-section";
 import { AddressSection } from "@/components/address-section";
-import { Avatar } from "@/components/base/avatar";
-import { Button } from "@/components/base/button";
-import { Field, Label } from "@/components/base/fieldset";
-import { Subheading } from "@/components/base/heading";
-import { Input } from "@/components/base/input";
-import { Text } from "@/components/base/text";
-import { CatalogSection } from "@/components/catalog-section";
+import { FeedImportSheet } from "@/components/feed-import-sheet";
 import { LegalLinks } from "@/components/legal-links";
 import { MailSection } from "@/components/mail-section";
+import { NavCard } from "@/components/nav-card";
 import { SubscriptionSection } from "@/components/subscription-section";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
-import { FEED_KEY } from "@/lib/api/get-feed";
-import { RSS_SUBSCRIPTIONS_KEY } from "@/lib/api/get-rss-subscriptions";
-import { subscribeRss } from "@/lib/api/subscribe-rss";
+
+const host = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
 
 export default function Subscriptions() {
   const { subscriptions, error } = useRssSubscriptions();
-  const [url, setUrl] = useState("");
-  const [feedback, setFeedback] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [account, setAccount] = useState(0);
 
-  async function register(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setFeedback("피드를 확인하고 있어요.");
-    try {
-      await subscribeRss(url.trim(), window.localStorage);
-      void mutate(FEED_KEY);
-      void mutate(RSS_SUBSCRIPTIONS_KEY);
-      setUrl("");
-      setFeedback("구독을 등록했어요.");
-    } catch (cause) {
-      setFeedback(
-        cause instanceof Error
-          ? cause.message
-          : "출처를 추가하지 못했어요. RSS 주소를 확인하고 다시 시도해 주세요.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <section className="flex flex-col gap-3">
-      <form onSubmit={register}>
-        <Field>
-          <Label className="block px-1 pt-3 text-sm! font-bold! text-secondary!">
-            RSS 피드 추가
-          </Label>
-          <div className="mt-2 flex gap-2">
-            <Input
-              id="feed-url"
-              type="url"
-              required
-              placeholder="RSS 또는 Atom 링크 붙여넣기"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              className="min-w-0 flex-1"
-            />
-            <Button
-              disabled={busy}
-              type="submit"
-              className="flex-none [--btn-bg:var(--color-secondary)]! [--btn-border:var(--color-secondary)]!"
-            >
-              추가
-            </Button>
+    <div className="flex flex-col gap-4 px-6 pt-2 pb-4">
+      <NavCard
+        href="/subscriptions/catalog"
+        title="카탈로그에서 고르기"
+        description="운영자가 고른 뉴스레터"
+      />
+      <NavCard
+        onClick={() => setImporting(true)}
+        title="직접 가져오기"
+        description="RSS나 Atom 피드 주소로 추가"
+      />
+      <FeedImportSheet open={importing} onClose={() => setImporting(false)} />
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-2xl border border-discard p-4"
+        >
+          <ExclamationTriangleIcon
+            className="size-5 flex-none text-discard"
+            aria-hidden="true"
+          />
+          <div className="flex flex-col gap-1">
+            <p className="text-base/normal font-medium text-discard">
+              구독 목록을 불러오지 못했어요
+            </p>
+            <p className="text-[13px]/[1.45] text-secondary">{error.message}</p>
           </div>
-        </Field>
-        <Text role="status" className="pt-2 text-sm! text-muted! empty:hidden">
-          {feedback}
-        </Text>
-      </form>
-      <section className="flex flex-col gap-3">
-        <Subheading className="flex items-baseline justify-between px-1 pt-3 text-sm! font-bold! text-secondary!">
-          RSS <span>{subscriptions.length}</span>
-        </Subheading>
-        {error && (
-          <Text className="px-1 text-xs! text-red-700!">{error.message}</Text>
-        )}
-        {subscriptions.length === 0 && (
-          <Text className="px-3 py-12 text-center text-muted!">
+        </div>
+      )}
+      <section className="flex flex-col gap-2 pt-2">
+        <h2 className="px-1 text-[13px]/[1.45] font-bold">
+          구독 중인 피드
+          <span className="ml-1 font-normal text-muted">
+            {subscriptions.length}
+          </span>
+        </h2>
+        {subscriptions.length === 0 ? (
+          <p className="px-1 py-8 text-center text-[13px]/[1.45] text-muted">
             등록한 출처가 없어요.
-          </Text>
-        )}
-        {subscriptions.length > 0 && (
-          <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
-            {subscriptions.map(({ id, title }) => (
-              <li key={id} className="flex items-center gap-3 px-4 py-3.5">
-                <Avatar
-                  initials={title.trim().charAt(0)}
-                  className="size-9 bg-stone-200 font-bold text-foreground"
-                />
-                <strong className="block min-w-0 flex-1 truncate text-base text-foreground">
-                  {title}
-                </strong>
+          </p>
+        ) : (
+          <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-line">
+            {subscriptions.map(({ id, title, url }) => (
+              <li key={id} className="flex min-h-12 flex-col px-4 py-2">
+                <span className="text-base/normal font-medium">{title}</span>
+                <span className="truncate text-[13px]/[1.45] text-secondary">
+                  {host(url)}
+                </span>
               </li>
             ))}
           </ul>
         )}
       </section>
-      <AddressSection key={account} />
       <SubscriptionSection key={`subscriptions-${account}`} />
-      <CatalogSection key={`catalog-${account}`} />
+      <AddressSection key={account} />
       <MailSection key={`mail-${account}`} />
       <AccountSection onChange={() => setAccount((n) => n + 1)} />
       <LegalLinks className="pt-4 pb-2" />
-    </section>
+    </div>
   );
 }

@@ -73,22 +73,14 @@ export function SwipeCard({
     }, FLY_MS);
   }
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col rounded-3xl border border-line">
-      <SwipeHint
-        icon={<TrashIcon />}
-        label="버리기"
-        className="justify-end bg-red-500"
-        opacity={offset.x < 0 ? reveal : 0}
-        armed={armed === "discard"}
-        settling={settling}
+    <div className="relative flex min-h-0 flex-1 pb-3">
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-4 bottom-0 h-12 rounded-3xl border border-line bg-accent"
       />
-      <SwipeHint
-        icon={<ArchiveBoxIcon />}
-        label="챙기기"
-        className="justify-start bg-indigo-600"
-        opacity={offset.x > 0 ? reveal : 0}
-        armed={armed === "pick"}
-        settling={settling}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-2 bottom-1.5 h-12 rounded-3xl border border-line bg-card"
       />
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the title link is the keyboard path to the original */}
       <article
@@ -99,48 +91,62 @@ export function SwipeCard({
         style={{
           transform: `translate(${offset.x}px, ${offset.y}px) rotate(${offset.x / 20}deg)`,
         }}
-        className={`relative z-10 flex flex-1 cursor-grab touch-none flex-col overflow-hidden rounded-3xl border border-line bg-card select-none ${
+        className={`relative grid min-h-0 flex-1 cursor-grab touch-none grid-rows-[auto_minmax(0,1fr)_auto] gap-y-4 overflow-hidden rounded-3xl border border-line bg-card p-6 select-none ${
           leaving
             ? "transition-transform duration-200 ease-in motion-reduce:transition-none"
             : offset.x || offset.y
               ? ""
-              : "transition-transform duration-180 motion-reduce:transition-none"
+              : "transition-transform duration-300 ease-out motion-reduce:transition-none"
         }`}
         onClick={() => {
           if (!suppress.current)
             window.open(article.url, "_blank", "noopener,noreferrer");
         }}
       >
-        <div className="flex min-h-0 flex-1 flex-col p-6">
-          <h1 className="mt-3 mb-4 flex-none text-lg/[1.45] font-bold wrap-anywhere">
-            <a
-              href={article.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              draggable={false}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (suppress.current) e.preventDefault();
-              }}
-            >
-              {article.title}
-            </a>
-          </h1>
-          <p className="min-h-0 flex-1 overflow-hidden mask-b-from-70% text-base/[1.45] font-medium wrap-anywhere text-secondary">
-            {article.summary}
-          </p>
-          <div className="mt-auto flex flex-none items-baseline justify-between gap-3 pt-4 text-xs text-muted">
-            {article.ad && <Badge color="amber">광고</Badge>}
-            <span className="min-w-0 flex-1 truncate font-semibold text-secondary">
-              {article.source.title}
-            </span>
-            <time className="flex-none whitespace-nowrap">
-              {article.publishedAt
-                ? new Date(article.publishedAt).toLocaleDateString("ko-KR")
-                : "날짜 정보 없음"}
-            </time>
-          </div>
-        </div>
+        <h2 className="font-serif text-[21px]/[1.4] font-bold tracking-[-0.01em] wrap-anywhere">
+          <a
+            href={article.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            draggable={false}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (suppress.current) e.preventDefault();
+            }}
+          >
+            {article.title}
+          </a>
+        </h2>
+        <p className="min-h-0 overflow-hidden mask-b-from-70% font-serif text-[17px]/[1.65] wrap-anywhere text-secondary">
+          {article.summary}
+        </p>
+        <footer className="flex items-baseline justify-between gap-2 text-[13px]/[1.45] text-muted tabular-nums">
+          {article.ad && <Badge color="amber">광고</Badge>}
+          <span className="min-w-0 flex-1 truncate font-medium text-secondary">
+            {article.source.title}
+          </span>
+          <time className="flex-none whitespace-nowrap">
+            {article.publishedAt
+              ? new Date(article.publishedAt).toLocaleDateString("ko-KR")
+              : "날짜 정보 없음"}
+          </time>
+        </footer>
+        <SwipeHint
+          icon={<ArchiveBoxIcon />}
+          label="챙기기"
+          className="text-pick"
+          rotate={-12}
+          reveal={horizontal && offset.x > 0 ? reveal : 0}
+          settling={settling}
+        />
+        <SwipeHint
+          icon={<TrashIcon />}
+          label="버리기"
+          className="text-discard"
+          rotate={12}
+          reveal={horizontal && offset.x < 0 ? reveal : 0}
+          settling={settling}
+        />
       </article>
     </div>
   );
