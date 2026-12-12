@@ -17,6 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Articles {
 
+	private static final String INSERT_RECEIVED_RSS_ENTRIES = """
+			insert into user_article_states (user_id, article_id, url_hash, sort_at)
+			select :recipient, a.id, a.url_hash, coalesce(a.published_at, s.captured_at)
+			from rss_snapshots s join article_occurrences o on o.snapshot_id = s.id
+			join articles a on a.id = o.article_id
+			""";
+
 	private final JdbcClient jdbc;
 
 	Articles(JdbcClient jdbc) {
@@ -69,29 +76,35 @@ public class Articles {
 		}
 	}
 
-	/** Delivers selected entries from this snapshot to an active subscriber and preserves existing article states. */
+	/** Delivers selected entries while the caller holds the recipient's active subscription lock. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void deliverRssEntries(UUID recipient, UUID snapshot, List<String> keys) {
 		if (keys.isEmpty()) {
 			return;
 		}
-		jdbc.sql("""
-				with active as (
-				    select s.id, s.captured_at
-				    from rss_snapshots s join rss_subscriptions sub on sub.feed_id = s.feed_id
-				    where s.id = :snapshot and sub.user_id = :recipient and sub.unsubscribed_at is null
-				    for update of sub
-				)
-				insert into user_article_states (user_id, article_id, url_hash, sort_at)
-				select :recipient, a.id, a.url_hash, coalesce(a.published_at, active.captured_at)
-				from active join article_occurrences o on o.snapshot_id = active.id
-				join articles a on a.id = o.article_id
-				where o.article_key in (:keys)
+		jdbc.sql(INSERT_RECEIVED_RSS_ENTRIES + """
+				where s.id = :snapshot and o.article_key in (:keys)
 				on conflict do nothing
 				""")
 			.param("recipient", recipient)
 			.param("snapshot", snapshot)
 			.param("keys", keys)
+			.update();
+	}
+
+	/** Delivers entries first observed after a subscription started. The caller holds the subscription lock. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void deliverNewRssEntries(UUID recipient, UUID snapshot, Instant subscribedAt) {
+		jdbc.sql(INSERT_RECEIVED_RSS_ENTRIES + """
+				where s.id = :snapshot and not exists (
+				    select 1 from article_occurrences earlier
+				    where earlier.article_id = a.id and earlier.observed_at <= :subscribedAt
+				)
+				on conflict do nothing
+				""")
+			.param("recipient", recipient)
+			.param("snapshot", snapshot)
+			.param("subscribedAt", Timestamp.from(subscribedAt))
 			.update();
 	}
 

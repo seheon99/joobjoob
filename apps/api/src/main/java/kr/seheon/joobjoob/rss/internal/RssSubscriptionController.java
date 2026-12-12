@@ -1,8 +1,5 @@
 package kr.seheon.joobjoob.rss.internal;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -44,7 +41,7 @@ class RssSubscriptionController {
 	record RssSubscription(UUID id, String url, String title) {
 	}
 
-	private final FeedDownloader downloader;
+	private final RssSnapshots snapshots;
 
 	private final Articles articles;
 
@@ -52,9 +49,9 @@ class RssSubscriptionController {
 
 	private final TransactionTemplate transaction;
 
-	RssSubscriptionController(FeedDownloader downloader, Articles articles, JdbcClient jdbc,
+	RssSubscriptionController(RssSnapshots snapshots, Articles articles, JdbcClient jdbc,
 			TransactionTemplate transaction) {
-		this.downloader = downloader;
+		this.snapshots = snapshots;
 		this.articles = articles;
 		this.jdbc = jdbc;
 		this.transaction = transaction;
@@ -90,14 +87,14 @@ class RssSubscriptionController {
 		if (subscribedTitle.isPresent()) {
 			return new Preview(url, subscribedTitle.get(), 0, List.of(), true);
 		}
-		FetchedFeed fetched = fetch(url);
+		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		int maxDays = oldestAge(parsed.articles(), fetched.at());
+		int maxDays = oldestAge(parsed.articles(), fetched.capturedAt());
 		List<Integer> ages = existing
 			.map(feed -> availableArticles(user, feed.id(), parsed.articles()))
 			.orElse(parsed.articles())
 			.stream()
-			.map(article -> age(article, fetched.at(), maxDays))
+			.map(article -> age(article, fetched.capturedAt(), maxDays))
 			.toList();
 		return new Preview(url, parsed.title(), maxDays, ages, false);
 	}
@@ -119,10 +116,9 @@ class RssSubscriptionController {
 		if (days < 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 기간은 0일 이상이어야 해요.");
 		}
-		FetchedFeed fetched = fetch(url);
-		FeedDownloader.Download download = fetched.download();
+		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		Instant fetchedAt = fetched.at();
+		Instant fetchedAt = fetched.capturedAt();
 		transaction.executeWithoutResult(status -> {
 			Feed feed = findFeed(user, url, true).orElseGet(() -> jdbc.sql("""
 					insert into rss_feeds (owner_id, title, site_url, feed_url) values (:user, :title, :site, :url)
@@ -152,20 +148,7 @@ class RssSubscriptionController {
 				.filter(article -> age(article, fetchedAt, maxDays) <= days)
 				.toList();
 			checkExpectedCount(request, imported.size());
-			jdbc.sql("""
-					update rss_feeds set last_checked_at = now(), last_successful_fetch_at = now() where id = ?
-					""")
-				.param(feed.id())
-				.update();
-			UUID snapshot = jdbc.sql("""
-					insert into rss_snapshots (feed_id, captured_at, content_hash, content_size, etag, last_modified)
-					values (?, ?, ?, ?, ?, ?) returning id
-					""")
-				.params(feed.id(), Timestamp.from(fetchedAt), sha256(download.body()), download.body().length, download.etag(),
-						download.lastModified())
-				.query(UUID.class)
-				.single();
-			articles.ingestRssSnapshot(snapshot, parsed.articles());
+			UUID snapshot = snapshots.ingest(feed.id(), fetched);
 			articles.deliverRssEntries(user, snapshot, imported.stream().map(NewArticle::key).toList());
 		});
 		return Map.of("url", url, "title", parsed.title());
@@ -182,14 +165,6 @@ class RssSubscriptionController {
 			.param("user", user)
 			.query(Feed.class)
 			.optional();
-	}
-
-	private record FetchedFeed(FeedDownloader.Download download, FeedParser.ParsedFeed parsed, Instant at) {
-	}
-
-	private FetchedFeed fetch(String url) {
-		FeedDownloader.Download download = downloader.download(url);
-		return new FetchedFeed(download, FeedParser.parse(download.body(), download.url()), Instant.now());
 	}
 
 	private static void checkExpectedCount(SubscribeRequest request, int count) {
@@ -223,15 +198,6 @@ class RssSubscriptionController {
 		}
 		long seconds = Duration.between(article.publishedAt(), fetchedAt).getSeconds();
 		return (int) Math.clamp(Math.ceilDiv(seconds, 86_400), 1, Integer.MAX_VALUE);
-	}
-
-	private static byte[] sha256(byte[] value) {
-		try {
-			return MessageDigest.getInstance("SHA-256").digest(value);
-		}
-		catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
 	}
 
 }
