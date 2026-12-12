@@ -1,6 +1,5 @@
 @import "tailwindcss";
-
-@custom-variant dark (&:where(.dark, .dark *));
+@import "./tokens.css";
 
 @font-face {
   font-family: "Maru Buri";
@@ -12,37 +11,42 @@
 
 @font-face {
   font-family: "Maru Buri";
-  src: url("/fonts/maru-buri-semibold.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Maru Buri";
   src: url("/fonts/maru-buri-bold.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
   font-display: swap;
 }
 
-@theme {
-  --font-sans: "Maru Buri", serif;
-  --color-background: #f6f4eb;
-  --color-card: #fffdf7;
-  --color-line: #dcddd0;
-  --color-foreground: #182b35;
-  --color-secondary: #46534b;
-  --color-muted: #647168;
-  --color-accent: #eeeee5;
+@font-face {
+  font-family: "Spoqa Han Sans Neo";
+  src: url("/fonts/SpoqaHanSansNeo-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Spoqa Han Sans Neo";
+  src: url("/fonts/SpoqaHanSansNeo-Medium.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Spoqa Han Sans Neo";
+  src: url("/fonts/SpoqaHanSansNeo-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
 }
 
 @layer base {
   body {
-    @apply overflow-hidden bg-background text-foreground font-sans;
+    @apply overflow-hidden bg-canvas text-ink font-sans break-keep wrap-break-word;
   }
 
   :where(a, button, input):focus-visible {
-    @apply outline-2 outline-offset-3 outline-secondary;
+    @apply outline-2 outline-offset-3 outline-primary;
   }
 }

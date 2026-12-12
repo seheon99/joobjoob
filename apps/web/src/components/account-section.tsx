@@ -135,7 +135,7 @@ export function AccountSection({
   if (linked === null) return null;
   return (
     <section className="flex flex-col gap-3">
-      <Subheading className="px-1 pt-3 text-sm! font-bold! text-secondary!">
+      <Subheading className="px-1 pt-3 text-sm! font-bold! text-ink-secondary!">
         계정
       </Subheading>
       {linked ? (
@@ -187,7 +187,7 @@ export function AccountSection({
       <Button plain onClick={confirmWithdrawal}>
         {linked ? "회원 탈퇴" : "내 데이터 삭제"}
       </Button>
-      <Text role="status" className="text-sm! text-muted! empty:hidden">
+      <Text role="status" className="text-sm! text-ink-muted! empty:hidden">
         {feedback}
       </Text>
     </section>

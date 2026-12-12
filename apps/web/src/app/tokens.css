@@ -1,0 +1,110 @@
+/* Joobjoob design tokens (tokens.json in the claude.ai design). Light at :root, dark by the system setting. */
+:root {
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --fill: #f3f4f6;
+  --hairline: #d1d5db;
+  --divider: #e5e7eb;
+  --ink: #111827;
+  --ink-secondary: #4b5563;
+  --ink-muted: #5b6474;
+  --primary: #1e3a5f;
+  --primary-soft: #e8eef6;
+  --on-primary: #ffffff;
+  --negative: #b91c1c;
+  --warning: #b45309;
+  --positive: #047857;
+  --swipe-discard: var(--negative);
+  --swipe-pick: var(--positive);
+  --on-decision: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0b0f17;
+    --surface: #111827;
+    --fill: #1f2937;
+    --hairline: #374151;
+    --divider: #1f2937;
+    --ink: #f3f4f6;
+    --ink-secondary: #d1d5db;
+    --ink-muted: #9ca3af;
+    --primary: #9db8dc;
+    --primary-soft: #1a2a40;
+    --on-primary: #0b0f17;
+    --negative: #f87171;
+    --warning: #fb923c;
+    --positive: #34d399;
+    --on-decision: #0b0f17;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-fill: var(--fill);
+  --color-hairline: var(--hairline);
+  --color-divider: var(--divider);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
+  --color-positive: var(--positive);
+  --color-swipe-discard: var(--swipe-discard);
+  --color-swipe-pick: var(--swipe-pick);
+  --color-on-decision: var(--on-decision);
+}
+
+@theme {
+  --font-sans:
+    "Spoqa Han Sans Neo", system-ui, -apple-system, "Apple SD Gothic Neo",
+    sans-serif;
+  --font-content: "Maru Buri", ui-serif, serif;
+
+  --text-c-title: 21px;
+  --text-c-title--line-height: 1.4;
+  --text-c-title--font-weight: 700;
+  --text-c-title--letter-spacing: -0.01em;
+  --text-c-body: 17px;
+  --text-c-body--line-height: 1.65;
+  --text-u-title: 24px;
+  --text-u-title--line-height: 1.3;
+  --text-u-title--font-weight: 700;
+  --text-u-title--letter-spacing: -0.02em;
+  --text-u-heading: 20px;
+  --text-u-heading--line-height: 1.4;
+  --text-u-heading--font-weight: 700;
+  --text-u-body: 16px;
+  --text-u-body--line-height: 1.5;
+  --text-u-label: 16px;
+  --text-u-label--line-height: 1.35;
+  --text-u-label--font-weight: 500;
+  --text-u-small: 13px;
+  --text-u-small--line-height: 1.45;
+
+  /* The default 4px --spacing already gives space-1 … space-16 as 1 … 16. */
+  --spacing-gutter: 24px;
+  --spacing-gutter-narrow: 16px;
+  --spacing-target-min: 44px;
+  --spacing-control: 48px;
+  --spacing-control-lg: 56px;
+  --spacing-control-compact: 40px;
+  --spacing-decision: 56px;
+  --spacing-decision-min: 48px;
+  --spacing-icon-sm: 16px;
+  --spacing-icon-md: 20px;
+  --spacing-icon-lg: 24px;
+  --spacing-icon-xl: 32px;
+  --container-app: 420px;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-tile: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-full: 9999px;
+}

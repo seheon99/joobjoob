@@ -11,6 +11,7 @@ import { createElement } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, test, vi } from "vitest";
 import { TOKEN_KEY } from "@/lib/api/stored-token";
+import Catalog from "./catalog/page";
 import Subscriptions from "./page";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/subscriptions" }));
@@ -44,6 +45,7 @@ test("readers choose how much recommended RSS history to import and can unsubscr
     "fetch",
     vi.fn(async (path: string, init?: RequestInit) => {
       if (path === "/v1/rss-catalog") return Response.json({ feeds: [source] });
+      if (path === "/v1/newsletters") return Response.json({ newsletters: [] });
       if (path === "/v1/rss-subscriptions/preview") {
         return Response.json({
           ...source,
@@ -70,7 +72,7 @@ test("readers choose how much recommended RSS history to import and can unsubscr
     createElement(
       SWRConfig,
       { value: { provider: () => new Map(), shouldRetryOnError: false } },
-      createElement(Subscriptions),
+      createElement(Catalog),
     ),
   );
 
@@ -78,30 +80,41 @@ test("readers choose how much recommended RSS history to import and can unsubscr
     await screen.findByRole("button", { name: "Example RSS 구독 설정" }),
   );
   const lookback = await screen.findByRole("slider", {
-    name: "과거 소식 가져올 기간",
+    name: "가져올 이전 소식",
   });
   assert.equal((lookback as HTMLInputElement).value, "0");
-  assert.ok(screen.getByText("가져올 소식 0개"));
+  assert.ok(screen.getByRole("button", { name: "구독하기" }));
   assert.deepEqual(requests, []);
 
-  fireEvent.input(lookback, { target: { value: "2" } });
-  assert.equal(screen.queryByText("가져올 소식 1개") !== null, true);
+  fireEvent.change(lookback, { target: { value: "2" } });
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "구독하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "1개 받고 구독하기" }));
+  });
+  await screen.findByText("1개의 소식이 추가되었어요!");
+  await act(async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "뒤로가기" }));
   });
   await act(async () => {
     fireEvent.click(
-      screen.getByRole("button", { name: "Example RSS 구독 해지" }),
+      await screen.findByRole("button", { name: "Example RSS 구독 해지" }),
     );
   });
-  assert.equal(
-    screen.queryByRole("button", { name: "Example RSS 구독 해지" }) === null,
-    true,
-  );
   fireEvent.click(
-    screen.getByRole("button", { name: "Example RSS 구독 설정" }),
+    await screen.findByRole("button", { name: "Example RSS 구독 설정" }),
   );
-  fireEvent.click(await screen.findByRole("button", { name: "구독하기" }));
+  // The sheet from the first subscription finishes closing before this one opens.
+  const subscribe = await screen.findByRole(
+    "button",
+    { name: "구독하기" },
+    { timeout: 3000 },
+  );
+  await act(async () => {
+    fireEvent.click(subscribe);
+  });
+  await screen.findByText("구독을 시작했어요!");
+  await act(async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "뒤로가기" }));
+  });
   await screen.findByRole("button", { name: "Example RSS 구독 해지" });
 
   assert.deepEqual(requests, [

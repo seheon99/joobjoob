@@ -1,12 +1,9 @@
 "use client";
-import { type FormEvent, useEffect, useState } from "react";
-import { Button } from "@/components/base/button";
-import { Field, Label } from "@/components/base/fieldset";
-import { Subheading } from "@/components/base/heading";
-import { Input } from "@/components/base/input";
-import { Text } from "@/components/base/text";
+import { useEffect, useState } from "react";
+import { Link } from "@/components/base/link";
 import { STATE_LABEL } from "@/components/catalog-section";
-import { createNewsletterRequest } from "@/lib/api/create-newsletter-request";
+import { ListRow } from "@/components/list/list-row";
+import { SourceMark } from "@/components/list/source-mark";
 import { getSubscriptions } from "@/lib/api/get-subscriptions";
 import { markUnsubscribed } from "@/lib/api/mark-unsubscribed";
 import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
@@ -23,12 +20,11 @@ const REQUEST_LABEL: Record<NewsletterRequest["status"], string> = {
   DECLINED: "추가하지 않음",
 };
 
-/** The subscription list (state, latest letter date, actions) with the user's newsletter requests and a form to add one. */
+/** The newsletter subscription list (state, latest letter date, actions) with the user's newsletter requests. */
 export function SubscriptionSection() {
   const [items, setItems] = useState<SubscriptionListItem[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
-  const [nameOrUrl, setNameOrUrl] = useState("");
 
   function reload() {
     getSubscriptions(window.localStorage)
@@ -66,123 +62,99 @@ export function SubscriptionSection() {
     );
   }
 
-  async function request(event: FormEvent) {
-    event.preventDefault();
-    const sent = await run("request", () =>
-      createNewsletterRequest(nameOrUrl.trim(), window.localStorage),
-    );
-    if (sent) {
-      setNameOrUrl("");
-      setFeedback("요청을 보냈어요.");
-    }
-  }
-
+  const smallButton =
+    "flex min-h-10 flex-none cursor-pointer items-center rounded-sm bg-fill px-3 text-u-small font-medium text-ink-secondary disabled:opacity-50";
   return (
-    <section aria-label="내 구독" className="flex flex-col gap-3">
+    <section aria-label="내 구독" className="flex flex-col gap-2 empty:hidden">
       {items.length > 0 && (
         <>
-          <Subheading className="px-1 pt-3 text-sm! font-bold! text-secondary!">
-            내 구독{" "}
-            <span className="font-medium text-muted">{items.length}</span>
-          </Subheading>
-          <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
+          <h2 className="text-u-small font-bold">
+            구독 중인 뉴스레터
+            <span className="ml-1 font-normal text-ink-muted">
+              {items.length}
+            </span>
+          </h2>
+          <ul className="-mx-6">
             {items.map((item) =>
               item.kind === "REQUEST" ? (
-                <li
+                <ListRow
                   key={item.id}
-                  className="flex items-center gap-3 px-4 py-3.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <strong className="block truncate text-base text-foreground">
-                      {item.nameOrUrl}
-                    </strong>
-                    <Text className="text-xs! text-muted!">
+                  mark={<SourceMark name={item.nameOrUrl} />}
+                  title={item.nameOrUrl}
+                  description={
+                    <>
                       {REQUEST_LABEL[item.status]}
                       {item.reason && ` · ${item.reason}`}
-                    </Text>
-                  </div>
-                  {item.status === "ADDED" && item.newsletterId && (
-                    <Button
-                      plain
-                      className="flex-none"
-                      href={`#newsletter-${item.newsletterId}`}
-                    >
-                      {item.name ?? "카탈로그"}에서 보기
-                    </Button>
-                  )}
-                </li>
+                    </>
+                  }
+                  trailing={
+                    item.status === "ADDED" &&
+                    item.newsletterId && (
+                      <Link
+                        className={smallButton}
+                        href={`/subscriptions/catalog#newsletter-${item.newsletterId}`}
+                      >
+                        카탈로그에서 보기
+                      </Link>
+                    )
+                  }
+                />
               ) : (
-                <li
+                <ListRow
                   key={item.newsletterId}
-                  className="flex items-center gap-3 px-4 py-3.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <strong className="block truncate text-base text-foreground">
+                  mark={<SourceMark name={item.name} />}
+                  title={
+                    <span className="flex min-w-0 items-center gap-2">
                       {item.name}
-                    </strong>
-                    <Text className="text-xs! text-muted!">
+                      {item.actions.includes("RETRY") && (
+                        <span className="flex-none rounded-xs bg-negative/10 px-1.5 text-u-small font-medium text-negative">
+                          오류
+                        </span>
+                      )}
+                    </span>
+                  }
+                  description={
+                    <>
                       {STATE_LABEL[item.state]}
                       {item.latestLetterAt &&
                         ` · 최근 레터 ${formatDate(item.latestLetterAt)}`}
                       {item.lastError && ` · ${item.lastError}`}
-                    </Text>
-                  </div>
-                  {item.actions.includes("RETRY") && (
-                    <Button
-                      outline
-                      className="flex-none"
-                      disabled={busy !== null}
-                      onClick={() => retry(item)}
-                    >
-                      다시 시도
-                    </Button>
-                  )}
-                  {item.actions.includes("UNSUBSCRIBE") &&
-                    item.unsubscribeUrl && (
-                      <Button
-                        plain
-                        className="flex-none"
-                        href={item.unsubscribeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => unsubscribed(item)}
+                    </>
+                  }
+                  trailing={
+                    item.actions.includes("RETRY") ? (
+                      <button
+                        type="button"
+                        className={smallButton}
+                        disabled={busy !== null}
+                        onClick={() => retry(item)}
                       >
-                        구독 해지
-                      </Button>
-                    )}
-                </li>
+                        다시 시도
+                      </button>
+                    ) : (
+                      item.actions.includes("UNSUBSCRIBE") &&
+                      item.unsubscribeUrl && (
+                        <a
+                          className={smallButton}
+                          href={item.unsubscribeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => unsubscribed(item)}
+                        >
+                          구독 해지
+                        </a>
+                      )
+                    )
+                  }
+                />
               ),
             )}
           </ul>
         </>
       )}
-      <form onSubmit={request}>
-        <Field>
-          <Label className="block px-1 pt-3 text-sm! font-bold! text-secondary!">
-            뉴스레터 요청
-          </Label>
-          <div className="mt-2 flex gap-2">
-            <Input
-              required
-              maxLength={500}
-              placeholder="카탈로그에 없는 뉴스레터 이름이나 주소"
-              value={nameOrUrl}
-              onChange={(e) => setNameOrUrl(e.target.value)}
-              className="min-w-0 flex-1"
-            />
-            <Button
-              disabled={busy !== null}
-              type="submit"
-              className="flex-none [--btn-bg:var(--color-secondary)]! [--btn-border:var(--color-secondary)]!"
-            >
-              요청
-            </Button>
-          </div>
-        </Field>
-      </form>
-      <Text role="status" className="px-1 text-sm! text-muted! empty:hidden">
+      <p role="status" className="text-u-small text-ink-muted empty:hidden">
         {feedback}
-      </Text>
+      </p>
     </section>
   );
 }

@@ -90,7 +90,7 @@ export function AddressSection() {
   if (state === null) return null;
   return (
     <section className="flex flex-col gap-3">
-      <Subheading className="px-1 pt-3 text-sm! font-bold! text-secondary!">
+      <Subheading className="px-1 pt-3 text-sm! font-bold! text-ink-secondary!">
         뉴스레터 주소
       </Subheading>
       {state.kind === "guest" && (
@@ -150,7 +150,7 @@ export function AddressSection() {
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
               </Field>
-              <Text className="px-1 text-sm! text-muted!">
+              <Text className="px-1 text-sm! text-ink-muted!">
                 주소는 한 번 만들면 바꿀 수 없어요.
               </Text>
               <Button disabled={busy || !back} onClick={issue}>
@@ -201,7 +201,7 @@ export function AddressSection() {
           </form>
         </>
       )}
-      <Text role="status" className="text-sm! text-muted! empty:hidden">
+      <Text role="status" className="text-sm! text-ink-muted! empty:hidden">
         {feedback}
       </Text>
     </section>
