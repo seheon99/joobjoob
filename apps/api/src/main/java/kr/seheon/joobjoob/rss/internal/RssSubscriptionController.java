@@ -89,12 +89,12 @@ class RssSubscriptionController {
 		}
 		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		int maxDays = oldestAge(parsed.articles(), fetched.at());
+		int maxDays = oldestAge(parsed.articles(), fetched.capturedAt());
 		List<Integer> ages = existing
 			.map(feed -> availableArticles(user, feed.id(), parsed.articles()))
 			.orElse(parsed.articles())
 			.stream()
-			.map(article -> age(article, fetched.at(), maxDays))
+			.map(article -> age(article, fetched.capturedAt(), maxDays))
 			.toList();
 		return new Preview(url, parsed.title(), maxDays, ages, false);
 	}
@@ -118,7 +118,7 @@ class RssSubscriptionController {
 		}
 		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		Instant fetchedAt = fetched.at();
+		Instant fetchedAt = fetched.capturedAt();
 		transaction.executeWithoutResult(status -> {
 			Feed feed = findFeed(user, url, true).orElseGet(() -> jdbc.sql("""
 					insert into rss_feeds (owner_id, title, site_url, feed_url) values (:user, :title, :site, :url)

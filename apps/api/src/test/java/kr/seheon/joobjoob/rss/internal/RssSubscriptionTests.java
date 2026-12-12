@@ -45,7 +45,7 @@ class RssSubscriptionTests {
 			</channel></rss>
 			""";
 
-	private static final AtomicReference<String> PERIODIC = new AtomicReference<>(RSS);
+	private static final AtomicReference<StubResponse> PERIODIC = new AtomicReference<>(StubResponse.ok(RSS));
 
 	private static final AtomicInteger PERIODIC_REQUESTS = new AtomicInteger();
 
@@ -87,7 +87,7 @@ class RssSubscriptionTests {
 		jdbc.update("update user_article_states set read_at = now() where article_id = ? and state = 'picked'",
 				UUID.fromString(picked.toString()));
 
-		PERIODIC.set(withArticle("Fresh"));
+		PERIODIC.set(StubResponse.ok(withArticle("Fresh")));
 		collection.run();
 		assertThat(feed(first)).extracting(a -> a.get("title")).containsExactly("Fresh", "Older");
 		assertThat(feed(second)).extracting(a -> a.get("title")).containsExactly("Fresh");
@@ -98,9 +98,9 @@ class RssSubscriptionTests {
 		assertThat(feed(second)).isEqualTo(received);
 		assertThat(feed(first)).extracting(a -> a.get("title")).containsExactly("Fresh", "Older");
 
-		PERIODIC.set("<html>unavailable</html>");
+		PERIODIC.set(StubResponse.ok("<html>unavailable</html>"));
 		collection.run();
-		PERIODIC.set("unsafe redirect");
+		PERIODIC.set(StubResponse.redirect("http://internal.test/feed.xml"));
 		collection.run();
 		assertThat(feed(second)).isEqualTo(received);
 		var library = client().get()
@@ -112,7 +112,7 @@ class RssSubscriptionTests {
 
 		Object feedId = rssSubscriptions(first).getFirst().get("id");
 		unsubscribe(first, feedId);
-		PERIODIC.set(withArticle("Later"));
+		PERIODIC.set(StubResponse.ok(withArticle("Later")));
 		collection.run();
 		assertThat(feed(first)).isEmpty();
 		assertThat(feed(second)).extracting(a -> a.get("title")).containsExactly("Later", "Fresh");
@@ -121,9 +121,9 @@ class RssSubscriptionTests {
 		collection.run();
 		assertThat(feed(first)).extracting(a -> a.get("title")).containsExactly("Fresh", "Older");
 
-		PERIODIC.set(withArticle("Transient"));
+		PERIODIC.set(StubResponse.ok(withArticle("Transient")));
 		subscribe(outsider, url, 0);
-		PERIODIC.set(RSS);
+		PERIODIC.set(StubResponse.ok(RSS));
 		collection.run();
 		assertThat(feed(second)).extracting(a -> a.get("title")).containsExactly("Transient", "Later", "Fresh");
 		assertThat(feed(outsider)).isEmpty();
@@ -410,30 +410,22 @@ class RssSubscriptionTests {
 		try {
 			HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 			server.createContext("/", exchange -> {
-				String path = exchange.getRequestURI().getPath();
-				if (path.equals("/periodic.xml")) {
-					PERIODIC_REQUESTS.incrementAndGet();
-				}
-				String location = switch (path) {
-					case "/moved" -> "/feed.xml";
-					case "/to-literal" -> "http://127.0.0.1/feed.xml";
-					case "/to-internal" -> "http://internal.test/feed.xml";
-					case "/periodic.xml" -> PERIODIC.get().equals("unsafe redirect")
-							? "http://internal.test/feed.xml" : null;
-					default -> null;
+				StubResponse response = switch (exchange.getRequestURI().getPath()) {
+					case "/moved" -> StubResponse.redirect("/feed.xml");
+					case "/to-literal" -> StubResponse.redirect("http://127.0.0.1/feed.xml");
+					case "/to-internal" -> StubResponse.redirect("http://internal.test/feed.xml");
+					case "/feed.xml", "/catalog.xml", "/visibility.xml" -> StubResponse.ok(RSS);
+					case "/periodic.xml" -> {
+						PERIODIC_REQUESTS.incrementAndGet();
+						yield PERIODIC.get();
+					}
+					case "/recommended.xml" -> StubResponse.ok(RSS.replace("Tue, 02 Jun", "Thu, 04 Jun"));
+					case "/not-a-feed" -> StubResponse.ok("<html><body>hello</body></html>");
+					default -> new StubResponse(404, Map.of(), "");
 				};
-				byte[] body = switch (path) {
-					case "/feed.xml", "/catalog.xml", "/visibility.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
-					case "/periodic.xml" -> PERIODIC.get().getBytes(StandardCharsets.UTF_8);
-					case "/recommended.xml" -> RSS.replace("Tue, 02 Jun", "Thu, 04 Jun").getBytes(StandardCharsets.UTF_8);
-					case "/not-a-feed" -> "<html><body>hello</body></html>".getBytes(StandardCharsets.UTF_8);
-					default -> new byte[0];
-				};
-				if (location != null) {
-					exchange.getResponseHeaders().add("Location", location);
-				}
-				int status = location != null ? 302 : body.length > 0 ? 200 : 404;
-				exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
+				response.headers().forEach(exchange.getResponseHeaders()::add);
+				byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
+				exchange.sendResponseHeaders(response.status(), body.length == 0 ? -1 : body.length);
 				exchange.getResponseBody().write(body);
 				exchange.close();
 			});
@@ -443,6 +435,18 @@ class RssSubscriptionTests {
 		catch (IOException e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	private record StubResponse(int status, Map<String, String> headers, String body) {
+
+		static StubResponse ok(String body) {
+			return new StubResponse(200, Map.of(), body);
+		}
+
+		static StubResponse redirect(String location) {
+			return new StubResponse(302, Map.of("Location", location), "");
+		}
+
 	}
 
 	/** Routes feed.test to the loopback stub; every other host goes through the real public-address check. */

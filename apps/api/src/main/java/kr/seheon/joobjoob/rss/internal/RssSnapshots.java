@@ -12,7 +12,10 @@ import org.springframework.stereotype.Component;
 @Component
 class RssSnapshots {
 
-	record FetchedFeed(FeedDownloader.Download download, FeedParser.ParsedFeed parsed, Instant at) {
+	record FetchedFeed(FeedDownloader.Download download, FeedParser.ParsedFeed parsed, Instant capturedAt) {
+	}
+
+	private record ActiveSubscription(UUID userId, Timestamp subscribedAt) {
 	}
 
 	private final FeedDownloader downloader;
@@ -42,12 +45,21 @@ class RssSnapshots {
 				insert into rss_snapshots (feed_id, captured_at, content_hash, content_size, etag, last_modified)
 				values (?, ?, ?, ?, ?, ?) returning id
 				""")
-			.params(feed, Timestamp.from(fetched.at()), sha256(download.body()), download.body().length, download.etag(),
+			.params(feed, Timestamp.from(fetched.capturedAt()), sha256(download.body()), download.body().length, download.etag(),
 					download.lastModified())
 			.query(UUID.class)
 			.single();
 		articles.ingestRssSnapshot(snapshot, fetched.parsed().articles());
-		articles.deliverNewRssEntries(snapshot);
+		var subscriptions = jdbc.sql("""
+				select user_id, subscribed_at from rss_subscriptions
+				where feed_id = ? and unsubscribed_at is null
+				order by user_id
+				for update
+				""").param(feed).query(ActiveSubscription.class).list();
+		// Registration and its first observations share a transaction timestamp. Lookback handles those entries.
+		for (ActiveSubscription subscription : subscriptions) {
+			articles.deliverNewRssEntries(subscription.userId(), snapshot, subscription.subscribedAt().toInstant());
+		}
 		return snapshot;
 	}
 
