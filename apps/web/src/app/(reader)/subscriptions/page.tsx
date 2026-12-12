@@ -90,6 +90,13 @@ export default function Subscriptions() {
     }
   }
 
+  async function refreshRss() {
+    await Promise.all([
+      mutate(RSS_SUBSCRIPTIONS_KEY),
+      mutate((key) => Array.isArray(key) && key[0] === FEED_KEY),
+    ]);
+  }
+
   async function register() {
     if (!preview) return;
     setBusy(true);
@@ -99,8 +106,7 @@ export default function Subscriptions() {
         lookbackDays: days,
         expectedCount: count,
       });
-      void mutate(FEED_KEY);
-      await mutate(RSS_SUBSCRIPTIONS_KEY);
+      await refreshRss();
       setPreview(null);
       setUrl("");
       setFeedback("구독을 등록했어요.");
@@ -118,7 +124,7 @@ export default function Subscriptions() {
     setFeedback("");
     try {
       await unsubscribeRss(id, window.localStorage);
-      await mutate(RSS_SUBSCRIPTIONS_KEY);
+      await refreshRss();
       setFeedback("구독을 해지했어요.");
     } catch (cause) {
       setFeedback(

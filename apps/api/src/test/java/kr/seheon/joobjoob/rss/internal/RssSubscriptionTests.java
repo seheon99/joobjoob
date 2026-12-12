@@ -72,7 +72,7 @@ class RssSubscriptionTests {
 			.containsExactly("http://feed.test/newer", "https://example.org/older");
 		assertThat(articles.get(1)).containsEntry("summary", "Old news")
 			.containsEntry("publishedAt", "2026-06-01T09:00:00Z")
-			.containsEntry("source", Map.of("kind", "rss", "title", "Stub & Feed"));
+			.containsEntry("source", Map.of("kind", "rss", "title", "Stub & Feed", "feedId", rssSubscriptions(reader).getFirst().get("id")));
 		assertThat(feed(other)).isEmpty();
 
 		subscribe(reader, "http://feed.test/feed.xml");
@@ -95,6 +95,11 @@ class RssSubscriptionTests {
 		String first = issueToken();
 		String second = issueToken();
 
+		subscribe(first, "http://feed.test/catalog.xml", 0);
+		assertThat(feed(first)).isEmpty();
+		assertThat(sharedArticles()).isEqualTo(shared + 2);
+		unsubscribe(first, rssSubscriptions(first).getFirst().get("id"));
+
 		subscribe(first, "http://feed.test/catalog.xml");
 		subscribe(second, "http://feed.test/catalog.xml");
 		subscribe(second, "http://feed.test/catalog.xml");
@@ -102,6 +107,28 @@ class RssSubscriptionTests {
 		assertThat(feed(first)).hasSize(2);
 		assertThat(feed(second)).hasSize(2);
 		assertThat(sharedArticles()).isEqualTo(shared + 2);
+	}
+
+	@Test
+	void unsubscribingHidesOnlyTheReadersReceivedArticlesUntilTheyResubscribe() {
+		String url = "http://feed.test/visibility.xml";
+		jdbc.update("insert into rss_feeds (title, feed_url) values ('Visibility', ?)", url);
+		String reader = issueToken();
+		String other = issueToken();
+		subscribe(reader, url);
+		subscribe(other, url);
+		subscribe(reader, "http://feed.test/feed.xml");
+
+		Object feedId = rssSubscriptions(other).getFirst().get("id");
+		List<Map<String, Object>> shared = feed(other);
+		assertThat(feed(reader)).containsAll(shared);
+		unsubscribe(reader, feedId);
+
+		assertThat(feed(reader)).hasSize(2).doesNotContainAnyElementsOf(shared);
+		assertThat(feed(other)).isEqualTo(shared);
+
+		subscribe(reader, url, 0);
+		assertThat(feed(reader)).hasSize(4).containsAll(shared);
 	}
 
 	@Test
@@ -191,7 +218,12 @@ class RssSubscriptionTests {
 	}
 
 	private Integer sharedArticles() {
-		return jdbc.queryForObject("select count(*) from articles where owner_id is null", Integer.class);
+		return jdbc.queryForObject("""
+				select count(distinct o.article_id) from article_occurrences o
+				join rss_snapshots s on s.id = o.snapshot_id
+				join rss_feeds f on f.id = s.feed_id
+				where f.feed_url = 'http://feed.test/catalog.xml'
+				""", Integer.class);
 	}
 
 	@Test
@@ -303,7 +335,7 @@ class RssSubscriptionTests {
 					default -> null;
 				};
 				byte[] body = switch (path) {
-					case "/feed.xml", "/catalog.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
+					case "/feed.xml", "/catalog.xml", "/visibility.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
 					case "/recommended.xml" -> RSS.replace("Tue, 02 Jun", "Thu, 04 Jun").getBytes(StandardCharsets.UTF_8);
 					case "/not-a-feed" -> "<html><body>hello</body></html>".getBytes(StandardCharsets.UTF_8);
 					default -> new byte[0];

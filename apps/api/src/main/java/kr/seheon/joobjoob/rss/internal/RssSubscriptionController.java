@@ -2,6 +2,7 @@ package kr.seheon.joobjoob.rss.internal;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -36,7 +37,7 @@ class RssSubscriptionController {
 	record Preview(String url, String title, int maxLookbackDays, List<Integer> articleAges, boolean subscribed) {
 	}
 
-	private record Feed(UUID id, UUID ownerId) {
+	private record Feed(UUID id) {
 	}
 
 	/** One of the caller's RSS subscriptions; {@code id} is the feed's. */
@@ -126,7 +127,7 @@ class RssSubscriptionController {
 			Feed feed = findFeed(user, url, true).orElseGet(() -> jdbc.sql("""
 					insert into rss_feeds (owner_id, title, site_url, feed_url) values (:user, :title, :site, :url)
 					on conflict (owner_id, feed_url) do update set title = excluded.title
-					returning id, owner_id
+					returning id
 					""")
 				.param("user", user)
 				.param("title", parsed.title())
@@ -158,14 +159,14 @@ class RssSubscriptionController {
 				.update();
 			UUID snapshot = jdbc.sql("""
 					insert into rss_snapshots (feed_id, captured_at, content_hash, content_size, etag, last_modified)
-					values (?, now(), ?, ?, ?, ?) returning id
+					values (?, ?, ?, ?, ?, ?) returning id
 					""")
-				.params(feed.id(), sha256(download.body()), download.body().length, download.etag(),
+				.params(feed.id(), Timestamp.from(fetchedAt), sha256(download.body()), download.body().length, download.etag(),
 						download.lastModified())
 				.query(UUID.class)
 				.single();
-			// Received state is created at import time, which is when the articles count toward Inflow.
-			articles.receiveFromSnapshot(feed.ownerId(), snapshot, imported, user, fetchedAt);
+			articles.ingestRssSnapshot(snapshot, parsed.articles());
+			articles.deliverRssEntries(user, snapshot, imported.stream().map(NewArticle::key).toList());
 		});
 		return Map.of("url", url, "title", parsed.title());
 	}
@@ -173,7 +174,7 @@ class RssSubscriptionController {
 	private Optional<Feed> findFeed(UUID user, String url, boolean lock) {
 		// Keep an existing private subscription attached to its history if its URL is later added to the catalog.
 		return jdbc.sql("""
-				select id, owner_id from rss_feeds
+				select id from rss_feeds
 				where feed_url = :url and (owner_id is null or owner_id = :user)
 				order by owner_id nulls last limit 1
 				""" + (lock ? " for update" : ""))

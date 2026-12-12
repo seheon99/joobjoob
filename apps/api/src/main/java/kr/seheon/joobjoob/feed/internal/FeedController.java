@@ -24,6 +24,10 @@ class FeedController {
 	Map<String, List<FeedArticle>> feed(@AuthenticationPrincipal UUID user) {
 		List<FeedArticle> articles = jdbc.sql(ArticleRows.SELECT + """
 				where s.user_id = :user and s.state = 'received'
+				  and (sn.feed_id is null or exists (
+				      select 1 from rss_subscriptions sub
+				      where sub.feed_id = sn.feed_id and sub.user_id = s.user_id and sub.unsubscribed_at is null
+				  ))
 				order by case when (select feed_order from user_preferences where user_id = :user) = 'oldest_first'
 				              then s.sort_at end asc,
 				         s.sort_at desc, s.article_id
