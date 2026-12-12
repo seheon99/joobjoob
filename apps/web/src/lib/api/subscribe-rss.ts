@@ -4,11 +4,12 @@ import type { ApiStorage } from "./types";
 export async function subscribeRss(
   url: string,
   storage: ApiStorage,
+  lookback?: { lookbackDays: number; expectedCount: number },
 ): Promise<{ url: string; title: string }> {
   const response = await apiFetch("/v1/rss-subscriptions", storage, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, ...lookback }),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok)
