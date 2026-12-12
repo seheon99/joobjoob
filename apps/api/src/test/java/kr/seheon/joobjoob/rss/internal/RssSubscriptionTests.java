@@ -8,9 +8,12 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
+import kr.seheon.joobjoob.feed.Inflow;
 import org.apache.hc.client5.http.DnsResolver;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -47,6 +50,9 @@ class RssSubscriptionTests {
 	@Autowired
 	JdbcTemplate jdbc;
 
+	@Autowired
+	Inflow inflow;
+
 	@AfterAll
 	static void stopStub() {
 		STUB.stop(0);
@@ -66,7 +72,7 @@ class RssSubscriptionTests {
 			.containsExactly("http://feed.test/newer", "https://example.org/older");
 		assertThat(articles.get(1)).containsEntry("summary", "Old news")
 			.containsEntry("publishedAt", "2026-06-01T09:00:00Z")
-			.containsEntry("source", Map.of("kind", "rss", "title", "Stub & Feed"));
+			.containsEntry("source", Map.of("kind", "rss", "title", "Stub & Feed", "feedId", rssSubscriptions(reader).getFirst().get("id")));
 		assertThat(feed(other)).isEmpty();
 
 		subscribe(reader, "http://feed.test/feed.xml");
@@ -89,6 +95,11 @@ class RssSubscriptionTests {
 		String first = issueToken();
 		String second = issueToken();
 
+		subscribe(first, "http://feed.test/catalog.xml", 0);
+		assertThat(feed(first)).isEmpty();
+		assertThat(sharedArticles()).isEqualTo(shared + 2);
+		unsubscribe(first, rssSubscriptions(first).getFirst().get("id"));
+
 		subscribe(first, "http://feed.test/catalog.xml");
 		subscribe(second, "http://feed.test/catalog.xml");
 		subscribe(second, "http://feed.test/catalog.xml");
@@ -98,8 +109,121 @@ class RssSubscriptionTests {
 		assertThat(sharedArticles()).isEqualTo(shared + 2);
 	}
 
+	@Test
+	void unsubscribingHidesOnlyTheReadersReceivedArticlesUntilTheyResubscribe() {
+		String url = "http://feed.test/visibility.xml";
+		jdbc.update("insert into rss_feeds (title, feed_url) values ('Visibility', ?)", url);
+		String reader = issueToken();
+		String other = issueToken();
+		subscribe(reader, url);
+		subscribe(other, url);
+		subscribe(reader, "http://feed.test/feed.xml");
+
+		Object feedId = rssSubscriptions(other).getFirst().get("id");
+		List<Map<String, Object>> shared = feed(other);
+		assertThat(feed(reader)).containsAll(shared);
+		unsubscribe(reader, feedId);
+
+		assertThat(feed(reader)).hasSize(2).doesNotContainAnyElementsOf(shared);
+		assertThat(feed(other)).isEqualTo(shared);
+
+		subscribe(reader, url, 0);
+		assertThat(feed(reader)).hasSize(4).containsAll(shared);
+	}
+
+	@Test
+	void recommendedFeedsCanBePreviewedSubscribedAndUnsubscribed() {
+		String url = "http://feed.test/recommended.xml";
+		jdbc.update("insert into rss_feeds (title, feed_url, recommended) values ('Recommended', ?, true)", url);
+		String reader = issueToken();
+		String other = issueToken();
+		var catalog = client().get()
+			.uri("/v1/rss-catalog")
+			.header("Authorization", "Bearer " + reader)
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, List<Map<String, Object>>>>() {});
+		assertThat(catalog.get("feeds")).extracting(feed -> feed.get("url")).contains(url, "https://news.hada.io/rss/news");
+		assertThat(rssSubscriptions(reader)).isEmpty();
+
+		var preview = preview(reader, url);
+		assertThat(preview.get("articleAges")).asList().hasSize(2);
+		int newestAge = ((List<?>) preview.get("articleAges")).stream()
+			.mapToInt(age -> (Integer) age)
+			.min()
+			.orElseThrow();
+		assertThat(feed(reader)).isEmpty();
+
+		Instant beforeImport = Instant.now();
+		var me = client().get()
+			.uri("/v1/me")
+			.header("Authorization", "Bearer " + reader)
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {});
+		UUID readerId = UUID.fromString(me.get("id").toString());
+
+		subscribe(reader, url, 0);
+		assertThat(feed(reader)).isEmpty();
+		var subscription = rssSubscriptions(reader).getFirst();
+		assertThat(preview(reader, url)).containsEntry("subscribed", true).containsEntry("articleAges", List.of());
+		int staleStatus = client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", url, "lookbackDays", newestAge, "expectedCount", 1))
+			.exchange((request, response) -> response.getStatusCode().value());
+		assertThat(staleStatus).isEqualTo(409);
+		unsubscribe(reader, subscription.get("id"));
+		assertThat(rssSubscriptions(reader)).isEmpty();
+
+		subscribe(reader, url, newestAge);
+		assertThat(feed(reader)).extracting(article -> article.get("title")).containsExactly("Newer");
+		Object discarded = feed(reader).getFirst().get("id");
+		client().put()
+			.uri("/v1/articles/{id}/state", discarded)
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("state", "DISCARDED"))
+			.retrieve()
+			.toBodilessEntity();
+		unsubscribe(other, subscription.get("id"));
+		assertThat(rssSubscriptions(reader)).hasSize(1);
+		unsubscribe(reader, subscription.get("id"));
+		assertThat(rssSubscriptions(reader)).isEmpty();
+		assertThat(feed(reader)).isEmpty();
+		subscribe(reader, url, Integer.MAX_VALUE);
+		assertThat(feed(reader)).extracting(article -> article.get("title")).containsExactly("Older");
+		var library = client().get()
+			.uri("/v1/library")
+			.header("Authorization", "Bearer " + reader)
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, List<Map<String, Object>>>>() {});
+		assertThat(library.get("discarded")).extracting(article -> article.get("id")).containsExactly(discarded);
+		assertThat(inflow.count(readerId, beforeImport, Instant.now())).isEqualTo(2);
+		assertThat(inflow.count(readerId, Instant.EPOCH, beforeImport)).isZero();
+	}
+
+	private Map<String, Object> preview(String token, String url) {
+		return client().post()
+			.uri("/v1/rss-subscriptions/preview")
+			.header("Authorization", "Bearer " + token)
+			.body(Map.of("url", url))
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+	}
+
+	private void unsubscribe(String token, Object id) {
+		client().delete()
+			.uri("/v1/rss-subscriptions/{id}", id)
+			.header("Authorization", "Bearer " + token)
+			.retrieve()
+			.toBodilessEntity();
+	}
+
 	private Integer sharedArticles() {
-		return jdbc.queryForObject("select count(*) from articles where owner_id is null", Integer.class);
+		return jdbc.queryForObject("""
+				select count(distinct o.article_id) from article_occurrences o
+				join rss_snapshots s on s.id = o.snapshot_id
+				join rss_feeds f on f.id = s.feed_id
+				where f.feed_url = 'http://feed.test/catalog.xml'
+				""", Integer.class);
 	}
 
 	@Test
@@ -158,10 +282,14 @@ class RssSubscriptionTests {
 	}
 
 	private Map<String, Object> subscribe(String token, String url) {
+		return subscribe(token, url, Integer.MAX_VALUE);
+	}
+
+	private Map<String, Object> subscribe(String token, String url, int lookbackDays) {
 		return client().post()
 			.uri("/v1/rss-subscriptions")
 			.header("Authorization", "Bearer " + token)
-			.body(Map.of("url", url))
+			.body(Map.of("url", url, "lookbackDays", lookbackDays))
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
 	}
@@ -207,7 +335,8 @@ class RssSubscriptionTests {
 					default -> null;
 				};
 				byte[] body = switch (path) {
-					case "/feed.xml", "/catalog.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
+					case "/feed.xml", "/catalog.xml", "/visibility.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
+					case "/recommended.xml" -> RSS.replace("Tue, 02 Jun", "Thu, 04 Jun").getBytes(StandardCharsets.UTF_8);
 					case "/not-a-feed" -> "<html><body>hello</body></html>".getBytes(StandardCharsets.UTF_8);
 					default -> new byte[0];
 				};

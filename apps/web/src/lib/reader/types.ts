@@ -7,7 +7,7 @@ export type Article = {
   publishedAt: string | null;
   /** An Ad from a letter's sponsor block, shown with the 광고 label. */
   ad: boolean;
-  source: { kind: string; title: string };
+  source: { kind: string; title: string; feedId?: string };
 };
 
 export type Decision = "pick" | "discard";

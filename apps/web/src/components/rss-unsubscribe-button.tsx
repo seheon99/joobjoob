@@ -1,0 +1,46 @@
+"use client";
+import { useState } from "react";
+import { useSWRConfig } from "swr";
+import { refreshRss } from "@/lib/api/refresh-rss";
+import { unsubscribeRss } from "@/lib/api/unsubscribe-rss";
+
+/** 구독 해지 for an RSS feed; articles already received stay. Reports a failure through `onError`. */
+export function RssUnsubscribeButton({
+  id,
+  title,
+  onError,
+}: {
+  id: string;
+  title: string;
+  onError: (message: string) => void;
+}) {
+  const { mutate } = useSWRConfig();
+  const [busy, setBusy] = useState(false);
+  async function unsubscribe() {
+    setBusy(true);
+    onError("");
+    try {
+      await unsubscribeRss(id, window.localStorage);
+      await refreshRss(mutate);
+    } catch (cause) {
+      onError(
+        cause instanceof Error
+          ? cause.message
+          : "RSS 구독을 해지하지 못했어요.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`${title} 구독 해지`}
+      disabled={busy}
+      onClick={() => void unsubscribe()}
+      className="flex min-h-10 flex-none cursor-pointer items-center rounded-sm bg-fill px-3 text-u-small font-medium text-ink-secondary disabled:opacity-50"
+    >
+      구독 해지
+    </button>
+  );
+}

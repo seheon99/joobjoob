@@ -3,12 +3,17 @@ import { useState } from "react";
 import { CatalogSection } from "@/components/catalog-section";
 import { NewsletterRequestSheet } from "@/components/newsletter-request-sheet";
 import { PageHeader } from "@/components/page-header";
+import { RssCatalogSection } from "@/components/rss-catalog-section";
+import { RssSubscribeFlow } from "@/components/rss-subscribe-flow";
 import { DoneSheet } from "@/components/sheet/done-sheet";
+import { useRssPreview } from "@/hooks/use-rss-preview";
 import { objectParticle } from "@/lib/object-particle";
 
 export default function Catalog() {
   const [query, setQuery] = useState("");
   const [requesting, setRequesting] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const rss = useRssPreview();
   const [sent, setSent] = useState<string | null>(null);
   return (
     <>
@@ -29,6 +34,15 @@ export default function Catalog() {
           onChange={(e) => setQuery(e.target.value)}
           className="min-h-12 rounded-sm border border-hairline bg-canvas px-4 py-2 text-u-body placeholder:text-ink-muted"
         />
+        <RssCatalogSection
+          query={query}
+          busy={rss.busy}
+          onSubscribe={(url) => void rss.check(url).then(setFeedback)}
+          onError={setFeedback}
+        />
+        <p role="status" className="text-u-small text-negative empty:hidden">
+          {feedback}
+        </p>
         <CatalogSection query={query} />
         <button
           type="button"
@@ -43,6 +57,7 @@ export default function Catalog() {
         onClose={() => setRequesting(false)}
         onSent={setSent}
       />
+      <RssSubscribeFlow preview={rss.preview} onClose={rss.clear} />
       <DoneSheet
         open={sent !== null}
         onClose={() => setSent(null)}
