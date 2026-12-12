@@ -95,6 +95,29 @@ public class Articles {
 			.update();
 	}
 
+	/** Delivers entries first observed during each active subscription, preserving historical import choices. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void deliverNewRssEntries(UUID snapshot) {
+		jdbc.sql("""
+				with active as (
+				    select sub.user_id, sub.subscribed_at, s.id, s.captured_at
+				    from rss_snapshots s join rss_subscriptions sub on sub.feed_id = s.feed_id
+				    where s.id = ? and sub.unsubscribed_at is null
+				    order by sub.user_id
+				    for update of sub
+				)
+				insert into user_article_states (user_id, article_id, url_hash, sort_at)
+				select active.user_id, a.id, a.url_hash, coalesce(a.published_at, active.captured_at)
+				from active join article_occurrences o on o.snapshot_id = active.id
+				join articles a on a.id = o.article_id
+				where not exists (
+				    select 1 from article_occurrences earlier
+				    where earlier.article_id = a.id and earlier.observed_at <= active.subscribed_at
+				)
+				on conflict do nothing
+				""").param(snapshot).update();
+	}
+
 	/**
 	 * Records a letter's pieces as {@code recipient}'s private articles and makes each one Received. Every piece is
 	 * keyed by its index in the letter, so receiving the same mail again creates nothing new. All pieces share the

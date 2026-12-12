@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
 import kr.seheon.joobjoob.feed.Inflow;
 import org.apache.hc.client5.http.DnsResolver;
@@ -29,7 +31,8 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
 
 @Import({ TestcontainersConfiguration.class, RssSubscriptionTests.StubDns.class })
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		properties = "joobjoob.rss.collect-interval=P1D")
 class RssSubscriptionTests {
 
 	static final String RSS = """
@@ -41,6 +44,10 @@ class RssSubscriptionTests {
 			<item><title>No link</title></item>
 			</channel></rss>
 			""";
+
+	private static final AtomicReference<String> PERIODIC = new AtomicReference<>(RSS);
+
+	private static final AtomicInteger PERIODIC_REQUESTS = new AtomicInteger();
 
 	static final HttpServer STUB = startStub();
 
@@ -56,6 +63,74 @@ class RssSubscriptionTests {
 	@AfterAll
 	static void stopStub() {
 		STUB.stop(0);
+	}
+
+	@Autowired
+	RssCollection collection;
+
+	@Test
+	void periodicCollectionDeliversNewArticlesToActiveSubscribersAndPreservesDecisions() {
+		String url = "http://feed.test/periodic.xml";
+		jdbc.update("insert into rss_feeds (title, feed_url) values ('Periodic', ?)", url);
+		String first = issueToken();
+		String second = issueToken();
+		String outsider = issueToken();
+		subscribe(first, url);
+		subscribe(second, url, 0);
+		Object picked = feed(first).getFirst().get("id");
+		client().put()
+			.uri("/v1/articles/{id}/state", picked)
+			.header("Authorization", "Bearer " + first)
+			.body(Map.of("state", "PICKED"))
+			.retrieve()
+			.toBodilessEntity();
+		jdbc.update("update user_article_states set read_at = now() where article_id = ? and state = 'picked'",
+				UUID.fromString(picked.toString()));
+
+		PERIODIC.set(withArticle("Fresh"));
+		collection.run();
+		assertThat(feed(first)).extracting(a -> a.get("title")).containsExactly("Fresh", "Older");
+		assertThat(feed(second)).extracting(a -> a.get("title")).containsExactly("Fresh");
+		assertThat(feed(outsider)).isEmpty();
+		var received = feed(second);
+
+		collection.run();
+		assertThat(feed(second)).isEqualTo(received);
+		assertThat(feed(first)).extracting(a -> a.get("title")).containsExactly("Fresh", "Older");
+
+		PERIODIC.set("<html>unavailable</html>");
+		collection.run();
+		PERIODIC.set("unsafe redirect");
+		collection.run();
+		assertThat(feed(second)).isEqualTo(received);
+		var library = client().get()
+			.uri("/v1/library")
+			.header("Authorization", "Bearer " + first)
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, List<Map<String, Object>>>>() {});
+		assertThat(library.get("read")).extracting(article -> article.get("id")).containsExactly(picked);
+
+		Object feedId = rssSubscriptions(first).getFirst().get("id");
+		unsubscribe(first, feedId);
+		PERIODIC.set(withArticle("Later"));
+		collection.run();
+		assertThat(feed(first)).isEmpty();
+		assertThat(feed(second)).extracting(a -> a.get("title")).containsExactly("Later", "Fresh");
+
+		subscribe(first, url, 0);
+		collection.run();
+		assertThat(feed(first)).extracting(a -> a.get("title")).containsExactly("Fresh", "Older");
+
+		unsubscribe(first, feedId);
+		unsubscribe(second, feedId);
+		int requests = PERIODIC_REQUESTS.get();
+		collection.run();
+		assertThat(PERIODIC_REQUESTS.get()).isEqualTo(requests);
+	}
+
+	private static String withArticle(String title) {
+		return RSS.replace("</channel>", "<item><title>" + title + "</title><link>/" + title
+				+ "</link></item></channel>");
 	}
 
 	@Test
@@ -328,14 +403,20 @@ class RssSubscriptionTests {
 			HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 			server.createContext("/", exchange -> {
 				String path = exchange.getRequestURI().getPath();
+				if (path.equals("/periodic.xml")) {
+					PERIODIC_REQUESTS.incrementAndGet();
+				}
 				String location = switch (path) {
 					case "/moved" -> "/feed.xml";
 					case "/to-literal" -> "http://127.0.0.1/feed.xml";
 					case "/to-internal" -> "http://internal.test/feed.xml";
+					case "/periodic.xml" -> PERIODIC.get().equals("unsafe redirect")
+							? "http://internal.test/feed.xml" : null;
 					default -> null;
 				};
 				byte[] body = switch (path) {
 					case "/feed.xml", "/catalog.xml", "/visibility.xml" -> RSS.getBytes(StandardCharsets.UTF_8);
+					case "/periodic.xml" -> PERIODIC.get().getBytes(StandardCharsets.UTF_8);
 					case "/recommended.xml" -> RSS.replace("Tue, 02 Jun", "Thu, 04 Jun").getBytes(StandardCharsets.UTF_8);
 					case "/not-a-feed" -> "<html><body>hello</body></html>".getBytes(StandardCharsets.UTF_8);
 					default -> new byte[0];
