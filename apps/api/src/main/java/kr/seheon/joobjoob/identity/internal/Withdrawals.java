@@ -1,9 +1,12 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import static kr.seheon.joobjoob.db.Tables.EVENT_PUBLICATION;
+import static kr.seheon.joobjoob.db.Tables.USERS;
+
 import java.util.UUID;
 import kr.seheon.joobjoob.identity.UserWithdrawing;
+import org.jooq.DSLContext;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,14 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class Withdrawals {
 
-	private final JdbcClient jdbc;
+	private final DSLContext sql;
 
 	private final ApplicationEventPublisher events;
 
 	private final WithdrawalLedger ledger;
 
-	Withdrawals(JdbcClient jdbc, ApplicationEventPublisher events, WithdrawalLedger ledger) {
-		this.jdbc = jdbc;
+	Withdrawals(DSLContext sql, ApplicationEventPublisher events, WithdrawalLedger ledger) {
+		this.sql = sql;
 		this.events = events;
 		this.ledger = ledger;
 	}
@@ -47,7 +50,11 @@ class Withdrawals {
 
 	// Locks the user, so a concurrent request can't add rows the cascade would miss.
 	private boolean lock(UUID user) {
-		return jdbc.sql("select id from users where id = ? for update").param(user).query(UUID.class).optional()
+		return sql.select(USERS.ID)
+			.from(USERS)
+			.where(USERS.ID.eq(user))
+			.forUpdate()
+			.fetchOptional()
 			.isPresent();
 	}
 
@@ -55,8 +62,10 @@ class Withdrawals {
 		events.publishEvent(new UserWithdrawing(user));
 		// Completed publications are kept. MailReceived, the only persisted event, carries the user id and mail
 		// metadata; a new persisted event must carry the user id too, or be purged here some other way.
-		jdbc.sql("delete from event_publication where serialized_event like ?").param("%" + user + "%").update();
-		jdbc.sql("delete from users where id = ?").param(user).update();
+		sql.deleteFrom(EVENT_PUBLICATION)
+			.where(EVENT_PUBLICATION.SERIALIZED_EVENT.like("%" + user + "%"))
+			.execute();
+		sql.deleteFrom(USERS).where(USERS.ID.eq(user)).execute();
 	}
 
 }

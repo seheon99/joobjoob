@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -13,11 +14,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import kr.seheon.joobjoob.StalwartAdmin;
 import kr.seheon.joobjoob.StalwartTestConfiguration;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
 import kr.seheon.joobjoob.feed.LetterArticle;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -27,6 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -44,6 +49,9 @@ class ReprocessingTests {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	TransactionTemplate transaction;
 
 	@Autowired
 	StalwartAdmin stalwart;
@@ -135,6 +143,62 @@ class ReprocessingTests {
 		assertThat(jdbc.queryForList("""
 				select a.title from list_picked_articles(?::uuid) p join articles a on a.id = p.article_id""",
 				String.class, user.id())).containsExactly("Old 1");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "PICKED", "DISCARDED" })
+	void reprocessingKeepsTheOriginalArticleWhenAConcurrentDecisionWinsTheLock(String state) throws Exception {
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+		String sender = sender();
+		trial.add(sender, "Original");
+		stalwart.deliver(user.address(), sender, sender + "-1", null, "Letter #1");
+		await().atMost(WAIT).until(() -> feed(user).size() == 2);
+		Object article = feed(user).getFirst().get("id");
+		String mail = mailFrom(sender);
+		trial.add(sender, "Rewritten");
+
+		try (var pool = Executors.newFixedThreadPool(2)) {
+			var calls = new ArrayList<Future<?>>();
+			transaction.executeWithoutResult(status -> {
+				// Queue the decision first. Keep both HTTP requests pending until they reach the state row.
+				int blocker = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+				jdbc.queryForObject("""
+						select article_id from user_article_states where user_id = ?::uuid and article_id = ?::uuid
+						for update
+						""", UUID.class, user.id(), article);
+				calls.add(pool.submit(() -> client().put()
+					.uri("/v1/articles/{id}/state", article)
+					.header("Authorization", "Bearer " + user.token())
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(Map.of("state", state))
+					.retrieve()
+					.toBodilessEntity()));
+				await().atMost(WAIT).until(() -> blockedBy(blocker) == 1);
+				calls.add(pool.submit(() -> reprocess(mail)));
+				await().atMost(WAIT).until(() -> blockedBy(blocker) == 2);
+			});
+			for (Future<?> call : calls) {
+				call.get(20, TimeUnit.SECONDS);
+			}
+		}
+
+		assertThat(list(user, "/v1/library", state.toLowerCase(Locale.ROOT))).singleElement()
+			.satisfies(articleInLibrary -> assertThat(articleInLibrary)
+				.containsEntry("title", "Original 1").containsEntry("url", "https://example.com/Original/1"));
+		assertThat(feed(user)).extracting(row -> row.get("title")).containsExactly("Rewritten 2");
+	}
+
+	private int blockedBy(int blocker) {
+		return jdbc.queryForObject("""
+				with recursive waiting(pid) as (
+				    select ?
+				    union
+				    select activity.pid from pg_stat_activity activity
+				    join waiting on waiting.pid = any(pg_blocking_pids(activity.pid))
+				)
+				select count(*) - 1 from waiting
+				""", Integer.class, blocker);
 	}
 
 	@Test

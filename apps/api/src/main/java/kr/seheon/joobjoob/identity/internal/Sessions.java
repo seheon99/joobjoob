@@ -1,18 +1,24 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import static kr.seheon.joobjoob.db.Tables.SESSIONS;
+import static kr.seheon.joobjoob.db.Tables.USERS;
 import static kr.seheon.joobjoob.db.Tables.USER_IDENTITIES;
+import static org.jooq.impl.DSL.currentOffsetDateTime;
+import static org.jooq.impl.DSL.field;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
+import kr.seheon.joobjoob.identity.Users;
 import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.jooq.Records;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,18 +30,26 @@ class Sessions {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 
-	private final JdbcClient jdbc;
+	private static final Field<OffsetDateTime> SESSION_EXPIRY =
+		field("now() + interval '1 year'", SESSIONS.EXPIRES_AT.getDataType());
 
-	private final DSLContext db;
+	private final DSLContext sql;
 
-	Sessions(JdbcClient jdbc, DSLContext db) {
-		this.jdbc = jdbc;
-		this.db = db;
+	private final Users users;
+
+	Sessions(DSLContext sql, Users users) {
+		this.sql = sql;
+		this.users = users;
 	}
 
 	@Transactional
 	String openGuest() {
-		return open(jdbc.sql("insert into users default values returning id").query(UUID.class).single());
+		UUID user = sql.insertInto(USERS)
+			.defaultValues()
+			.returningResult(USERS.ID)
+			.fetchSingle()
+			.value1();
+		return open(user);
 	}
 
 	/**
@@ -45,10 +59,10 @@ class Sessions {
 	 */
 	@Transactional
 	String signIn(UUID user, String token, String provider, Jwt idToken) {
-		UUID owner = jdbc.sql("select user_id from user_identities where provider = ? and subject = ?")
-			.params(provider, idToken.getSubject())
-			.query(UUID.class)
-			.optional()
+		UUID owner = sql.select(USER_IDENTITIES.USER_ID)
+			.from(USER_IDENTITIES)
+			.where(USER_IDENTITIES.PROVIDER.eq(provider).and(USER_IDENTITIES.SUBJECT.eq(idToken.getSubject())))
+			.fetchOptional(USER_IDENTITIES.USER_ID)
 			.orElseGet(() -> link(user, provider, idToken));
 		revoke(token);
 		return open(owner);
@@ -65,16 +79,19 @@ class Sessions {
 
 	/** Signs the user out on every device; the account and its identities stay. */
 	void revokeAll(UUID user) {
-		jdbc.sql("update sessions set revoked_at = now() where user_id = ? and revoked_at is null").param(user).update();
+		sql.update(SESSIONS)
+			.set(SESSIONS.REVOKED_AT, currentOffsetDateTime())
+			.where(SESSIONS.USER_ID.eq(user).and(SESSIONS.REVOKED_AT.isNull()))
+			.execute();
 	}
 
 	boolean linked(UUID user) {
-		return jdbc.sql("select linked_at is not null from users where id = ?").param(user).query(Boolean.class).single();
+		return users.isAccountUser(user);
 	}
 
 	/** The identity the user signed in with, the first one if there were several; empty for a Guest User. */
 	Optional<Identity> identity(UUID user) {
-		return db.select(USER_IDENTITIES.PROVIDER, USER_IDENTITIES.NAME)
+		return sql.select(USER_IDENTITIES.PROVIDER, USER_IDENTITIES.NAME)
 			.from(USER_IDENTITIES)
 			.where(USER_IDENTITIES.USER_ID.eq(user))
 			.orderBy(USER_IDENTITIES.CREATED_AT)
@@ -86,24 +103,28 @@ class Sessions {
 	}
 
 	Optional<UUID> resolve(String token) {
-		return jdbc.sql("""
-				update sessions set last_seen_at = now(), expires_at = now() + interval '1 year'
-				where token_hash = ? and revoked_at is null and expires_at > now()
-				returning user_id
-				""")
-			.param(hash(token))
-			.query(UUID.class)
-			.optional();
+		return sql.update(SESSIONS)
+			.set(SESSIONS.LAST_SEEN_AT, currentOffsetDateTime())
+			.set(SESSIONS.EXPIRES_AT, SESSION_EXPIRY)
+			.where(SESSIONS.TOKEN_HASH.eq(hash(token))
+				.and(SESSIONS.REVOKED_AT.isNull())
+				.and(SESSIONS.EXPIRES_AT.gt(currentOffsetDateTime())))
+			.returningResult(SESSIONS.USER_ID)
+			.fetchOptional(SESSIONS.USER_ID);
 	}
 
 	private UUID link(UUID user, String provider, Jwt idToken) {
 		if (linked(user)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Already signed in to another account");
 		}
-		jdbc.sql("insert into user_identities (user_id, provider, subject, name) values (?, ?, ?, ?)")
-			.params(user, provider, idToken.getSubject(), idToken.getClaimAsString("name"))
-			.update();
-		jdbc.sql("update users set linked_at = now() where id = ?").param(user).update();
+		sql.insertInto(USER_IDENTITIES, USER_IDENTITIES.USER_ID, USER_IDENTITIES.PROVIDER,
+				USER_IDENTITIES.SUBJECT, USER_IDENTITIES.NAME)
+			.values(user, provider, idToken.getSubject(), idToken.getClaimAsString("name"))
+			.execute();
+		sql.update(USERS)
+			.set(USERS.LINKED_AT, currentOffsetDateTime())
+			.where(USERS.ID.eq(user))
+			.execute();
 		return user;
 	}
 
@@ -111,17 +132,20 @@ class Sessions {
 		byte[] bytes = new byte[32];
 		RANDOM.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		jdbc.sql("""
-				insert into sessions (user_id, token_hash, platform, expires_at)
-				values (?, ?, 'web', now() + interval '1 year')
-				""")
-			.params(user, hash(token))
-			.update();
+		sql.insertInto(SESSIONS)
+			.set(SESSIONS.USER_ID, user)
+			.set(SESSIONS.TOKEN_HASH, hash(token))
+			.set(SESSIONS.PLATFORM, "web")
+			.set(SESSIONS.EXPIRES_AT, SESSION_EXPIRY)
+			.execute();
 		return token;
 	}
 
 	private void revoke(String token) {
-		jdbc.sql("update sessions set revoked_at = now() where token_hash = ?").param(hash(token)).update();
+		sql.update(SESSIONS)
+			.set(SESSIONS.REVOKED_AT, currentOffsetDateTime())
+			.where(SESSIONS.TOKEN_HASH.eq(hash(token)))
+			.execute();
 	}
 
 	private static byte[] hash(String token) {

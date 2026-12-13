@@ -1,5 +1,7 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import static kr.seheon.joobjoob.db.Tables.USER_IDENTITIES;
+
 import com.nimbusds.jose.util.JSONObjectUtils;
 import java.text.ParseException;
 import java.time.Duration;
@@ -9,9 +11,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.jooq.DSLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -38,15 +40,15 @@ class AppleNotifications {
 
 	private final JwtDecoder decoder;
 
-	private final JdbcClient jdbc;
+	private final DSLContext sql;
 
 	private final Sessions sessions;
 
 	private final Withdrawals withdrawals;
 
-	AppleNotifications(IdentityProperties properties, JdbcClient jdbc, Sessions sessions, Withdrawals withdrawals) {
+	AppleNotifications(IdentityProperties properties, DSLContext sql, Sessions sessions, Withdrawals withdrawals) {
 		this.decoder = decoder(properties.providers().get("apple"));
-		this.jdbc = jdbc;
+		this.sql = sql;
 		this.sessions = sessions;
 		this.withdrawals = withdrawals;
 	}
@@ -72,10 +74,10 @@ class AppleNotifications {
 		if (!(subject instanceof String sub)) {
 			return Optional.empty();
 		}
-		return jdbc.sql("select user_id from user_identities where provider = 'apple' and subject = ?")
-			.param(sub)
-			.query(UUID.class)
-			.optional();
+		return sql.select(USER_IDENTITIES.USER_ID)
+			.from(USER_IDENTITIES)
+			.where(USER_IDENTITIES.PROVIDER.eq("apple").and(USER_IDENTITIES.SUBJECT.eq(sub)))
+			.fetchOptional(USER_IDENTITIES.USER_ID);
 	}
 
 	/** The {@code events} claim arrives as a JSON string; an object is accepted too. */

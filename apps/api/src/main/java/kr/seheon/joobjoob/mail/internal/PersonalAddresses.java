@@ -1,5 +1,8 @@
 package kr.seheon.joobjoob.mail.internal;
 
+import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
+import static kr.seheon.joobjoob.db.Tables.USERS;
+
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -9,8 +12,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import kr.seheon.joobjoob.identity.Users;
+import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,7 +38,7 @@ class PersonalAddresses {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
 	private final Users users;
 
@@ -43,8 +46,8 @@ class PersonalAddresses {
 
 	private final RetiredHandles retiredHandles;
 
-	PersonalAddresses(JdbcClient jdbc, Users users, Stalwart stalwart, RetiredHandles retiredHandles) {
-		this.jdbc = jdbc;
+	PersonalAddresses(DSLContext db, Users users, Stalwart stalwart, RetiredHandles retiredHandles) {
+		this.db = db;
 		this.users = users;
 		this.stalwart = stalwart;
 		this.retiredHandles = retiredHandles;
@@ -52,10 +55,10 @@ class PersonalAddresses {
 
 	Optional<Address> find(UUID user) {
 		users.requireAccountUser(user, GUEST_REFUSED);
-		return jdbc.sql("select handle, display_name from personal_addresses where user_id = ?")
-			.param(user)
-			.query((rs, i) -> address(rs.getString("handle"), rs.getString("display_name")))
-			.optional();
+		return db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.DISPLAY_NAME)
+			.from(PERSONAL_ADDRESSES)
+			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
+			.fetchOptional(r -> address(r.value1(), r.value2()));
 	}
 
 	/** Random back parts for {@code front} whose handles are still free, and a display name to suggest. */
@@ -86,9 +89,8 @@ class PersonalAddresses {
 		requireFormat(BACK, back, "back");
 		String name = displayName(displayName);
 		// Serializes issuing per user, so a second request waits and is then refused.
-		jdbc.sql("select id from users where id = ? for update").param(user).query(UUID.class).single();
-		if (jdbc.sql("select count(*) from personal_addresses where user_id = ?").param(user).query(Integer.class)
-			.single() > 0) {
+		db.select(USERS.ID).from(USERS).where(USERS.ID.eq(user)).forUpdate().fetchSingle();
+		if (db.fetchExists(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID.eq(user))) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Address already issued");
 		}
 		String handle = front + "-" + back;
@@ -99,21 +101,21 @@ class PersonalAddresses {
 		// and the user picks another option; add a cleanup job if that ever happens in practice.
 		String accountId = stalwart.createAccount(handle)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, HANDLE_TAKEN));
-		jdbc.sql("""
-				insert into personal_addresses (user_id, handle, display_name, stalwart_account_id) values (?, ?, ?, ?)
-				""")
-			.params(user, handle, name, accountId)
-			.update();
+		db.insertInto(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID, PERSONAL_ADDRESSES.HANDLE,
+				PERSONAL_ADDRESSES.DISPLAY_NAME, PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID)
+			.values(user, handle, name, accountId)
+			.execute();
 		return address(handle, name);
 	}
 
 	Address rename(UUID user, String displayName) {
 		users.requireAccountUser(user, GUEST_REFUSED);
 		String name = displayName(displayName);
-		return jdbc.sql("update personal_addresses set display_name = ? where user_id = ? returning handle")
-			.params(name, user)
-			.query(String.class)
-			.optional()
+		return db.update(PERSONAL_ADDRESSES)
+			.set(PERSONAL_ADDRESSES.DISPLAY_NAME, name)
+			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
+			.returningResult(PERSONAL_ADDRESSES.HANDLE)
+			.fetchOptional(PERSONAL_ADDRESSES.HANDLE)
 			.map(handle -> address(handle, name))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No address issued"));
 	}
