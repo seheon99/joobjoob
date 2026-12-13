@@ -1,7 +1,9 @@
 "use client";
 import Script from "next/script";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppleMark } from "@/components/account/apple-mark";
+import { GoogleMark } from "@/components/account/google-mark";
+import { requestGoogleIdToken } from "@/lib/account/request-google-id-token";
 import { switchAccount } from "@/lib/account/switch-account";
 import { getSignInNonce } from "@/lib/api/get-sign-in-nonce";
 import { signIn } from "@/lib/api/sign-in";
@@ -11,18 +13,6 @@ const APPLE_CLIENT_ID = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID;
 
 declare global {
   interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize(config: {
-            client_id: string;
-            nonce: string;
-            callback: (response: { credential: string }) => void;
-          }): void;
-          renderButton(parent: HTMLElement, options: object): void;
-        };
-      };
-    };
     AppleID?: {
       auth: {
         init(config: {
@@ -49,32 +39,34 @@ export function SignInButtons({
   onSignedIn?: () => void;
 }) {
   const [feedback, setFeedback] = useState("");
-  const googleButton = useRef<HTMLDivElement>(null);
+  const googleAttempt = useRef<AbortController>(null);
+  const [finishingGoogle, setFinishingGoogle] = useState(false);
 
-  // Each ID token must carry a fresh nonce from the server, so every attempt is prepared with a new one.
-  async function prepareGoogle() {
-    const parent = googleButton.current;
-    if (!GOOGLE_CLIENT_ID || !window.google || !parent) return;
-    const nonce = await getSignInNonce(window.localStorage);
-    window.google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      nonce,
-      callback: ({ credential }) =>
-        void run(() => signIn("google", credential, window.localStorage)).then(
-          (ok) => {
-            if (!ok) void prepareGoogle().catch(failPreparing);
-          },
-        ),
-    });
-    window.google.accounts.id.renderButton(parent, {
-      theme: "outline",
-      size: "large",
-      text: "continue_with",
-      shape: "pill",
-      logo_alignment: "center",
-      locale: "ko",
-      width: parent.offsetWidth,
-    });
+  useEffect(() => () => googleAttempt.current?.abort(), []);
+
+  async function signInWithGoogle() {
+    if (!GOOGLE_CLIENT_ID || finishingGoogle) return;
+    googleAttempt.current?.abort();
+    const attempt = new AbortController();
+    googleAttempt.current = attempt;
+    setFeedback("");
+
+    try {
+      const idToken = await requestGoogleIdToken(
+        GOOGLE_CLIENT_ID,
+        attempt.signal,
+      );
+      if (attempt.signal.aborted) return;
+      setFinishingGoogle(true);
+      await run(() => signIn("google", idToken, window.localStorage));
+    } catch {
+      if (!attempt.signal.aborted) setFeedback("로그인하지 못했어요.");
+    } finally {
+      if (googleAttempt.current === attempt) {
+        googleAttempt.current = null;
+        setFinishingGoogle(false);
+      }
+    }
   }
 
   async function prepareApple() {
@@ -112,17 +104,15 @@ export function SignInButtons({
       className={`flex w-full flex-col gap-2 ${GOOGLE_CLIENT_ID ? "mx-auto max-w-[400px]" : ""}`}
     >
       {GOOGLE_CLIENT_ID && (
-        <>
-          <Script
-            src="https://accounts.google.com/gsi/client"
-            onReady={() => void prepareGoogle().catch(failPreparing)}
-          />
-          {/* Size the SDK control to 48px and apply the design outline without intercepting input. */}
-          <div
-            ref={googleButton}
-            className="relative flex min-h-control-compact [zoom:1.2] justify-center rounded-full not-empty:after:pointer-events-none not-empty:after:absolute not-empty:after:inset-0 not-empty:after:z-10 not-empty:after:rounded-full not-empty:after:border not-empty:after:border-hairline"
-          />
-        </>
+        <button
+          type="button"
+          disabled={finishingGoogle}
+          onClick={() => void signInWithGoogle()}
+          className="flex min-h-control cursor-pointer items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-4 text-u-label text-ink"
+        >
+          <GoogleMark className="size-icon-md shrink-0" />
+          Google 계정으로 계속하기
+        </button>
       )}
       {APPLE_CLIENT_ID && (
         <>
