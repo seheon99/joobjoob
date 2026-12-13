@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { AddressFlow } from "@/components/address-flow";
+import { AddressGate } from "@/components/address-gate";
 import { ListRow } from "@/components/list/list-row";
 import { SourceMark } from "@/components/list/source-mark";
+import { SignInGate } from "@/components/sign-in-gate";
 import { SignupDetails } from "@/components/signup-details";
 import { getAddress } from "@/lib/api/get-address";
 import { getCatalog } from "@/lib/api/get-catalog";
@@ -23,7 +25,11 @@ export function CatalogSection({ query }: { query: string }) {
   const [newsletters, setNewsletters] = useState<CatalogNewsletter[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
-  const [flow, setFlow] = useState<CatalogNewsletter | null>(null);
+  // A first subscription waits on signing in (a guest) or on making the personal address (an Account User without one).
+  const [gate, setGate] = useState<{
+    step: "sign-in" | "address" | "create";
+    newsletter: CatalogNewsletter;
+  } | null>(null);
 
   useEffect(() => {
     getCatalog(window.localStorage)
@@ -37,22 +43,21 @@ export function CatalogSection({ query }: { query: string }) {
     );
   }
 
-  async function subscribe(newsletter: CatalogNewsletter) {
+  /** `signedIn` is set right after signing in from the gate: then a missing address goes straight to making one. */
+  async function subscribe(newsletter: CatalogNewsletter, signedIn = false) {
     const id = newsletter.id;
     setBusy(id);
     setFeedback("");
     try {
-      // A first subscription needs a personal address; without one, the address flow makes it first.
+      // A first subscription needs a personal address, and making one needs an account.
       if (newsletter.state === null) {
         const address = await getAddress(window.localStorage);
         if (address.kind === "guest") {
-          setFeedback(
-            "뉴스레터를 받으려면 먼저 Google 또는 Apple 계정을 연결해 주세요.",
-          );
+          setGate({ step: "sign-in", newsletter });
           return;
         }
         if (address.kind === "none") {
-          setFlow(newsletter);
+          setGate({ step: signedIn ? "create" : "address", newsletter });
           return;
         }
       }
@@ -114,7 +119,7 @@ export function CatalogSection({ query }: { query: string }) {
                   type="button"
                   disabled={busy !== null}
                   onClick={() => void subscribe(newsletter)}
-                  className="min-h-10 flex-none cursor-pointer rounded-sm bg-primary px-4 text-u-small font-medium text-on-primary disabled:opacity-50"
+                  className="min-h-10 flex-none cursor-pointer rounded-full bg-primary px-4 text-u-small font-medium text-on-primary disabled:opacity-50"
                 >
                   {newsletter.state === null ? "구독" : "다시 시도"}
                 </button>
@@ -131,9 +136,32 @@ export function CatalogSection({ query }: { query: string }) {
       <p role="status" className="text-u-small text-ink-muted empty:hidden">
         {feedback}
       </p>
+      <SignInGate
+        open={gate?.step === "sign-in"}
+        onClose={() => setGate(null)}
+        onSignedIn={() => {
+          // Signed in now: carry on with the subscription, which makes the address first when there is none.
+          const next = gate?.newsletter;
+          setGate(null);
+          // The account may already have subscriptions of its own.
+          getCatalog(window.localStorage)
+            .then((all) => {
+              setNewsletters(all);
+              const fresh = all.find((n) => n.id === next?.id);
+              if (fresh?.state === null) void subscribe(fresh, true);
+            })
+            .catch(() => {});
+        }}
+      />
+      <AddressGate
+        open={gate?.step === "address"}
+        onClose={() => setGate(null)}
+        onCreate={() => gate && setGate({ ...gate, step: "create" })}
+      />
       <AddressFlow
-        newsletter={flow}
-        onClose={() => setFlow(null)}
+        open={gate?.step === "create"}
+        newsletter={gate?.newsletter}
+        onClose={() => setGate(null)}
         onSubscribed={replace}
       />
     </>

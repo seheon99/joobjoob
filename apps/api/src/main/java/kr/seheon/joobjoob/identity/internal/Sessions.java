@@ -17,6 +17,7 @@ import java.util.UUID;
 import kr.seheon.joobjoob.identity.Users;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Records;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
@@ -86,6 +87,19 @@ class Sessions {
 
 	boolean linked(UUID user) {
 		return users.isAccountUser(user);
+	}
+
+	/** The identity the user signed in with, the first one if there were several; empty for a Guest User. */
+	Optional<Identity> identity(UUID user) {
+		return sql.select(USER_IDENTITIES.PROVIDER, USER_IDENTITIES.NAME)
+			.from(USER_IDENTITIES)
+			.where(USER_IDENTITIES.USER_ID.eq(user))
+			.orderBy(USER_IDENTITIES.CREATED_AT)
+			.limit(1)
+			.fetchOptional(Records.mapping(Identity::new));
+	}
+
+	record Identity(String provider, String name) {
 	}
 
 	Optional<UUID> resolve(String token) {

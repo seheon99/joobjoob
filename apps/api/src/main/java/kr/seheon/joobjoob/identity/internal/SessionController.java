@@ -1,6 +1,8 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -41,9 +43,16 @@ class SessionController {
 		return Map.of("token", sessions.openGuest());
 	}
 
+	/** The caller, and for an Account User the provider they signed in with and its profile name (Apple gives none). */
 	@GetMapping("/v1/me")
 	Map<String, Object> me(@AuthenticationPrincipal UUID user) {
-		return Map.of("id", user, "linked", sessions.linked(user));
+		Optional<Sessions.Identity> identity = sessions.identity(user);
+		Map<String, Object> me = new LinkedHashMap<>();
+		me.put("id", user);
+		me.put("linked", sessions.linked(user));
+		me.put("provider", identity.map(Sessions.Identity::provider).orElse(null));
+		me.put("name", identity.map(Sessions.Identity::name).orElse(null));
+		return me;
 	}
 
 	/** Withdraws an Account User, or deletes a Guest User's data: the user and everything they own are deleted. */

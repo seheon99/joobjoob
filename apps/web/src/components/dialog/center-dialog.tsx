@@ -51,7 +51,7 @@ export function CenterDialog({
               type="button"
               aria-label="닫기"
               onClick={onClose}
-              className="absolute top-2 right-2 flex size-11 cursor-pointer items-center justify-center rounded-sm text-ink-muted"
+              className="absolute top-2 right-2 flex size-11 cursor-pointer items-center justify-center rounded-full text-ink-muted"
             >
               <XMarkIcon className="size-5" />
             </button>

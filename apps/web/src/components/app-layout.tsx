@@ -1,14 +1,15 @@
 "use client";
 import {
   ArchiveBoxIcon,
-  Cog6ToothIcon,
   InboxIcon,
   RssIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { Link } from "@/components/base/link";
 import { PageHeader } from "@/components/page-header";
+import { UnsubscribeNotice } from "@/components/unsubscribe-notice";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
 import { switchAccount } from "@/lib/account/switch-account";
 import { onSessionEnded } from "@/lib/api/on-session-ended";
@@ -18,6 +19,7 @@ const tabs = [
   ["/", "받은 항목", InboxIcon],
   ["/library", "보관함", ArchiveBoxIcon],
   ["/subscriptions", "구독", RssIcon],
+  ["/account", "내 정보", UserIcon],
 ] as const;
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -51,32 +53,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
       ? (["구독", subscriptions.length] as const)
       : path === "/"
         ? (["받은 항목", feed.length] as const)
-        : null;
+        : path === "/account"
+          ? (["내 정보", undefined] as const)
+          : null;
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-app flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-      {header && (
-        <PageHeader
-          title={header[0]}
-          count={header[1]}
-          action={
-            path === "/" && (
-              <Link
-                href="/subscriptions"
-                aria-label="구독 설정"
-                className="flex size-10 items-center justify-center rounded-full bg-fill text-ink"
-              >
-                <Cog6ToothIcon className="size-5" />
-              </Link>
-            )
-          }
-        />
-      )}
+      {header && <PageHeader title={header[0]} count={header[1]} />}
       <main
         className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" || path === "/library" ? "" : "overflow-y-auto"}`}
       >
         {children}
       </main>
+      <UnsubscribeNotice />
       <nav
         aria-label="주 메뉴"
         className="flex flex-none border-t border-divider bg-canvas px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"

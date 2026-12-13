@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { TOKEN_KEY } from "./get-guest-token";
+import { getMe } from "./get-me";
 import { getSignInNonce } from "./get-sign-in-nonce";
 import { logOut } from "./log-out";
 import { signIn } from "./sign-in";
@@ -112,4 +113,20 @@ test("a refused withdrawal keeps the token, so nothing looks deleted that isn't"
 
   await assert.rejects(withdraw(storage));
   assert.equal(storage.getItem(TOKEN_KEY), "account");
+});
+
+test("me names the provider and profile name an Account User signed in with", async () => {
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      id: "u1",
+      linked: true,
+      provider: "google",
+      name: "Seheon",
+    }),
+  );
+
+  const me = await getMe(memoryStorage({ [TOKEN_KEY]: "account" }));
+
+  assert.equal(fetchMock.mock.calls[0][0], "/v1/me");
+  assert.deepEqual(me, { linked: true, provider: "google", name: "Seheon" });
 });
