@@ -62,7 +62,8 @@ class RssSnapshots {
 			.fetch();
 		// Registration and its first observations share a transaction timestamp. Lookback handles those entries.
 		for (var subscription : subscriptions) {
-			articles.deliverNewRssEntries(subscription.value1(), snapshot, subscription.value2().toInstant());
+			articles.deliverNewRssEntries(subscription.get(RSS_SUBSCRIPTIONS.USER_ID), snapshot,
+					subscription.get(RSS_SUBSCRIPTIONS.SUBSCRIBED_AT).toInstant());
 		}
 		return snapshot;
 	}
