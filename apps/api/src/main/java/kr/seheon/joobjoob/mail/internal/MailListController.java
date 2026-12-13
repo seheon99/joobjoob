@@ -1,11 +1,14 @@
 package kr.seheon.joobjoob.mail.internal;
 
+import static kr.seheon.joobjoob.db.Tables.MAILS;
+import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,12 +28,12 @@ class MailListController {
 	private record Located(String account, String email, ListedMail mail) {
 	}
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
 	private final Stalwart stalwart;
 
-	MailListController(JdbcClient jdbc, Stalwart stalwart) {
-		this.jdbc = jdbc;
+	MailListController(DSLContext db, Stalwart stalwart) {
+		this.db = db;
 		this.stalwart = stalwart;
 	}
 
@@ -38,31 +41,24 @@ class MailListController {
 	// shortcut: no pagination; add a cursor on (received_at, id) once mail lists get long.
 	@GetMapping("/v1/mail")
 	Map<String, List<ListedMail>> mail(@AuthenticationPrincipal UUID user) {
-		return Map.of("mails", jdbc.sql("""
-				select m.id, m.from_address, m.subject, m.received_at
-				from mails m join personal_addresses a on a.id = m.personal_address_id
-				where a.user_id = ? and m.in_mail_list
-				order by m.received_at desc, m.id desc
-				""")
-			.param(user)
-			.query((rs, i) -> new ListedMail(rs.getObject("id", UUID.class), rs.getString("from_address"),
-					rs.getString("subject"), rs.getTimestamp("received_at").toInstant()))
-			.list());
+		return Map.of("mails", db.select(MAILS.ID, MAILS.FROM_ADDRESS, MAILS.SUBJECT, MAILS.RECEIVED_AT)
+			.from(MAILS)
+			.join(PERSONAL_ADDRESSES).on(PERSONAL_ADDRESSES.ID.eq(MAILS.PERSONAL_ADDRESS_ID))
+			.where(PERSONAL_ADDRESSES.USER_ID.eq(user).and(MAILS.IN_MAIL_LIST.isTrue()))
+			.orderBy(MAILS.RECEIVED_AT.desc(), MAILS.ID.desc())
+			.fetch(r -> new ListedMail(r.value1(), r.value2(), r.value3(), r.value4().toInstant())));
 	}
 
 	/** One of the caller's mails with its body; 404 for anyone else's mail, so its existence never leaks. */
 	@GetMapping("/v1/mail/{id}")
 	ReadMail read(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
-		Located located = jdbc.sql("""
-				select a.stalwart_account_id, m.jmap_email_id, m.id, m.from_address, m.subject, m.received_at
-				from mails m join personal_addresses a on a.id = m.personal_address_id
-				where m.id = ? and a.user_id = ?
-				""")
-			.params(id, user)
-			.query((rs, i) -> new Located(rs.getString(1), rs.getString(2),
-					new ListedMail(rs.getObject(3, UUID.class), rs.getString(4), rs.getString(5),
-							rs.getTimestamp(6).toInstant())))
-			.optional()
+		Located located = db.select(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID, MAILS.JMAP_EMAIL_ID,
+				MAILS.ID, MAILS.FROM_ADDRESS, MAILS.SUBJECT, MAILS.RECEIVED_AT)
+			.from(MAILS)
+			.join(PERSONAL_ADDRESSES).on(PERSONAL_ADDRESSES.ID.eq(MAILS.PERSONAL_ADDRESS_ID))
+			.where(MAILS.ID.eq(id).and(PERSONAL_ADDRESSES.USER_ID.eq(user)))
+			.fetchOptional(r -> new Located(r.value1(), r.value2(),
+					new ListedMail(r.value3(), r.value4(), r.value5(), r.value6().toInstant())))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		Stalwart.Body body = stalwart.body(located.account(), located.email())
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
