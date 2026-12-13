@@ -10,17 +10,42 @@ on:
       - ".github/workflows/release-api.yml"
   pull_request:
     branches: ["main"]
-    paths:
-      - "compose.yaml"
-      - "apps/api/**"
-      - ".github/workflows/release-api.yml"
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && github.run_id || 'joobjoob-deploy' }}
   cancel-in-progress: false
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- compose.yaml apps/api/ .github/workflows/release-api.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              exit "$status"
+            fi
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.relevant != 'false') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -38,7 +63,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - run: ./gradlew build
+      - run: ./gradlew verifyJooq build
         working-directory: apps/api
 
       - uses: seheon99/build-and-deploy/build@v1.5.0

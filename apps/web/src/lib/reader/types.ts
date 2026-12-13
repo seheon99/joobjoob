@@ -1,32 +1,23 @@
-export type Source = {
-  url: string;
-  title: string;
-  lastFetchedAt: string | null;
-  excludedCount: number;
-};
-
-export type Story = {
+export type Article = {
   id: string;
-  sourceUrl: string;
-  sourceTitle: string;
   title: string;
-  description: string;
+  summary: string;
   url: string;
+  imageUrl: string | null;
   publishedAt: string | null;
+  /** An Ad from a letter's sponsor block, shown with the 광고 label. */
+  ad: boolean;
+  source: { kind: string; title: string; feedId?: string };
 };
 
-export type FeedResult = { source: Source; stories: Story[] };
+export type Decision = "pick" | "discard";
 
-export type ReaderState = {
-  version: 1;
-  sources: Source[];
-  stories: Record<string, Story>;
-  queue: string[];
-  saved: Record<string, string>;
-  skipped: string[];
-  interests: Record<string, string>;
+/** A decided article in the Library, with when it was decided. */
+export type LibraryArticle = Article & { decidedAt: string };
+
+/** The Library's lists, each newest decision first: 챙긴 소식, 읽은 소식 and 버린 소식. */
+export type Library = {
+  picked: LibraryArticle[];
+  read: LibraryArticle[];
+  discarded: LibraryArticle[];
 };
-
-export type Choice = "skip" | "store" | "save" | "defer";
-
-export type LibraryEntry = { story: Story; at: string | null };

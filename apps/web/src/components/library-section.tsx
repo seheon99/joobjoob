@@ -1,67 +1,39 @@
-import type { ComponentType, SVGProps } from "react";
-import { Subheading } from "@/components/base/heading";
-import { formatDate } from "@/lib/format-date";
-import type { LibraryEntry } from "@/lib/reader/types";
+import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import { ListRow } from "@/components/list/list-row";
+import { SourceMark } from "@/components/list/source-mark";
+import type { LibraryArticle } from "@/lib/reader/types";
 
+/** One day of a Library tab: its label and count, then its articles. */
 export function LibrarySection({
-  title,
-  Icon,
-  entries,
-  compact = false,
+  label,
+  articles,
 }: {
-  title: string;
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
-  entries: LibraryEntry[];
-  compact?: boolean;
+  label: string;
+  articles: LibraryArticle[];
 }) {
-  if (!entries.length) return null;
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      <Subheading className="flex items-center gap-1.5 px-1 pt-3 text-sm! font-bold! text-secondary!">
-        <Icon className="size-4" aria-hidden="true" />
-        {title} <span className="font-medium text-muted">{entries.length}</span>
-      </Subheading>
-      {compact ? (
-        <ul className="divide-y divide-line rounded-3xl border border-line">
-          {entries.map(({ story }) => (
-            <li key={story.id}>
-              <a
-                href={story.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-w-0 items-baseline gap-3 px-4 py-2.5 text-sm text-muted"
-              >
-                <span className="min-w-0 flex-1 truncate">{story.title}</span>
-                <span className="flex-none truncate text-xs">
-                  {story.sourceTitle}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        entries.map(({ story, at }) => (
-          <a
-            key={story.id}
-            href={story.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block min-w-0 rounded-3xl border border-line bg-card p-[18px]"
-          >
-            <Subheading className="mb-2 text-lg/[1.45]! font-bold! wrap-anywhere text-foreground!">
-              {story.title}
-            </Subheading>
-            <div className="flex min-w-0 items-baseline justify-between gap-3 text-xs/normal">
-              <span className="min-w-0 flex-1 truncate text-secondary">
-                {story.sourceTitle}
-              </span>
-              <time className="flex-none whitespace-nowrap text-muted">
-                {formatDate(at)}
-              </time>
-            </div>
-          </a>
-        ))
-      )}
+    <section aria-label={label} className="flex flex-col gap-2 pt-4">
+      <h2 className="flex items-center gap-1 px-6 text-u-small font-bold">
+        {label}
+        <span className="font-normal text-ink-muted">{articles.length}</span>
+      </h2>
+      <ul>
+        {articles.map((article) => (
+          <ListRow
+            key={article.id}
+            href={article.url}
+            mark={<SourceMark name={article.source.title} />}
+            title={article.title}
+            description={article.source.title}
+            trailing={
+              <ChevronRightIcon
+                className="size-4 flex-none"
+                aria-hidden="true"
+              />
+            }
+          />
+        ))}
+      </ul>
     </section>
   );
 }

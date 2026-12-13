@@ -25,6 +25,8 @@ CREATE TABLE user_identities (
     user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     provider text NOT NULL,
     subject text NOT NULL,
+    -- Profile name from the provider's ID token, suggested as a display name. Apple ID tokens carry none.
+    name text,
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (provider, subject),
     UNIQUE (user_id, provider),
@@ -94,33 +96,72 @@ CREATE TABLE rss_snapshots (
 CREATE INDEX rss_snapshots_feed_captured_idx ON rss_snapshots (feed_id, captured_at);
 CREATE INDEX rss_snapshots_feed_hash_idx ON rss_snapshots (feed_id, content_hash);
 
+-- A subscription goes requested -> confirming -> active (first letter parsed), plus needs_action (manual signup or
+-- failed confirmation), stale (no letter within twice the expected interval) and unsubscribed.
+-- Each state records when it was last entered; last_error says why the last automatic step failed.
+-- last_letter_at is when the newest letter of the subscription's newsletter arrived (drives STALE);
+-- unsubscribe_url is the http(s) List-Unsubscribe link of that newest letter, shown as the unsubscribe action.
 CREATE TABLE newsletter_subscriptions (
     user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     newsletter_id text NOT NULL,
-    subscribed_at timestamptz NOT NULL DEFAULT now(),
+    state text NOT NULL DEFAULT 'requested',
+    last_error text,
+    requested_at timestamptz NOT NULL DEFAULT now(),
+    confirming_at timestamptz,
+    active_at timestamptz,
+    needs_action_at timestamptz,
+    stale_at timestamptz,
     unsubscribed_at timestamptz,
-    external_status text,
+    last_letter_at timestamptz,
+    unsubscribe_url text,
     PRIMARY KEY (user_id, newsletter_id),
-    CONSTRAINT newsletter_subscriptions_external_status_check CHECK (
-        external_status IN ('subscribing', 'action_required', 'active', 'unsubscribing', 'unsubscribed', 'failed')
+    CONSTRAINT newsletter_subscriptions_state_check CHECK (
+        state IN ('requested', 'confirming', 'active', 'needs_action', 'stale', 'unsubscribed')
     )
 );
 CREATE INDEX newsletter_subscriptions_newsletter_id_idx ON newsletter_subscriptions (newsletter_id);
 COMMENT ON COLUMN newsletter_subscriptions.newsletter_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
 
+-- A user's request for a newsletter outside the catalog. The operator answers with SQL:
+--   update newsletter_requests set status = 'added', newsletter_id = '<catalog id>', decided_at = now() where id = ...;
+--   update newsletter_requests set status = 'declined', reason = '<optional>', decided_at = now() where id = ...;
+CREATE TABLE newsletter_requests (
+    id uuid PRIMARY KEY DEFAULT uuidv7(),
+    user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    name_or_url text NOT NULL CHECK (length(btrim(name_or_url)) BETWEEN 1 AND 500),
+    status text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'added', 'declined')),
+    newsletter_id text CHECK ((newsletter_id IS NOT NULL) = (status = 'added')),
+    reason text CHECK (reason IS NULL OR status = 'declined'),
+    requested_at timestamptz NOT NULL DEFAULT now(),
+    decided_at timestamptz
+);
+CREATE INDEX newsletter_requests_user_id_idx ON newsletter_requests (user_id);
+
+-- display_name is optional and passed to newsletters that ask for one.
+-- stalwart_account_id is the JMAP accountId of the address's Stalwart account (e.g. 'b').
+-- jmap_email_state is the JMAP Email state the account was last synced to; NULL means the next sync is a full resync.
 CREATE TABLE personal_addresses (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     user_id uuid NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
     handle text NOT NULL UNIQUE,
-    created_at timestamptz NOT NULL DEFAULT now()
+    display_name text,
+    stalwart_account_id text NOT NULL UNIQUE,
+    jmap_email_state text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT personal_addresses_handle_check CHECK (handle ~ '^[a-z0-9]{3,20}-[a-z2-7]{6}$')
 );
 
 -- message_id is the RFC 5322 Message-ID header.
+-- jmap_email_id and blob_id locate the mail in Stalwart; list_id is the List-Id header's <id> part.
+-- in_mail_list marks mail that didn't become articles and is shown in the user's mail list.
 CREATE TABLE mails (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     personal_address_id uuid NOT NULL REFERENCES personal_addresses (id) ON DELETE CASCADE,
     newsletter_id text,
     message_id text NOT NULL,
+    jmap_email_id text,
+    blob_id text,
+    list_id text,
     from_address text NOT NULL,
     subject text,
     sent_at timestamptz,
@@ -129,6 +170,7 @@ CREATE TABLE mails (
     content_hash bytea,
     content_size bigint,
     processing_status text NOT NULL DEFAULT 'pending',
+    in_mail_list boolean NOT NULL DEFAULT false,
     retain_until timestamptz,
     UNIQUE (personal_address_id, message_id),
     CONSTRAINT mails_processing_status_check CHECK (processing_status IN ('pending', 'parsed', 'failed')),
@@ -140,6 +182,9 @@ CREATE INDEX mails_newsletter_received_idx ON mails (newsletter_id, received_at)
 CREATE INDEX mails_status_received_idx ON mails (processing_status, received_at);
 COMMENT ON COLUMN mails.newsletter_id IS 'NewsletterSource id from the code catalog (ADR 0001)';
 
+-- ad marks an Ad (shown with the 광고 label). parser_version is the NewsletterSource parser that produced a letter's
+-- article; source_title is that newsletter's name for the card. Both stay NULL for RSS articles.
+-- A letter's pieces are unique by article_occurrences (mail_id, article_key = piece index), i.e. user + Message-ID + index.
 CREATE TABLE articles (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     owner_id uuid REFERENCES users (id) ON DELETE CASCADE,
@@ -148,6 +193,9 @@ CREATE TABLE articles (
     url text NOT NULL,
     url_hash bytea NOT NULL,
     image_url text,
+    ad boolean NOT NULL DEFAULT false,
+    parser_version text,
+    source_title text,
     published_at timestamptz,
     collected_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT articles_url_hash_length CHECK (octet_length(url_hash) = 32)

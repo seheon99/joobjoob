@@ -1,19 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./reader.css";
-import { AppLayout } from "@/components/app-layout";
-import { FeedSync } from "@/components/feed-sync";
+
 export const metadata: Metadata = {
   title: "줍줍",
 };
 
+/** Draw under the notch and home indicator; the shell pads itself with the safe-area insets. */
+export const viewport: Viewport = { viewportFit: "cover" };
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko">
-      <body>
-        <FeedSync>
-          <AppLayout>{children}</AppLayout>
-        </FeedSync>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

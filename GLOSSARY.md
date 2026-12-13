@@ -37,6 +37,9 @@ _Avoid_: Sponsored item, promo
 **Card**:
 How an article is shown in the swipe UI. "Card" is used only in the UI, never in the domain.
 
+**Deck**:
+How the Feed is shown in the swipe UI: its next cards, stacked. "Deck" is used only in the UI, never in the domain.
+
 ### Deciding
 
 **Feed**:
@@ -49,30 +52,25 @@ The state of an article nobody has decided about yet. Every article starts here.
 
 **Picked**:
 The state of an article the user chose to keep.
-_UI_: 챙기기 (action), 챙긴 소식 (list)
+_UI_: 챙기기 (action), 챙긴 글 (Library tab)
 _Avoid_: Saved, stored, bookmarked
 
 **Discarded**:
 The state of an article the user deliberately let go. A discard is a valid decision.
-_UI_: 버리기 (action), 버린 소식 (list)
+_UI_: 버리기 (action), 버린 글 (Library tab)
 _Avoid_: Skipped, deleted, dismissed
 
-**Hold**:
-Moving an article to the back of the feed, for the current session only, without deciding about it. A held article stays Received.
-_UI_: 보류
-_Avoid_: Defer, snooze, postpone
-
 **Undo**:
-Reversing the user's last Pick, Discard or Hold in the current session. Undoing a Pick or a Discard returns the article to Received.
+Reversing the user's latest Decision in the current session. Undoing it returns the article to Received.
 _UI_: 직전 선택 되돌리기
 
 **Read**:
 A mark the user sets by hand on a Picked article. Opening the original never sets it. It is independent of decisions: it doesn't change the article's state, and no decision or Undo clears it.
-_UI_: 읽은 소식 (list)
+_UI_: none: the Library has no separate Read list; Read articles stay under 챙긴 글
 _Avoid_: Opened, visited
 
 **Library**:
-Where a user reviews their decided articles. It has three lists: Picked and not Read (챙긴 소식), Read (읽은 소식), and Discarded (버린 소식).
+Where a user reviews their decided articles. It has two tabs: Picked, Read included (챙긴 글), and Discarded (버린 글). Each tab groups its articles by the local day they were decided (오늘, 어제, then the date and weekday), most recently decided first; the Feed's order setting doesn't apply, and marking an article Read doesn't move it.
 _UI_: 보관함
 _Avoid_: Archive, bookmarks
 
@@ -110,6 +108,11 @@ _Avoid_: Member, registered user
 **Sign-in link**:
 A one-time link mailed to a user's own email address that signs them in.
 _Avoid_: Magic link, passwordless, email login
+
+**Withdrawal**:
+An Account User leaving joobjoob: the user and all their data are deleted on the server, irreversibly. Deleting a Guest User's data is the same deletion. Only weekly consumption totals and the retired handle outlive the user.
+_UI_: 회원 탈퇴 (Account User), 내 데이터 삭제 (Guest User)
+_Avoid_: Account deletion, deactivation, unregister
 
 **Guest merge**:
 Moving a Guest User's articles and decisions into an Account User when the guest signs in. For each article, the most recent change wins, where a change is a Pick, Discard, Undo or Read.

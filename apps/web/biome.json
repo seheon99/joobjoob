@@ -44,17 +44,5 @@
         "organizeImports": "on"
       }
     }
-  },
-  "overrides": [
-    {
-      "includes": ["src/components/story-card/swipe-card.tsx"],
-      "linter": {
-        "rules": {
-          "a11y": {
-            "useKeyWithClickEvents": "off"
-          }
-        }
-      }
-    }
-  ]
+  }
 }
