@@ -39,6 +39,7 @@ export function useFeed() {
 
   return {
     feed,
+    hasRssSubscriptions: hasLoaded ? subscriptions.length > 0 : undefined,
     choose,
     /** Takes back the last step; undoing a Pick or Discard writes the article back to Received. */
     undo: () => void undoLast(),
