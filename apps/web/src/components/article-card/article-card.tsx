@@ -8,8 +8,17 @@ import { EmptyState } from "./empty-state";
 import { SwipeCard } from "./swipe-card";
 
 export function ArticleCard() {
-  const { feed, choose, undo, canUndo, toast, dismissToast, error, isLoading } =
-    useFeed();
+  const {
+    feed,
+    hasRssSubscriptions,
+    choose,
+    undo,
+    canUndo,
+    toast,
+    dismissToast,
+    error,
+    isLoading,
+  } = useFeed();
   const [message, setMessage] = useState("");
   const [announcement, setAnnouncement] = useState(0);
   const article = feed[0];
@@ -77,7 +86,7 @@ export function ArticleCard() {
         <EmptyState
           loading={isLoading}
           failed={!!error}
-          articles={feed.length}
+          hasRssSubscriptions={hasRssSubscriptions}
         />
       )}
       <ArticleActions
