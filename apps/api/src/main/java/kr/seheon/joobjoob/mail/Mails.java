@@ -35,8 +35,10 @@ public class Mails {
 			.from(MAILS)
 			.join(PERSONAL_ADDRESSES).on(PERSONAL_ADDRESSES.ID.eq(MAILS.PERSONAL_ADDRESS_ID))
 			.where(MAILS.ID.eq(mail))
-			.fetchOptional(r -> new MailReceived(r.value1(), r.value2(), r.value3(), r.value4(), r.value5(),
-					r.value6(), r.value7().toInstant(), r.value8(), r.value9(), r.value10()));
+			.fetchOptional(r -> new MailReceived(r.get(MAILS.ID), r.get(PERSONAL_ADDRESSES.USER_ID),
+					r.get(MAILS.MESSAGE_ID), r.get(MAILS.FROM_ADDRESS), r.get(MAILS.LIST_ID), r.get(MAILS.SUBJECT),
+					r.get(MAILS.RECEIVED_AT).toInstant(), r.get(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID),
+					r.get(MAILS.JMAP_EMAIL_ID), r.get(MAILS.BLOB_ID)));
 	}
 
 	/** The mail's raw RFC 5322 bytes, kept in Stalwart. */

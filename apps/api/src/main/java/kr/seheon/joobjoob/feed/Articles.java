@@ -4,6 +4,7 @@ import static kr.seheon.joobjoob.db.Tables.ARTICLE_OCCURRENCES;
 import static kr.seheon.joobjoob.db.Tables.ARTICLES;
 import static kr.seheon.joobjoob.db.Tables.MAILS;
 import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
+import static kr.seheon.joobjoob.db.Tables.USERS;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -129,6 +130,8 @@ public class Articles {
 	public void receiveFromLetter(UUID recipient, UUID mail, Instant receivedAt, String sourceTitle,
 			String parserVersion, List<LetterArticle> articles, boolean rewrite) {
 		var received = receivedAt.atOffset(ZoneOffset.UTC);
+		// Withdrawal locks the user before cascading through mail. Take the owner lock in that order.
+		db.select(USERS.ID).from(USERS).where(USERS.ID.eq(recipient)).forKeyShare().fetchSingle();
 		// Reprocessing and first receipt serialize on the same mail before reading its occurrences.
 		db.select(MAILS.ID).from(MAILS).where(MAILS.ID.eq(mail)).forNoKeyUpdate().fetchSingle();
 		for (int index = 0; index < articles.size(); index++) {
