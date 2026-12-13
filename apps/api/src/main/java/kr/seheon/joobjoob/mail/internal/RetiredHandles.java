@@ -1,11 +1,13 @@
 package kr.seheon.joobjoob.mail.internal;
 
+import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
+import static kr.seheon.joobjoob.db.Tables.RETIRED_HANDLES;
+
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.Set;
 import kr.seheon.joobjoob.identity.UserWithdrawing;
+import org.jooq.DSLContext;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,30 +17,30 @@ import org.springframework.stereotype.Component;
 @Component
 class RetiredHandles {
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
-	RetiredHandles(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	RetiredHandles(DSLContext db) {
+		this.db = db;
 	}
 
 	@EventListener
 	void on(UserWithdrawing event) {
-		jdbc.sql("""
-				insert into retired_handles (handle) select handle from personal_addresses where user_id = ?
-				on conflict do nothing
-				""")
-			.param(event.user())
-			.update();
+		db.insertInto(RETIRED_HANDLES, RETIRED_HANDLES.HANDLE)
+			.select(db.select(PERSONAL_ADDRESSES.HANDLE)
+				.from(PERSONAL_ADDRESSES)
+				.where(PERSONAL_ADDRESSES.USER_ID.eq(event.user())))
+			.onConflictDoNothing()
+			.execute();
 	}
 
 	Set<String> retired(Collection<String> handles) {
 		if (handles.isEmpty()) {
 			return Set.of();
 		}
-		return new HashSet<>(jdbc.sql("select handle from retired_handles where handle = any(?)")
-			.param(handles.toArray(String[]::new))
-			.query(String.class)
-			.list());
+		return db.select(RETIRED_HANDLES.HANDLE)
+			.from(RETIRED_HANDLES)
+			.where(RETIRED_HANDLES.HANDLE.in(handles))
+			.fetchSet(RETIRED_HANDLES.HANDLE);
 	}
 
 }

@@ -1,11 +1,12 @@
 package kr.seheon.joobjoob.newsletter.internal;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import static kr.seheon.joobjoob.db.Tables.NEWSLETTER_REQUESTS;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import kr.seheon.joobjoob.db.tables.records.NewsletterRequestsRecord;
+import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
 /** Users' requests for newsletters outside the catalog; the operator moves them on with SQL. */
@@ -22,33 +23,30 @@ class Requests {
 	record Request(UUID id, String nameOrUrl, Status status, String newsletterId, String reason) {
 	}
 
-	private static final String COLUMNS = "id, name_or_url, status, newsletter_id, reason";
+	private final DSLContext db;
 
-	private final JdbcClient jdbc;
-
-	Requests(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	Requests(DSLContext db) {
+		this.db = db;
 	}
 
 	Request create(UUID user, String nameOrUrl) {
-		return jdbc.sql("insert into newsletter_requests (user_id, name_or_url) values (?, ?) returning " + COLUMNS)
-			.params(user, nameOrUrl)
-			.query(Requests::map)
-			.single();
+		return db.insertInto(NEWSLETTER_REQUESTS, NEWSLETTER_REQUESTS.USER_ID, NEWSLETTER_REQUESTS.NAME_OR_URL)
+			.values(user, nameOrUrl)
+			.returning()
+			.fetchSingle(Requests::map);
 	}
 
 	/** The user's requests, oldest first. */
 	List<Request> of(UUID user) {
-		return jdbc.sql("select " + COLUMNS + " from newsletter_requests where user_id = ? order by requested_at, id")
-			.param(user)
-			.query(Requests::map)
-			.list();
+		return db.selectFrom(NEWSLETTER_REQUESTS)
+			.where(NEWSLETTER_REQUESTS.USER_ID.eq(user))
+			.orderBy(NEWSLETTER_REQUESTS.REQUESTED_AT, NEWSLETTER_REQUESTS.ID)
+			.fetch(Requests::map);
 	}
 
-	private static Request map(ResultSet rs, int i) throws SQLException {
-		return new Request(rs.getObject("id", UUID.class), rs.getString("name_or_url"),
-				Status.valueOf(rs.getString("status").toUpperCase(Locale.ROOT)), rs.getString("newsletter_id"),
-				rs.getString("reason"));
+	private static Request map(NewsletterRequestsRecord row) {
+		return new Request(row.getId(), row.getNameOrUrl(), Status.valueOf(row.getStatus().toUpperCase(Locale.ROOT)),
+				row.getNewsletterId(), row.getReason());
 	}
 
 }

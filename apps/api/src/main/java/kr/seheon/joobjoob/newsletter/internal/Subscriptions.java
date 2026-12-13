@@ -1,7 +1,16 @@
 package kr.seheon.joobjoob.newsletter.internal;
 
-import java.sql.Timestamp;
+import static kr.seheon.joobjoob.db.Tables.NEWSLETTER_SUBSCRIPTIONS;
+import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.currentOffsetDateTime;
+import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.greatest;
+import static org.jooq.impl.DSL.val;
+import static org.jooq.impl.DSL.when;
+
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -9,7 +18,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jooq.Condition;
+import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.springframework.stereotype.Component;
 
 /** Each user's subscription state per catalog newsletter, with when each state was last entered. */
@@ -24,9 +35,15 @@ class Subscriptions {
 			return name().toLowerCase(Locale.ROOT);
 		}
 
-		/** The column holding when this state was last entered; built from the enum, never from input. */
-		String enteredAt() {
-			return value() + "_at";
+		Field<OffsetDateTime> enteredAt() {
+			return switch (this) {
+				case REQUESTED -> NEWSLETTER_SUBSCRIPTIONS.REQUESTED_AT;
+				case CONFIRMING -> NEWSLETTER_SUBSCRIPTIONS.CONFIRMING_AT;
+				case ACTIVE -> NEWSLETTER_SUBSCRIPTIONS.ACTIVE_AT;
+				case NEEDS_ACTION -> NEWSLETTER_SUBSCRIPTIONS.NEEDS_ACTION_AT;
+				case STALE -> NEWSLETTER_SUBSCRIPTIONS.STALE_AT;
+				case UNSUBSCRIBED -> NEWSLETTER_SUBSCRIPTIONS.UNSUBSCRIBED_AT;
+			};
 		}
 
 	}
@@ -35,37 +52,37 @@ class Subscriptions {
 	record Subscription(State state, String lastError, Instant latestLetterAt, String unsubscribeUrl) {
 	}
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
-	Subscriptions(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	Subscriptions(DSLContext db) {
+		this.db = db;
 	}
 
 	Map<String, Subscription> of(UUID user) {
-		return jdbc.sql("""
-				select newsletter_id, state, last_error, last_letter_at, unsubscribe_url
-				from newsletter_subscriptions where user_id = ?
-				""")
-			.param(user)
-			.query((rs, i) -> {
-				Timestamp latest = rs.getTimestamp("last_letter_at");
-				return Map.entry(rs.getString("newsletter_id"),
-						new Subscription(State.valueOf(rs.getString("state").toUpperCase(Locale.ROOT)),
-								rs.getString("last_error"), latest == null ? null : latest.toInstant(),
-								rs.getString("unsubscribe_url")));
-			})
-			.list()
+		return db.selectFrom(NEWSLETTER_SUBSCRIPTIONS)
+			.where(NEWSLETTER_SUBSCRIPTIONS.USER_ID.eq(user))
+			.fetch()
 			.stream()
-			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+			.collect(Collectors.toMap(row -> row.getNewsletterId(), row -> {
+				OffsetDateTime latest = row.getLastLetterAt();
+				return new Subscription(State.valueOf(row.getState().toUpperCase(Locale.ROOT)), row.getLastError(),
+						latest == null ? null : latest.toInstant(), row.getUnsubscribeUrl());
+			}));
 	}
 
 	/** Starts (or restarts) a subscription as requested. */
 	void request(UUID user, String newsletter) {
-		jdbc.sql("""
-				insert into newsletter_subscriptions (user_id, newsletter_id, state, requested_at) values (?, ?, 'requested', now())
-				on conflict (user_id, newsletter_id)
-				do update set state = 'requested', last_error = null, requested_at = now()
-				""").params(user, newsletter).update();
+		db.insertInto(NEWSLETTER_SUBSCRIPTIONS)
+			.set(NEWSLETTER_SUBSCRIPTIONS.USER_ID, user)
+			.set(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID, newsletter)
+			.set(NEWSLETTER_SUBSCRIPTIONS.STATE, State.REQUESTED.value())
+			.set(NEWSLETTER_SUBSCRIPTIONS.REQUESTED_AT, currentOffsetDateTime())
+			.onConflict(NEWSLETTER_SUBSCRIPTIONS.USER_ID, NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID)
+			.doUpdate()
+			.set(NEWSLETTER_SUBSCRIPTIONS.STATE, State.REQUESTED.value())
+			.setNull(NEWSLETTER_SUBSCRIPTIONS.LAST_ERROR)
+			.set(NEWSLETTER_SUBSCRIPTIONS.REQUESTED_AT, currentOffsetDateTime())
+			.execute();
 	}
 
 	/** Moves a still-requested subscription on after its signup; a confirmation that already arrived wins. */
@@ -90,24 +107,32 @@ class Subscriptions {
 	 * back; a letter without an http(s) link keeps the last one.
 	 */
 	void letterParsed(UUID user, String newsletter, Instant receivedAt, String unsubscribeUrl) {
-		Timestamp received = Timestamp.from(receivedAt);
-		jdbc.sql("""
-				update newsletter_subscriptions
-				set unsubscribe_url = case when last_letter_at is null or last_letter_at <= ?
-				                           then coalesce(?, unsubscribe_url) else unsubscribe_url end,
-				    last_letter_at = greatest(last_letter_at, ?)
-				where user_id = ? and newsletter_id = ?
-				""").params(received, unsubscribeUrl, received, user, newsletter).update();
-		// Only a letter received since the current state was entered moves it, so reprocessing an old letter never
-		// undoes a later unsubscribe or stale. Received times are whole seconds, hence the truncation.
-		jdbc.sql("""
-				update newsletter_subscriptions set state = 'active', last_error = null, active_at = now()
-				where user_id = ? and newsletter_id = ? and state <> 'active'
-				  and ? >= date_trunc('second', case state
-				      when 'requested' then requested_at when 'confirming' then confirming_at
-				      when 'needs_action' then needs_action_at when 'stale' then stale_at
-				      when 'unsubscribed' then unsubscribed_at end)
-				""").params(user, newsletter, received).update();
+		var received = receivedAt.atOffset(ZoneOffset.UTC);
+		var lastLetter = NEWSLETTER_SUBSCRIPTIONS.LAST_LETTER_AT;
+		var unsubscribe = NEWSLETTER_SUBSCRIPTIONS.UNSUBSCRIBE_URL;
+		db.update(NEWSLETTER_SUBSCRIPTIONS)
+			.set(unsubscribe, when(lastLetter.isNull().or(lastLetter.le(received)),
+					coalesce(val(unsubscribeUrl, unsubscribe), unsubscribe)).otherwise(unsubscribe))
+			.set(lastLetter, greatest(lastLetter, val(received)))
+			.where(subscription(user, newsletter))
+			.execute();
+
+		// Received times are whole seconds. Compare at the same precision so a letter arriving in the
+		// second of a transition can activate the subscription.
+		var state = NEWSLETTER_SUBSCRIPTIONS.STATE;
+		var enteredAt = when(state.eq(State.REQUESTED.value()), State.REQUESTED.enteredAt())
+			.when(state.eq(State.CONFIRMING.value()), State.CONFIRMING.enteredAt())
+			.when(state.eq(State.NEEDS_ACTION.value()), State.NEEDS_ACTION.enteredAt())
+			.when(state.eq(State.STALE.value()), State.STALE.enteredAt())
+			.when(state.eq(State.UNSUBSCRIBED.value()), State.UNSUBSCRIBED.enteredAt());
+		var enteredAtSecond = field("date_trunc('second', {0})", enteredAt.getDataType(), enteredAt);
+		db.update(NEWSLETTER_SUBSCRIPTIONS)
+			.set(state, State.ACTIVE.value())
+			.setNull(NEWSLETTER_SUBSCRIPTIONS.LAST_ERROR)
+			.set(State.ACTIVE.enteredAt(), currentOffsetDateTime())
+			.where(subscription(user, newsletter).and(state.ne(State.ACTIVE.value()))
+				.and(enteredAtSecond.le(received)))
+			.execute();
 	}
 
 	/** Marks a subscription unsubscribed; false when the user never subscribed. */
@@ -120,24 +145,30 @@ class Subscriptions {
 	 * is older than {@code before} to stale, returning their users. A stale subscription isn't moved again.
 	 */
 	List<UUID> markStale(String newsletter, Instant before) {
-		return jdbc.sql("""
-				update newsletter_subscriptions set state = 'stale', stale_at = now()
-				where newsletter_id = ? and state in ('active', 'confirming')
-				  and greatest(last_letter_at, confirming_at, active_at) < ?
-				returning user_id
-				""").params(newsletter, Timestamp.from(before)).query(UUID.class).list();
+		return db.update(NEWSLETTER_SUBSCRIPTIONS)
+			.set(NEWSLETTER_SUBSCRIPTIONS.STATE, State.STALE.value())
+			.set(State.STALE.enteredAt(), currentOffsetDateTime())
+			.where(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID.eq(newsletter)
+				.and(NEWSLETTER_SUBSCRIPTIONS.STATE.in(State.ACTIVE.value(), State.CONFIRMING.value()))
+				.and(greatest(NEWSLETTER_SUBSCRIPTIONS.LAST_LETTER_AT, State.CONFIRMING.enteredAt(),
+						State.ACTIVE.enteredAt()).lt(before.atOffset(ZoneOffset.UTC))))
+			.returningResult(NEWSLETTER_SUBSCRIPTIONS.USER_ID)
+			.fetch(NEWSLETTER_SUBSCRIPTIONS.USER_ID);
 	}
 
 	/** Moves the subscription to {@code state} only while it is in one of {@code from}. */
 	private int move(UUID user, String newsletter, State state, String error, Set<State> from) {
-		return jdbc.sql("update newsletter_subscriptions set state = :state, last_error = :error, " + state.enteredAt()
-				+ " = now() where user_id = :user and newsletter_id = :newsletter and state in (:from)")
-			.param("state", state.value())
-			.param("error", error)
-			.param("user", user)
-			.param("newsletter", newsletter)
-			.param("from", from.stream().map(State::value).toList())
-			.update();
+		return db.update(NEWSLETTER_SUBSCRIPTIONS)
+			.set(NEWSLETTER_SUBSCRIPTIONS.STATE, state.value())
+			.set(NEWSLETTER_SUBSCRIPTIONS.LAST_ERROR, error)
+			.set(state.enteredAt(), currentOffsetDateTime())
+			.where(subscription(user, newsletter)
+				.and(NEWSLETTER_SUBSCRIPTIONS.STATE.in(from.stream().map(State::value).toList())))
+			.execute();
+	}
+
+	private static Condition subscription(UUID user, String newsletter) {
+		return NEWSLETTER_SUBSCRIPTIONS.USER_ID.eq(user).and(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID.eq(newsletter));
 	}
 
 }
