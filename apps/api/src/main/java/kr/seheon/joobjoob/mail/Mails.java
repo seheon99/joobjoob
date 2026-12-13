@@ -1,41 +1,44 @@
 package kr.seheon.joobjoob.mail;
 
+import static kr.seheon.joobjoob.db.Tables.MAILS;
+import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
+
 import java.util.Optional;
 import java.util.UUID;
 import kr.seheon.joobjoob.mail.internal.Stalwart;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
 /** What other modules may do with recorded mail. */
 @Component
 public class Mails {
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
 	private final Stalwart stalwart;
 
-	Mails(JdbcClient jdbc, Stalwart stalwart) {
-		this.jdbc = jdbc;
+	Mails(DSLContext db, Stalwart stalwart) {
+		this.db = db;
 		this.stalwart = stalwart;
 	}
 
 	/** Shows a mail that didn't become articles in its user's mail list. */
 	public void showInMailList(UUID mail) {
-		jdbc.sql("update mails set in_mail_list = true where id = ?").param(mail).update();
+		db.update(MAILS).set(MAILS.IN_MAIL_LIST, true).where(MAILS.ID.eq(mail)).execute();
 	}
 
 	/** A recorded mail as it was received, for reprocessing; empty when it's gone, e.g. its user withdrew. */
 	public Optional<MailReceived> received(UUID mail) {
-		return jdbc.sql("""
-				select m.id, p.user_id, m.message_id, m.from_address, m.list_id, m.subject, m.received_at,
-				       p.stalwart_account_id, m.jmap_email_id, m.blob_id
-				from mails m join personal_addresses p on p.id = m.personal_address_id where m.id = ?
-				""")
-			.param(mail)
-			.query((rs, i) -> new MailReceived(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-					rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
-					rs.getTimestamp(7).toInstant(), rs.getString(8), rs.getString(9), rs.getString(10)))
-			.optional();
+		return db.select(MAILS.ID, PERSONAL_ADDRESSES.USER_ID, MAILS.MESSAGE_ID, MAILS.FROM_ADDRESS,
+				MAILS.LIST_ID, MAILS.SUBJECT, MAILS.RECEIVED_AT, PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID,
+				MAILS.JMAP_EMAIL_ID, MAILS.BLOB_ID)
+			.from(MAILS)
+			.join(PERSONAL_ADDRESSES).on(PERSONAL_ADDRESSES.ID.eq(MAILS.PERSONAL_ADDRESS_ID))
+			.where(MAILS.ID.eq(mail))
+			.fetchOptional(r -> new MailReceived(r.get(MAILS.ID), r.get(PERSONAL_ADDRESSES.USER_ID),
+					r.get(MAILS.MESSAGE_ID), r.get(MAILS.FROM_ADDRESS), r.get(MAILS.LIST_ID), r.get(MAILS.SUBJECT),
+					r.get(MAILS.RECEIVED_AT).toInstant(), r.get(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID),
+					r.get(MAILS.JMAP_EMAIL_ID), r.get(MAILS.BLOB_ID)));
 	}
 
 	/** The mail's raw RFC 5322 bytes, kept in Stalwart. */
@@ -63,21 +66,22 @@ public class Mails {
 	}
 
 	private void mark(UUID mail, String newsletter, String status, String mailbox) {
-		jdbc.sql("update mails set newsletter_id = ?, processing_status = ?, in_mail_list = false where id = ?")
-			.params(newsletter, status, mail)
-			.update();
+		db.update(MAILS)
+			.set(MAILS.NEWSLETTER_ID, newsletter)
+			.set(MAILS.PROCESSING_STATUS, status)
+			.set(MAILS.IN_MAIL_LIST, false)
+			.where(MAILS.ID.eq(mail))
+			.execute();
 		Located located = locate(mail);
 		stalwart.moveTo(located.account(), located.email(), mailbox);
 	}
 
 	private Located locate(UUID mail) {
-		return jdbc.sql("""
-				select p.stalwart_account_id, m.jmap_email_id, m.blob_id
-				from mails m join personal_addresses p on p.id = m.personal_address_id where m.id = ?
-				""")
-			.param(mail)
-			.query((rs, i) -> new Located(rs.getString(1), rs.getString(2), rs.getString(3)))
-			.single();
+		return db.select(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID, MAILS.JMAP_EMAIL_ID, MAILS.BLOB_ID)
+			.from(MAILS)
+			.join(PERSONAL_ADDRESSES).on(PERSONAL_ADDRESSES.ID.eq(MAILS.PERSONAL_ADDRESS_ID))
+			.where(MAILS.ID.eq(mail))
+			.fetchSingle(r -> new Located(r.value1(), r.value2(), r.value3()));
 	}
 
 	private record Located(String account, String email, String blob) {

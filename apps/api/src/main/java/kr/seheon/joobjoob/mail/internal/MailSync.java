@@ -1,13 +1,16 @@
 package kr.seheon.joobjoob.mail.internal;
 
-import java.sql.Timestamp;
+import static kr.seheon.joobjoob.db.Tables.MAILS;
+import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
+
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import kr.seheon.joobjoob.mail.MailReceived;
+import org.jooq.DSLContext;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,28 +21,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class MailSync {
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
 	private final Stalwart stalwart;
 
 	private final ApplicationEventPublisher events;
 
-	MailSync(JdbcClient jdbc, Stalwart stalwart, ApplicationEventPublisher events) {
-		this.jdbc = jdbc;
+	MailSync(DSLContext db, Stalwart stalwart, ApplicationEventPublisher events) {
+		this.db = db;
 		this.stalwart = stalwart;
 		this.events = events;
 	}
 
 	/** Account ids of every active user's address; a withdrawn user's address row is gone. */
 	List<String> accounts() {
-		return jdbc.sql("select stalwart_account_id from personal_addresses").query(String.class).list();
+		return db.select(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID).from(PERSONAL_ADDRESSES)
+			.fetch(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID);
 	}
 
 	boolean isActive(String accountId) {
-		return jdbc.sql("select count(*) from personal_addresses where stalwart_account_id = ?")
-			.param(accountId)
-			.query(Integer.class)
-			.single() > 0;
+		return db.fetchExists(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID.eq(accountId));
 	}
 
 	/**
@@ -48,13 +49,12 @@ class MailSync {
 	 */
 	@Transactional
 	void sync(String accountId) {
-		jdbc.sql("select pg_advisory_xact_lock(hashtext(?))").param(accountId).query(Object.class).single();
-		Optional<Address> found = jdbc
-			.sql("select id, user_id, jmap_email_state from personal_addresses where stalwart_account_id = ?")
-			.param(accountId)
-			.query((rs, i) -> new Address(rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class),
-					rs.getString("jmap_email_state")))
-			.optional();
+		db.fetch("select pg_advisory_xact_lock(hashtext(?))", accountId);
+		Optional<Address> found = db.select(PERSONAL_ADDRESSES.ID, PERSONAL_ADDRESSES.USER_ID,
+				PERSONAL_ADDRESSES.JMAP_EMAIL_STATE)
+			.from(PERSONAL_ADDRESSES)
+			.where(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID.eq(accountId))
+			.fetchOptional(r -> new Address(r.value1(), r.value2(), r.value3()));
 		if (found.isEmpty()) {
 			return;
 		}
@@ -73,23 +73,23 @@ class MailSync {
 				break;
 			}
 		}
-		jdbc.sql("update personal_addresses set jmap_email_state = ? where id = ?").params(state, address.id()).update();
+		db.update(PERSONAL_ADDRESSES)
+			.set(PERSONAL_ADDRESSES.JMAP_EMAIL_STATE, state)
+			.where(PERSONAL_ADDRESSES.ID.eq(address.id()))
+			.execute();
 	}
 
 	private void record(Address address, String accountId, Stalwart.Email email) {
 		// A mail without a Message-ID still gets a stable key, so one malformed mail never blocks the account.
 		String messageId = email.messageId() == null ? "jmap:" + email.id() : email.messageId();
-		jdbc.sql("""
-				insert into mails (personal_address_id, message_id, from_address, subject, received_at,
-				                   jmap_email_id, blob_id, list_id)
-				values (?, ?, ?, ?, ?, ?, ?, ?)
-				on conflict (personal_address_id, message_id) do nothing
-				returning id
-				""")
-			.params(address.id(), messageId, email.from(), email.subject(), Timestamp.from(email.receivedAt()),
+		db.insertInto(MAILS, MAILS.PERSONAL_ADDRESS_ID, MAILS.MESSAGE_ID, MAILS.FROM_ADDRESS, MAILS.SUBJECT,
+				MAILS.RECEIVED_AT, MAILS.JMAP_EMAIL_ID, MAILS.BLOB_ID, MAILS.LIST_ID)
+			.values(address.id(), messageId, email.from(), email.subject(), email.receivedAt().atOffset(ZoneOffset.UTC),
 					email.id(), email.blobId(), email.listId())
-			.query(UUID.class)
-			.optional()
+			.onConflict(MAILS.PERSONAL_ADDRESS_ID, MAILS.MESSAGE_ID)
+			.doNothing()
+			.returningResult(MAILS.ID)
+			.fetchOptional(MAILS.ID)
 			.ifPresentOrElse(mail -> events.publishEvent(new MailReceived(mail, address.user(), messageId, email.from(),
 					email.listId(), email.subject(), email.receivedAt(), accountId, email.id(), email.blobId())),
 					() -> fileRedelivered(address, accountId, email, messageId));
@@ -100,11 +100,10 @@ class MailSync {
 	 */
 	// shortcut: a copy arriving while the first is still pending stays in Inbox; the operator can reprocess it.
 	private void fileRedelivered(Address address, String accountId, Stalwart.Email email, String messageId) {
-		String status = jdbc
-			.sql("select processing_status from mails where personal_address_id = ? and message_id = ?")
-			.params(address.id(), messageId)
-			.query(String.class)
-			.single();
+		String status = db.select(MAILS.PROCESSING_STATUS)
+			.from(MAILS)
+			.where(MAILS.PERSONAL_ADDRESS_ID.eq(address.id()).and(MAILS.MESSAGE_ID.eq(messageId)))
+			.fetchSingle(MAILS.PROCESSING_STATUS);
 		switch (status) {
 			case "parsed" -> stalwart.moveTo(accountId, email.id(), "Processed");
 			case "failed" -> stalwart.moveTo(accountId, email.id(), "Failed");

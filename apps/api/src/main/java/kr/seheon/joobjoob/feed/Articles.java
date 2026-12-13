@@ -1,13 +1,21 @@
 package kr.seheon.joobjoob.feed;
 
+import static kr.seheon.joobjoob.db.Tables.ARTICLE_OCCURRENCES;
+import static kr.seheon.joobjoob.db.Tables.ARTICLES;
+import static kr.seheon.joobjoob.db.Tables.MAILS;
+import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
+import static kr.seheon.joobjoob.db.Tables.USERS;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jooq.DSLContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -26,8 +34,11 @@ public class Articles {
 
 	private final JdbcClient jdbc;
 
-	Articles(JdbcClient jdbc) {
+	private final DSLContext db;
+
+	Articles(JdbcClient jdbc, DSLContext db) {
 		this.jdbc = jdbc;
+		this.db = db;
 	}
 
 	/** Keys from this feed that already have a state for the recipient, including discarded articles. */
@@ -118,70 +129,64 @@ public class Articles {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void receiveFromLetter(UUID recipient, UUID mail, Instant receivedAt, String sourceTitle,
 			String parserVersion, List<LetterArticle> articles, boolean rewrite) {
-		Timestamp received = Timestamp.from(receivedAt);
-		// One receiver per letter at a time, so a reprocess racing the listener sees the other's pieces, not a
-		// unique violation; under read committed each statement after the lock sees the other's commit.
-		jdbc.sql("select pg_advisory_xact_lock(hashtext(?))").param("letter:" + mail).query(Object.class).single();
+		var received = receivedAt.atOffset(ZoneOffset.UTC);
+		// Withdrawal locks the user before cascading through mail. Take the owner lock in that order.
+		db.select(USERS.ID).from(USERS).where(USERS.ID.eq(recipient)).forKeyShare().fetchSingle();
+		// Reprocessing and first receipt serialize on the same mail before reading its occurrences.
+		db.select(MAILS.ID).from(MAILS).where(MAILS.ID.eq(mail)).forNoKeyUpdate().fetchSingle();
 		for (int index = 0; index < articles.size(); index++) {
 			LetterArticle article = articles.get(index);
 			String key = String.valueOf(index);
-			boolean known = jdbc.sql("select count(*) from article_occurrences where mail_id = ? and article_key = ?")
-				.params(mail, key)
-				.query(Integer.class)
-				.single() > 0;
-			if (known) {
+			UUID existing = db.select(ARTICLE_OCCURRENCES.ARTICLE_ID)
+				.from(ARTICLE_OCCURRENCES)
+				.where(ARTICLE_OCCURRENCES.MAIL_ID.eq(mail).and(ARTICLE_OCCURRENCES.ARTICLE_KEY.eq(key)))
+				.fetchOne(ARTICLE_OCCURRENCES.ARTICLE_ID);
+			if (existing != null) {
 				if (rewrite) {
-					rewrite(recipient, mail, key, article, sourceTitle, parserVersion);
+					rewrite(recipient, existing, article, sourceTitle, parserVersion);
 				}
 				continue;
 			}
-			UUID id = jdbc.sql("""
-					insert into articles (owner_id, title, summary, url, url_hash, published_at, ad, parser_version,
-					                      source_title)
-					values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
-					""")
-				.params(recipient, article.title(), article.summary(), article.url(), sha256(article.url()), received,
-						article.ad(), parserVersion, sourceTitle)
-				.query(UUID.class)
-				.single();
-			jdbc.sql("insert into article_occurrences (article_id, mail_id, article_key) values (?, ?, ?)")
-				.params(id, mail, key)
-				.update();
-			jdbc.sql("""
-					insert into user_article_states (user_id, article_id, url_hash, sort_at)
-					select ?, id, url_hash, ? from articles where id = ?
-					""")
-				.params(recipient, received, id)
-				.update();
+			byte[] urlHash = sha256(article.url());
+			UUID id = db.insertInto(ARTICLES, ARTICLES.OWNER_ID, ARTICLES.TITLE, ARTICLES.SUMMARY, ARTICLES.URL,
+					ARTICLES.URL_HASH, ARTICLES.PUBLISHED_AT, ARTICLES.AD, ARTICLES.PARSER_VERSION, ARTICLES.SOURCE_TITLE)
+				.values(recipient, article.title(), article.summary(), article.url(), urlHash, received, article.ad(),
+						parserVersion, sourceTitle)
+				.returningResult(ARTICLES.ID)
+				.fetchSingle(ARTICLES.ID);
+			db.insertInto(ARTICLE_OCCURRENCES, ARTICLE_OCCURRENCES.ARTICLE_ID, ARTICLE_OCCURRENCES.MAIL_ID,
+					ARTICLE_OCCURRENCES.ARTICLE_KEY)
+				.values(id, mail, key)
+				.execute();
+			db.insertInto(USER_ARTICLE_STATES, USER_ARTICLE_STATES.USER_ID, USER_ARTICLE_STATES.ARTICLE_ID,
+					USER_ARTICLE_STATES.URL_HASH, USER_ARTICLE_STATES.SORT_AT)
+				.values(recipient, id, urlHash, received)
+				.execute();
 		}
 	}
 
-	private void rewrite(UUID recipient, UUID mail, String key, LetterArticle article, String sourceTitle,
-			String parserVersion) {
+	private void rewrite(UUID recipient, UUID id, LetterArticle article, String sourceTitle, String parserVersion) {
+		var forRecipient = USER_ARTICLE_STATES.USER_ID.eq(recipient).and(USER_ARTICLE_STATES.ARTICLE_ID.eq(id));
+		// Pick and Discard take the same row lock. Read the state after acquiring it.
+		String state = db.select(USER_ARTICLE_STATES.STATE).from(USER_ARTICLE_STATES)
+			.where(forRecipient)
+			.forUpdate()
+			.fetchOne(USER_ARTICLE_STATES.STATE);
+		if (!"received".equals(state)) {
+			return;
+		}
 		byte[] urlHash = sha256(article.url());
-		jdbc.sql("""
-				with rewritten as (
-				    update articles a set title = :title, summary = :summary, url = :url, url_hash = :hash, ad = :ad,
-				                          parser_version = :version, source_title = :source
-				    from article_occurrences o, user_article_states s
-				    where o.mail_id = :mail and o.article_key = :key and a.id = o.article_id
-				      and s.article_id = a.id and s.user_id = :user and s.state = 'received'
-				    returning a.id
-				)
-				update user_article_states set url_hash = :hash
-				where user_id = :user and article_id in (select id from rewritten)
-				""")
-			.param("title", article.title())
-			.param("summary", article.summary())
-			.param("url", article.url())
-			.param("hash", urlHash)
-			.param("ad", article.ad())
-			.param("version", parserVersion)
-			.param("source", sourceTitle)
-			.param("mail", mail)
-			.param("key", key)
-			.param("user", recipient)
-			.update();
+		db.update(ARTICLES)
+			.set(ARTICLES.TITLE, article.title())
+			.set(ARTICLES.SUMMARY, article.summary())
+			.set(ARTICLES.URL, article.url())
+			.set(ARTICLES.URL_HASH, urlHash)
+			.set(ARTICLES.AD, article.ad())
+			.set(ARTICLES.PARSER_VERSION, parserVersion)
+			.set(ARTICLES.SOURCE_TITLE, sourceTitle)
+			.where(ARTICLES.ID.eq(id))
+			.execute();
+		db.update(USER_ARTICLE_STATES).set(USER_ARTICLE_STATES.URL_HASH, urlHash).where(forRecipient).execute();
 	}
 
 	private static byte[] sha256(String value) {
