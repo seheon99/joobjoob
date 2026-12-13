@@ -90,7 +90,7 @@ export function SwipeCard({
         style={{
           transform: `translate(${offset.x}px, ${offset.y}px) rotate(${offset.x / 20}deg)`,
         }}
-        className={`relative grid min-h-0 flex-1 cursor-grab touch-none grid-rows-[auto_minmax(0,1fr)_auto] gap-y-4 overflow-hidden rounded-lg border border-hairline bg-surface p-6 select-none ${
+        className={`relative grid min-h-0 flex-1 cursor-grab touch-none grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-y-4 overflow-hidden rounded-lg border border-hairline bg-surface p-6 select-none ${
           leaving
             ? "transition-transform duration-200 ease-in motion-reduce:transition-none"
             : offset.x || offset.y
