@@ -48,7 +48,7 @@ test("a guest is told what signing in gives and can delete their data", async ()
     "/v1/me": () =>
       Response.json({ id: "u", linked: false, provider: null, name: null }),
   });
-  await screen.findByText("게스트로 쓰고 있어요");
+  await screen.findByText("게스트");
   assert.ok(screen.getByRole("button", { name: "내 데이터 삭제" }));
   assert.equal(screen.queryByText("뉴스레터 받기"), null);
 });
@@ -64,10 +64,9 @@ test("an Account User without an address sees who they are and is offered one", 
       }),
     "/v1/address": () => new Response(null, { status: 404 }),
   });
-  await screen.findByText("아직 내 주소가 없어요");
+  await screen.findByRole("button", { name: "주소 만들기" });
   assert.ok(screen.getByText("유세헌"));
   assert.ok(screen.getByText("Google 계정으로 로그인함"));
-  assert.ok(screen.getByRole("button", { name: "내 주소 만들기" }));
   assert.ok(screen.getByRole("button", { name: "로그아웃" }));
   assert.ok(screen.getByRole("button", { name: "계정 삭제" }));
 });
@@ -87,5 +86,6 @@ test("an Account User with an address sees it with the name letters are sent und
   assert.ok(screen.getByText("세헌"));
   assert.ok(screen.getByText("Apple 계정으로 로그인함"));
   assert.ok(screen.getByRole("button", { name: "복사" }));
-  assert.ok(screen.getByRole("button", { name: "바꾸기" }));
+  assert.ok(screen.getByText("이메일 주소"));
+  assert.ok(screen.getByRole("button", { name: "보내는 이름 바꾸기" }));
 });

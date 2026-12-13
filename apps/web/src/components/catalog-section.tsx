@@ -154,7 +154,7 @@ export function CatalogSection({ query }: { query: string }) {
         }}
       />
       <AddressGate
-        newsletter={gate?.step === "address" ? gate.newsletter.name : null}
+        open={gate?.step === "address"}
         onClose={() => setGate(null)}
         onCreate={() => gate && setGate({ ...gate, step: "create" })}
       />

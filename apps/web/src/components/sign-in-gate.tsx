@@ -17,8 +17,8 @@ export function SignInGate({
     <GateSheet
       open={open}
       onClose={onClose}
-      title="뉴스레터는 로그인 후 받을 수 있어요"
-      description="로그인한 다음 뉴스레터를 받을 내 주소를 만들면 바로 구독할 수 있어요. 지금까지 챙긴 소식은 그대로 옮겨져요."
+      title="로그인"
+      description="뉴스레터를 받아보려면 로그인을 해야합니다."
     >
       <div className="flex flex-col gap-3">
         <SignInButtons onSignedIn={onSignedIn} />

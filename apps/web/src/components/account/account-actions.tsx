@@ -52,10 +52,9 @@ export function AccountActions({ linked }: { linked: boolean }) {
       ) : (
         <>
           <div className="flex flex-col gap-1">
-            <p className="text-u-body font-medium">게스트로 쓰고 있어요</p>
+            <p className="text-u-body font-medium">게스트</p>
             <p className="text-u-small text-ink-secondary">
-              로그인하면 뉴스레터를 받을 내 주소를 만들 수 있어요. 지금까지 챙긴
-              소식과 구독은 계정으로 옮겨져요.
+              뉴스레터를 받아보려면 로그인을 해야합니다.
             </p>
           </div>
           <SignInButtons />

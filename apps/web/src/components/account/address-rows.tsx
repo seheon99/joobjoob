@@ -1,4 +1,5 @@
 "use client";
+import { PencilIcon } from "@heroicons/react/24/outline";
 import { type FormEvent, useState } from "react";
 import { BottomSheet } from "@/components/sheet/bottom-sheet";
 import { SheetField } from "@/components/sheet/sheet-field";
@@ -42,7 +43,7 @@ export function AddressRows({
       <ul>
         <li className={row}>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className={label}>내 주소</span>
+            <span className={label}>이메일 주소</span>
             <span className="text-u-body font-medium wrap-anywhere">
               {address.address}
             </span>
@@ -62,25 +63,28 @@ export function AddressRows({
         <li className={`${row} border-t border-divider`}>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={label}>보내는 이름</span>
-            <span
-              className={`text-u-body font-medium wrap-anywhere ${address.displayName ? "" : "text-ink-muted"}`}
-            >
-              {address.displayName ?? "이름 없음"}
+            <span className="flex min-w-0 items-center gap-1">
+              <span
+                className={`text-u-body font-medium wrap-anywhere ${address.displayName ? "" : "text-ink-muted"}`}
+              >
+                {address.displayName ?? "이름 없음"}
+              </span>
+              <button
+                type="button"
+                aria-label="보내는 이름 바꾸기"
+                title="보내는 이름 바꾸기"
+                onClick={() => {
+                  setDisplayName(address.displayName ?? "");
+                  setRenaming(true);
+                }}
+                className="-my-2.5 -ml-2.5 flex size-11 flex-none cursor-pointer items-center justify-center rounded-sm text-ink-muted"
+              >
+                <PencilIcon className="size-4" />
+              </button>
             </span>
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              setDisplayName(address.displayName ?? "");
-              setRenaming(true);
-            }}
-            className="min-h-10 flex-none cursor-pointer px-1 text-u-small text-primary underline"
-          >
-            바꾸기
-          </button>
         </li>
       </ul>
-      <p className="text-u-small text-ink-muted">내 주소는 바꿀 수 없어요.</p>
       <p role="status" className="text-u-small text-ink-muted empty:hidden">
         {feedback}
       </p>
