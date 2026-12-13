@@ -1,5 +1,9 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import static kr.seheon.joobjoob.db.Tables.SIGN_IN_NONCES;
+import static org.jooq.impl.DSL.currentOffsetDateTime;
+import static org.jooq.impl.DSL.field;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -7,7 +11,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,31 +25,34 @@ class SignInNonces {
 
 	private static final int LIVE_PER_USER = 4;
 
-	private final JdbcClient jdbc;
+	private final DSLContext sql;
 
-	SignInNonces(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	SignInNonces(DSLContext sql) {
+		this.sql = sql;
 	}
 
 	String issue(UUID user) {
 		byte[] bytes = new byte[32];
 		RANDOM.nextBytes(bytes);
 		String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		jdbc.sql("delete from sign_in_nonces where expires_at <= now()").update();
+		sql.deleteFrom(SIGN_IN_NONCES)
+			.where(SIGN_IN_NONCES.EXPIRES_AT.le(currentOffsetDateTime()))
+			.execute();
 		// A page prepares one nonce per provider; keeping only the newest few stops one user from growing the table.
-		jdbc.sql("""
-				delete from sign_in_nonces where user_id = ? and nonce_hash not in (
-					select nonce_hash from sign_in_nonces where user_id = ? order by expires_at desc limit ?
-				)
-				""")
-			.params(user, user, LIVE_PER_USER - 1)
-			.update();
+		sql.deleteFrom(SIGN_IN_NONCES)
+			.where(SIGN_IN_NONCES.USER_ID.eq(user)
+				.and(SIGN_IN_NONCES.NONCE_HASH.notIn(sql.select(SIGN_IN_NONCES.NONCE_HASH)
+					.from(SIGN_IN_NONCES)
+					.where(SIGN_IN_NONCES.USER_ID.eq(user))
+					.orderBy(SIGN_IN_NONCES.EXPIRES_AT.desc())
+					.limit(LIVE_PER_USER - 1))))
+			.execute();
 		// Long enough for a page left open before the user clicks; the nonce is bound to the user either way.
-		jdbc.sql("""
-				insert into sign_in_nonces (nonce_hash, user_id, expires_at) values (?, ?, now() + interval '1 hour')
-				""")
-			.params(sha256(nonce), user)
-			.update();
+		sql.insertInto(SIGN_IN_NONCES)
+			.set(SIGN_IN_NONCES.NONCE_HASH, sha256(nonce))
+			.set(SIGN_IN_NONCES.USER_ID, user)
+			.set(SIGN_IN_NONCES.EXPIRES_AT, field("now() + interval '1 hour'", SIGN_IN_NONCES.EXPIRES_AT.getDataType()))
+			.execute();
 		return nonce;
 	}
 
@@ -60,14 +67,12 @@ class SignInNonces {
 		}
 		byte[] hash = sha256(claim);
 		byte[] hexHash = parseHex(claim);
-		return jdbc.sql("""
-				delete from sign_in_nonces
-				where (nonce_hash = ? or nonce_hash = ?) and user_id = ?
-				returning expires_at > now()
-				""")
-			.params(hash, hexHash, user)
-			.query(Boolean.class)
-			.optional()
+		return sql.deleteFrom(SIGN_IN_NONCES)
+			.where(SIGN_IN_NONCES.NONCE_HASH.eq(hash).or(SIGN_IN_NONCES.NONCE_HASH.eq(hexHash)))
+			.and(SIGN_IN_NONCES.USER_ID.eq(user))
+			.returningResult(field(SIGN_IN_NONCES.EXPIRES_AT.gt(currentOffsetDateTime())))
+			.fetchOptional()
+			.map(record -> record.value1())
 			.orElse(false);
 	}
 
