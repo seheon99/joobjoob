@@ -3,13 +3,13 @@ import { type FormEvent, useState } from "react";
 import { useSWRConfig } from "swr";
 import { SourceMark } from "@/components/list/source-mark";
 import { SheetForm } from "@/components/sheet/sheet-form";
-import type { RssPreview } from "@/lib/api/preview-rss";
+import { previewRss, type RssPreview } from "@/lib/api/preview-rss";
 import { refreshRss } from "@/lib/api/refresh-rss";
-import { subscribeRss } from "@/lib/api/subscribe-rss";
+import { RssImportConflict, subscribeRss } from "@/lib/api/subscribe-rss";
 import { urlHost } from "@/lib/url-host";
 
-/** The sheet content for subscribing to a checked RSS feed: choose how far back to import, then subscribe. */
-export function RssLookbackForm({
+/** The sheet content for subscribing to a checked RSS feed: choose how many articles to import, then subscribe. */
+export function RssImportForm({
   preview,
   onClose,
   onSubscribed,
@@ -17,30 +17,51 @@ export function RssLookbackForm({
   preview: RssPreview;
   onClose: () => void;
   /** Called with the number of articles imported. */
-  onSubscribed: (count: number) => void;
+  onSubscribed: (importedArticleCount: number) => void;
 }) {
   const { mutate } = useSWRConfig();
-  const [days, setDays] = useState(0);
+  const [selectedArticleCount, setSelectedArticleCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const max = preview.maxLookbackDays;
-  const count = preview.articleAges.filter((age) => age <= days).length;
+  const [availableArticleCount, setAvailableArticleCount] = useState(
+    preview.availableArticleCount,
+  );
+  const [alreadySubscribed, setAlreadySubscribed] = useState(false);
 
   async function subscribe(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setFeedback("");
     try {
-      await subscribeRss(preview.url, window.localStorage, {
-        lookbackDays: days,
-        expectedCount: count,
-      });
+      await subscribeRss(
+        preview.url,
+        window.localStorage,
+        selectedArticleCount,
+      );
       await refreshRss(mutate);
-      onSubscribed(count);
+      onSubscribed(selectedArticleCount);
     } catch (cause) {
       setFeedback(
         cause instanceof Error ? cause.message : "출처를 추가하지 못했어요.",
       );
+      if (cause instanceof RssImportConflict) {
+        try {
+          const updated = await previewRss(preview.url, window.localStorage);
+          setSelectedArticleCount(0);
+          setAvailableArticleCount(updated.availableArticleCount);
+          setAlreadySubscribed(updated.subscribed);
+          if (updated.subscribed) {
+            setFeedback("이미 구독 중인 RSS예요.");
+            await refreshRss(mutate);
+          }
+        } catch (previewError) {
+          setFeedback(
+            previewError instanceof Error
+              ? previewError.message
+              : "피드를 다시 확인하지 못했어요.",
+          );
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -57,44 +78,52 @@ export function RssLookbackForm({
           {` · ${urlHost(preview.url)}`}
         </>
       }
-      submitLabel={count > 0 ? `${count}개 받고 구독하기` : "구독하기"}
-      busy={busy}
+      submitLabel={
+        selectedArticleCount > 0
+          ? `${selectedArticleCount}개 받고 구독하기`
+          : "구독하기"
+      }
+      busy={busy || alreadySubscribed}
       onSubmit={subscribe}
     >
       <div className="flex flex-col items-center gap-1 rounded-md bg-primary-soft px-4 py-6 text-center">
         <label
-          htmlFor="rss-lookback"
+          htmlFor="rss-import-count"
           className="text-u-small font-medium text-ink-secondary"
         >
           가져올 이전 소식
         </label>
         <output
-          htmlFor="rss-lookback"
+          htmlFor="rss-import-count"
           aria-live="polite"
           className="flex items-baseline gap-1 font-bold text-primary tabular-nums"
         >
-          <span className="text-[56px]/[1.1] tracking-[-0.03em]">{count}</span>
+          <span className="text-[56px]/[1.1] tracking-[-0.03em]">
+            {selectedArticleCount}
+          </span>
           <span className="text-u-title">개</span>
         </output>
         <p className="text-u-body text-ink">
-          {days === 0
+          {selectedArticleCount === 0
             ? "지금부터 올라오는 새 소식만 받아요"
-            : days >= max
-              ? "지금까지 올라온 소식 전부"
-              : `최근 ${days}일 동안 올라온 소식`}
+            : selectedArticleCount === availableArticleCount
+              ? "가져올 수 있는 모든 소식"
+              : "가장 최근에 올라온 소식부터 받아요"}
         </p>
       </div>
-      {max > 0 && (
+      {availableArticleCount > 0 && (
         <div className="flex flex-col gap-2">
           <input
-            id="rss-lookback"
+            id="rss-import-count"
             type="range"
             min={0}
-            max={max}
-            value={days}
+            max={availableArticleCount}
+            value={selectedArticleCount}
             disabled={busy}
-            aria-valuetext={`${days}일, 소식 ${count}개`}
-            onChange={(event) => setDays(event.target.valueAsNumber)}
+            aria-valuetext={`소식 ${selectedArticleCount}개`}
+            onChange={(event) =>
+              setSelectedArticleCount(event.target.valueAsNumber)
+            }
             className="min-h-11 w-full accent-primary"
           />
           <div className="flex justify-between text-u-small text-ink-muted tabular-nums">

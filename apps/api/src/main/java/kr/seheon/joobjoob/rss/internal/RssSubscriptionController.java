@@ -5,8 +5,7 @@ import static kr.seheon.joobjoob.db.Tables.RSS_SUBSCRIPTIONS;
 import static org.jooq.impl.DSL.currentOffsetDateTime;
 import static org.jooq.impl.DSL.excluded;
 
-import java.time.Duration;
-import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,13 +29,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class RssSubscriptionController {
 
-	record SubscribeRequest(String url, Integer lookbackDays, Integer expectedCount) {
+	record PreviewRequest(String url) {
 	}
 
 	record CatalogFeed(String url, String title, String description) {
 	}
 
-	record Preview(String url, String title, int maxLookbackDays, List<Integer> articleAges, boolean subscribed) {
+	record Preview(String url, String title, int availableArticleCount, boolean subscribed) {
 	}
 
 	/** One of the caller's RSS subscriptions; {@code id} is the feed's. */
@@ -82,8 +81,8 @@ class RssSubscriptionController {
 	}
 
 	@PostMapping("/v1/rss-subscriptions/preview")
-	Preview preview(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
-		String url = normalizedUrl(request);
+	Preview preview(@AuthenticationPrincipal UUID user, @RequestBody PreviewRequest request) {
+		String url = normalizedUrl(request == null ? null : request.url());
 		Optional<UUID> existing = findFeed(user, url, false);
 		var subscribedTitle = db.select(RSS_FEEDS.TITLE)
 			.from(RSS_SUBSCRIPTIONS)
@@ -95,18 +94,15 @@ class RssSubscriptionController {
 			.limit(1)
 			.fetchOptional(RSS_FEEDS.TITLE);
 		if (subscribedTitle.isPresent()) {
-			return new Preview(url, subscribedTitle.get(), 0, List.of(), true);
+			return new Preview(url, subscribedTitle.get(), 0, true);
 		}
 		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		int maxDays = oldestAge(parsed.articles(), fetched.capturedAt());
-		List<Integer> ages = existing
+		int availableArticleCount = existing
 			.map(feed -> availableArticles(user, feed, parsed.articles()))
 			.orElse(parsed.articles())
-			.stream()
-			.map(article -> age(article, fetched.capturedAt(), maxDays))
-			.toList();
-		return new Preview(url, parsed.title(), maxDays, ages, false);
+			.size();
+		return new Preview(url, parsed.title(), availableArticleCount, false);
 	}
 
 	@DeleteMapping("/v1/rss-subscriptions/{id}")
@@ -122,15 +118,14 @@ class RssSubscriptionController {
 
 	@PostMapping("/v1/rss-subscriptions")
 	@ResponseStatus(HttpStatus.CREATED)
-	Map<String, String> subscribe(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
-		String url = normalizedUrl(request);
-		int days = request.lookbackDays() == null ? 0 : request.lookbackDays();
-		if (days < 0) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 기간은 0일 이상이어야 해요.");
+	Map<String, String> subscribe(@AuthenticationPrincipal UUID user, @RequestBody Map<String, Object> request) {
+		String url = normalizedUrl(request.get("url"));
+		if (!(request.get("importCount") instanceof Integer requestedImportCount)
+				|| requestedImportCount < 0 || request.containsKey("lookbackDays")) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 소식 개수를 0 이상의 정수로 입력해 주세요.");
 		}
 		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		Instant fetchedAt = fetched.capturedAt();
 		transaction.executeWithoutResult(status -> {
 			UUID feed = findFeed(user, url, true).orElseGet(() -> db.insertInto(RSS_FEEDS, RSS_FEEDS.OWNER_ID,
 					RSS_FEEDS.TITLE, RSS_FEEDS.SITE_URL, RSS_FEEDS.FEED_URL)
@@ -148,16 +143,18 @@ class RssSubscriptionController {
 				.set(RSS_SUBSCRIPTIONS.SUBSCRIBED_AT, excluded(RSS_SUBSCRIPTIONS.SUBSCRIBED_AT))
 				.where(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNotNull())
 				.execute();
+			List<NewArticle> imported = activated == 0 || requestedImportCount == 0 ? List.of()
+					: availableArticles(user, feed, parsed.articles()).stream()
+						.sorted(Comparator.comparing(NewArticle::publishedAt,
+								Comparator.nullsLast(Comparator.reverseOrder())))
+						.limit(requestedImportCount)
+						.toList();
+			if (imported.size() != requestedImportCount) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "피드가 변경됐어요. 가져올 소식을 다시 선택해 주세요.");
+			}
 			if (activated == 0) {
-				checkExpectedCount(request, 0);
 				return;
 			}
-			int maxDays = oldestAge(parsed.articles(), fetchedAt);
-			List<NewArticle> imported = days == 0 ? List.of() : availableArticles(user, feed, parsed.articles())
-				.stream()
-				.filter(article -> age(article, fetchedAt, maxDays) <= days)
-				.toList();
-			checkExpectedCount(request, imported.size());
 			UUID snapshot = snapshots.ingest(feed, fetched);
 			articles.deliverRssEntries(user, snapshot, imported.stream().map(NewArticle::key).toList());
 		});
@@ -175,37 +172,16 @@ class RssSubscriptionController {
 		return (lock ? query.forUpdate() : query).fetchOptional(RSS_FEEDS.ID);
 	}
 
-	private static void checkExpectedCount(SubscribeRequest request, int count) {
-		if (request.expectedCount() != null && request.expectedCount() != count) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "피드가 변경됐어요. 가져올 소식을 다시 확인해 주세요.");
-		}
-	}
-
 	private List<NewArticle> availableArticles(UUID user, UUID feed, List<NewArticle> entries) {
 		Set<String> seen = articles.receivedRssKeys(user, feed);
 		return entries.stream().filter(article -> !seen.contains(article.key())).toList();
 	}
 
-	private static String normalizedUrl(SubscribeRequest request) {
-		if (request == null || request.url() == null) {
+	private static String normalizedUrl(Object value) {
+		if (!(value instanceof String url)) {
 			throw FeedException.invalidUrl();
 		}
-		return FeedUrls.normalize(request.url().strip());
-	}
-
-	private static int oldestAge(List<NewArticle> entries, Instant fetchedAt) {
-		return entries.stream()
-			.mapToInt(article -> age(article, fetchedAt, 1))
-			.max()
-			.orElse(0);
-	}
-
-	private static int age(NewArticle article, Instant fetchedAt, int undatedAge) {
-		if (article.publishedAt() == null) {
-			return undatedAge;
-		}
-		long seconds = Duration.between(article.publishedAt(), fetchedAt).getSeconds();
-		return (int) Math.clamp(Math.ceilDiv(seconds, 86_400), 1, Integer.MAX_VALUE);
+		return FeedUrls.normalize(url.strip());
 	}
 
 }

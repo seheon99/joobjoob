@@ -20,7 +20,7 @@ test("subscribing posts the URL to /v1 with the guest token and returns the feed
       ),
     );
 
-  assert.deepEqual(await subscribeRss("https://example.com/rss", storage), {
+  assert.deepEqual(await subscribeRss("https://example.com/rss", storage, 0), {
     url: "https://example.com/rss",
     title: "Example",
   });
@@ -33,6 +33,7 @@ test("subscribing posts the URL to /v1 with the guest token and returns the feed
   );
   assert.deepEqual(JSON.parse(String(init?.body)), {
     url: "https://example.com/rss",
+    importCount: 0,
   });
 });
 
@@ -44,7 +45,7 @@ test("a rejected subscription throws the server's reason", async () => {
     ),
   );
 
-  await assert.rejects(subscribeRss("https://example.com/rss", storage), {
+  await assert.rejects(subscribeRss("https://example.com/rss", storage, 0), {
     message: "올바른 RSS 또는 Atom 피드가 아닙니다.",
   });
 });

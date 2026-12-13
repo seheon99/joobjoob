@@ -217,7 +217,7 @@ class RssSubscriptionTests {
 			.containsEntry("source", Map.of("kind", "rss", "title", "Stub & Feed", "feedId", rssSubscriptions(reader).getFirst().get("id")));
 		assertThat(feed(other)).isEmpty();
 
-		subscribe(reader, "http://feed.test/feed.xml");
+		subscribe(reader, "http://feed.test/feed.xml", 0);
 		assertThat(feed(reader)).hasSize(2);
 
 		subscribe(other, "http://feed.test/feed.xml");
@@ -244,7 +244,7 @@ class RssSubscriptionTests {
 
 		subscribe(first, "http://feed.test/catalog.xml");
 		subscribe(second, "http://feed.test/catalog.xml");
-		subscribe(second, "http://feed.test/catalog.xml");
+		subscribe(second, "http://feed.test/catalog.xml", 0);
 
 		assertThat(feed(first)).hasSize(2);
 		assertThat(feed(second)).hasSize(2);
@@ -274,6 +274,47 @@ class RssSubscriptionTests {
 	}
 
 	@Test
+	void subscribingRequiresAnExplicitWholeArticleCount() {
+		String url = "http://feed.test/feed.xml";
+		String reader = issueToken();
+
+		for (var body : List.of(Map.of("url", url), Map.of("url", url, "lookbackDays", 7),
+				Map.of("url", url, "importCount", 2, "lookbackDays", 0),
+				Map.of("url", url, "importCount", -1), Map.of("url", url, "importCount", 1.5))) {
+			int status = client().post()
+				.uri("/v1/rss-subscriptions")
+				.header("Authorization", "Bearer " + reader)
+				.body(body)
+				.exchange((request, response) -> response.getStatusCode().value());
+			assertThat(status).as("request %s", body).isEqualTo(400);
+		}
+		assertThat(rssSubscriptions(reader)).isEmpty();
+	}
+
+	@Test
+	void countImportRejectsTooFewAvailableArticlesAndImportsTheNewest() {
+		String url = "http://feed.test/feed.xml";
+		String reader = issueToken();
+
+		int staleStatus = client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", url, "importCount", 3))
+			.exchange((request, response) -> response.getStatusCode().value());
+		assertThat(staleStatus).isEqualTo(409);
+		assertThat(rssSubscriptions(reader)).isEmpty();
+		assertThat(feed(reader)).isEmpty();
+
+		client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", url, "importCount", 1))
+			.retrieve()
+			.toBodilessEntity();
+		assertThat(feed(reader)).extracting(article -> article.get("title")).containsExactly("Newer");
+	}
+
+	@Test
 	void recommendedFeedsCanBePreviewedSubscribedAndUnsubscribed() {
 		String url = "http://feed.test/recommended.xml";
 		jdbc.update("insert into rss_feeds (title, feed_url, recommended) values ('Recommended', ?, true)", url);
@@ -288,11 +329,7 @@ class RssSubscriptionTests {
 		assertThat(rssSubscriptions(reader)).isEmpty();
 
 		var preview = preview(reader, url);
-		assertThat(preview.get("articleAges")).asList().hasSize(2);
-		int newestAge = ((List<?>) preview.get("articleAges")).stream()
-			.mapToInt(age -> (Integer) age)
-			.min()
-			.orElseThrow();
+		assertThat(preview).containsEntry("availableArticleCount", 2);
 		assertThat(feed(reader)).isEmpty();
 
 		Instant beforeImport = Instant.now();
@@ -306,17 +343,17 @@ class RssSubscriptionTests {
 		subscribe(reader, url, 0);
 		assertThat(feed(reader)).isEmpty();
 		var subscription = rssSubscriptions(reader).getFirst();
-		assertThat(preview(reader, url)).containsEntry("subscribed", true).containsEntry("articleAges", List.of());
+		assertThat(preview(reader, url)).containsEntry("subscribed", true).containsEntry("availableArticleCount", 0);
 		int staleStatus = client().post()
 			.uri("/v1/rss-subscriptions")
 			.header("Authorization", "Bearer " + reader)
-			.body(Map.of("url", url, "lookbackDays", newestAge, "expectedCount", 1))
+			.body(Map.of("url", url, "importCount", 1))
 			.exchange((request, response) -> response.getStatusCode().value());
 		assertThat(staleStatus).isEqualTo(409);
 		unsubscribe(reader, subscription.get("id"));
 		assertThat(rssSubscriptions(reader)).isEmpty();
 
-		subscribe(reader, url, newestAge);
+		subscribe(reader, url, 1);
 		assertThat(feed(reader)).extracting(article -> article.get("title")).containsExactly("Newer");
 		Object discarded = feed(reader).getFirst().get("id");
 		client().put()
@@ -330,7 +367,8 @@ class RssSubscriptionTests {
 		unsubscribe(reader, subscription.get("id"));
 		assertThat(rssSubscriptions(reader)).isEmpty();
 		assertThat(feed(reader)).isEmpty();
-		subscribe(reader, url, Integer.MAX_VALUE);
+		assertThat(preview(reader, url)).containsEntry("availableArticleCount", 1);
+		subscribe(reader, url, 1);
 		assertThat(feed(reader)).extracting(article -> article.get("title")).containsExactly("Older");
 		var library = client().get()
 			.uri("/v1/library")
@@ -402,7 +440,7 @@ class RssSubscriptionTests {
 		String reader = issueToken();
 		String other = issueToken();
 		subscribe(reader, "http://feed.test/feed.xml");
-		subscribe(reader, "http://feed.test/feed.xml");
+		subscribe(reader, "http://feed.test/feed.xml", 0);
 
 		List<Map<String, Object>> subscriptions = rssSubscriptions(reader);
 
@@ -424,14 +462,14 @@ class RssSubscriptionTests {
 	}
 
 	private Map<String, Object> subscribe(String token, String url) {
-		return subscribe(token, url, Integer.MAX_VALUE);
+		return subscribe(token, url, 2);
 	}
 
-	private Map<String, Object> subscribe(String token, String url, int lookbackDays) {
+	private Map<String, Object> subscribe(String token, String url, int importCount) {
 		return client().post()
 			.uri("/v1/rss-subscriptions")
 			.header("Authorization", "Bearer " + token)
-			.body(Map.of("url", url, "lookbackDays", lookbackDays))
+			.body(Map.of("url", url, "importCount", importCount))
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
 	}
@@ -440,7 +478,7 @@ class RssSubscriptionTests {
 		return client().post()
 			.uri("/v1/rss-subscriptions")
 			.header("Authorization", "Bearer " + token)
-			.body(Map.of("url", url))
+			.body(Map.of("url", url, "importCount", 0))
 			.exchange((req, res) -> res.getStatusCode().value());
 	}
 

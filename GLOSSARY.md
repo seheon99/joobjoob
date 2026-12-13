@@ -144,9 +144,9 @@ _Avoid_: Dead, inactive, broken
 The older articles from an RSS feed that are brought in when a subscription starts. They count as inflow in the week they're imported.
 _Avoid_: Backfill, sync
 
-**Lookback period**:
-How far back a historical import reaches, chosen by the user when subscribing. It defaults to none.
-_Avoid_: Import range, history window
+**Historical import count**:
+The number of **Articles** the user chooses to receive through a **Historical import** when subscribing. It defaults to zero and includes only **Articles** the user has never received from that feed.
+_Avoid_: Lookback period, import range, history window
 
 **Personal address**:
 An Account User's own mail address at joobjoob, made of their handle. It never changes once issued.
