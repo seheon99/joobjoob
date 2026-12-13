@@ -38,7 +38,7 @@ export function RssUnsubscribeButton({
       aria-label={`${title} 구독 해지`}
       disabled={busy}
       onClick={() => void unsubscribe()}
-      className="flex min-h-10 flex-none cursor-pointer items-center rounded-sm bg-fill px-3 text-u-small font-medium text-ink-secondary disabled:opacity-50"
+      className="flex min-h-10 flex-none cursor-pointer items-center rounded-full bg-fill px-3 text-u-small font-medium text-ink-secondary disabled:opacity-50"
     >
       구독 해지
     </button>

@@ -21,7 +21,7 @@ export function NewsletterAddressSection() {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="min-h-12 cursor-pointer rounded-sm bg-primary text-u-label text-on-primary"
+          className="min-h-12 cursor-pointer rounded-full bg-primary text-u-label text-on-primary"
         >
           주소 만들기
         </button>

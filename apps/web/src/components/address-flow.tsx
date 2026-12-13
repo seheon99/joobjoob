@@ -170,7 +170,7 @@ export function AddressFlow({
               title="다른 주소로 바꾸기"
               disabled={!address}
               onClick={reroll}
-              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-sm text-primary disabled:opacity-40"
+              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-primary disabled:opacity-40"
             >
               <ArrowPathIcon className="size-5" />
             </button>
@@ -218,7 +218,7 @@ export function AddressFlow({
               <DialogButton onClick={onClose}>뒤로가기</DialogButton>
               <Link
                 href="/subscriptions"
-                className="flex min-h-12 items-center rounded-sm bg-primary px-4 text-base font-medium text-on-primary"
+                className="flex min-h-12 items-center rounded-full bg-primary px-4 text-base font-medium text-on-primary"
               >
                 구독 목록 보기
               </Link>
@@ -228,7 +228,7 @@ export function AddressFlow({
               <DialogButton onClick={onClose}>확인</DialogButton>
               <Link
                 href="/subscriptions/catalog"
-                className="flex min-h-12 items-center rounded-sm bg-primary px-4 text-base font-medium text-on-primary"
+                className="flex min-h-12 items-center rounded-full bg-primary px-4 text-base font-medium text-on-primary"
               >
                 카탈로그 보기
               </Link>
@@ -249,7 +249,7 @@ export function AddressFlow({
               aria-label="주소 복사"
               title="주소 복사"
               onClick={() => void navigator.clipboard.writeText(issued)}
-              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-sm text-primary"
+              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-primary"
             >
               <DocumentDuplicateIcon className="size-5" />
             </button>

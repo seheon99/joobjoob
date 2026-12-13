@@ -42,14 +42,14 @@ export function SheetForm({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-14 flex-1 cursor-pointer rounded-md bg-fill text-base font-medium text-ink"
+          className="min-h-14 flex-1 cursor-pointer rounded-full bg-fill text-base font-medium text-ink"
         >
           취소
         </button>
         <button
           type="submit"
           disabled={busy}
-          className="min-h-14 flex-2 cursor-pointer rounded-md bg-primary text-base font-medium text-on-primary disabled:opacity-50"
+          className="min-h-14 flex-2 cursor-pointer rounded-full bg-primary text-base font-medium text-on-primary disabled:opacity-50"
         >
           {submitLabel}
         </button>

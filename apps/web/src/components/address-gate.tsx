@@ -21,7 +21,7 @@ export function AddressGate({
       <button
         type="button"
         onClick={onCreate}
-        className="min-h-14 cursor-pointer rounded-md bg-primary text-u-label text-on-primary"
+        className="min-h-14 cursor-pointer rounded-full bg-primary text-u-label text-on-primary"
       >
         이메일 주소 만들기
       </button>

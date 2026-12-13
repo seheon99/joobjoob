@@ -63,7 +63,7 @@ export function SubscriptionSection() {
   }
 
   const smallButton =
-    "flex min-h-10 flex-none cursor-pointer items-center rounded-sm bg-fill px-3 text-u-small font-medium text-ink-secondary disabled:opacity-50";
+    "flex min-h-10 flex-none cursor-pointer items-center rounded-full bg-fill px-3 text-u-small font-medium text-ink-secondary disabled:opacity-50";
   return (
     <section aria-label="내 구독" className="flex flex-col gap-2 empty:hidden">
       {items.length > 0 && (

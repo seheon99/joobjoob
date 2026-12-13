@@ -55,7 +55,7 @@ export function AddressRows({
                 .writeText(address.address)
                 .then(() => setFeedback("주소를 복사했어요."))
             }
-            className="min-h-10 flex-none cursor-pointer rounded-sm bg-fill px-3 text-u-small font-medium text-ink-secondary"
+            className="min-h-10 flex-none cursor-pointer rounded-full bg-fill px-3 text-u-small font-medium text-ink-secondary"
           >
             복사
           </button>
@@ -77,7 +77,7 @@ export function AddressRows({
                   setDisplayName(address.displayName ?? "");
                   setRenaming(true);
                 }}
-                className="-my-2.5 -ml-2.5 flex size-11 flex-none cursor-pointer items-center justify-center rounded-sm text-ink-muted"
+                className="-my-2.5 -ml-2.5 flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-ink-muted"
               >
                 <PencilIcon className="size-4" />
               </button>

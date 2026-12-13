@@ -34,7 +34,7 @@ export function DoneBody({
         <button
           type="button"
           onClick={onClose}
-          className={`min-h-14 flex-1 cursor-pointer rounded-md text-base font-medium ${next ? "bg-fill text-ink" : "bg-primary text-on-primary"}`}
+          className={`min-h-14 flex-1 cursor-pointer rounded-full text-base font-medium ${next ? "bg-fill text-ink" : "bg-primary text-on-primary"}`}
         >
           {next ? "뒤로가기" : "확인"}
         </button>
@@ -42,7 +42,7 @@ export function DoneBody({
           <Link
             href={next.href}
             onClick={onClose}
-            className="flex min-h-14 flex-2 items-center justify-center rounded-md bg-primary text-base font-medium text-on-primary"
+            className="flex min-h-14 flex-2 items-center justify-center rounded-full bg-primary text-base font-medium text-on-primary"
           >
             {next.label}
           </Link>

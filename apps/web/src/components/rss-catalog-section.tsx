@@ -64,7 +64,7 @@ export function RssCatalogSection({
                   aria-label={`${feed.title} 구독 설정`}
                   disabled={busy}
                   onClick={() => onSubscribe(feed.url)}
-                  className="min-h-10 flex-none cursor-pointer rounded-sm bg-primary px-4 text-u-small font-medium text-on-primary disabled:opacity-50"
+                  className="min-h-10 flex-none cursor-pointer rounded-full bg-primary px-4 text-u-small font-medium text-on-primary disabled:opacity-50"
                 >
                   구독
                 </button>

@@ -45,7 +45,7 @@ export function AccountActions({ linked }: { linked: boolean }) {
               "로그아웃하지 못했어요.",
             )
           }
-          className="min-h-12 cursor-pointer rounded-sm border border-hairline text-u-label text-ink"
+          className="min-h-12 cursor-pointer rounded-full border border-hairline text-u-label text-ink"
         >
           로그아웃
         </button>

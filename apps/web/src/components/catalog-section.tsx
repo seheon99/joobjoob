@@ -119,7 +119,7 @@ export function CatalogSection({ query }: { query: string }) {
                   type="button"
                   disabled={busy !== null}
                   onClick={() => void subscribe(newsletter)}
-                  className="min-h-10 flex-none cursor-pointer rounded-sm bg-primary px-4 text-u-small font-medium text-on-primary disabled:opacity-50"
+                  className="min-h-10 flex-none cursor-pointer rounded-full bg-primary px-4 text-u-small font-medium text-on-primary disabled:opacity-50"
                 >
                   {newsletter.state === null ? "구독" : "다시 시도"}
                 </button>

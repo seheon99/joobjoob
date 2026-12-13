@@ -70,7 +70,7 @@ export function SignInButtons({
       theme: "outline",
       size: "large",
       text: "continue_with",
-      shape: "rectangular",
+      shape: "pill",
       locale: "ko",
       // Google caps the width at 400px.
       width: Math.min(parent.offsetWidth, 400),
@@ -139,7 +139,7 @@ export function SignInButtons({
                 if (!ok) void prepareApple().catch(failPreparing);
               })
             }
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-sm bg-black text-u-label text-white"
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-black bg-white text-u-label text-black"
           >
             <AppleMark />
             Apple로 계속하기
