@@ -1,12 +1,16 @@
 package kr.seheon.joobjoob.feed.internal;
 
+import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
+import static kr.seheon.joobjoob.feed.internal.ArticleStates.State.DISCARDED;
+import static kr.seheon.joobjoob.feed.internal.ArticleStates.State.RECEIVED;
+
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import kr.seheon.joobjoob.feed.internal.ArticleRows.FeedArticle;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jooq.DSLContext;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,10 +26,10 @@ class LibraryController {
 	record Library(List<LibraryArticle> picked, List<LibraryArticle> read, List<LibraryArticle> discarded) {
 	}
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
-	LibraryController(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	LibraryController(DSLContext db) {
+		this.db = db;
 	}
 
 	/** The caller's decided articles in three lists, each newest decision first; the feed order doesn't apply. */
@@ -33,18 +37,17 @@ class LibraryController {
 	@GetMapping("/v1/library")
 	Library library(@AuthenticationPrincipal UUID user) {
 		Library library = new Library(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
-		jdbc.sql(ArticleRows.SELECT + """
-				where s.user_id = :user and s.state <> 'received'
-				order by s.decided_at desc, s.article_id
-				""")
-			.param("user", user)
-			.query(rs -> {
-				LibraryArticle article = new LibraryArticle(ArticleRows.article(rs),
-						ArticleRows.instant(rs.getTimestamp("decided_at")));
-				if ("discarded".equals(rs.getString("state"))) {
+		ArticleRows.selectArticles(db)
+			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.ne(RECEIVED.column()))
+			.orderBy(USER_ARTICLE_STATES.DECIDED_AT.desc(), USER_ARTICLE_STATES.ARTICLE_ID.asc())
+			.fetch()
+			.forEach(row -> {
+				LibraryArticle article = new LibraryArticle(row.value1(),
+						ArticleRows.instant(row.get(USER_ARTICLE_STATES.DECIDED_AT)));
+				if (DISCARDED.column().equals(row.get(USER_ARTICLE_STATES.STATE))) {
 					library.discarded().add(article);
 				}
-				else if (rs.getTimestamp("read_at") == null) {
+				else if (row.get(USER_ARTICLE_STATES.READ_AT) == null) {
 					library.picked().add(article);
 				}
 				else {
