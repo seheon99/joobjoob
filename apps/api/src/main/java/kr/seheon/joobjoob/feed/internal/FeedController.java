@@ -4,6 +4,7 @@ import static kr.seheon.joobjoob.db.Tables.RSS_SNAPSHOTS;
 import static kr.seheon.joobjoob.db.Tables.RSS_SUBSCRIPTIONS;
 import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
 import static kr.seheon.joobjoob.db.Tables.USER_PREFERENCES;
+import static kr.seheon.joobjoob.feed.internal.ArticleStates.State.RECEIVED;
 import static org.jooq.impl.DSL.exists;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.select;
@@ -39,11 +40,11 @@ class FeedController {
 				RSS_SUBSCRIPTIONS.USER_ID.eq(USER_ARTICLE_STATES.USER_ID),
 				RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull()));
 		List<FeedArticle> articles = ArticleRows.selectArticles(db)
-			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.eq("received"),
+			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.eq(RECEIVED.column()),
 				RSS_SNAPSHOTS.FEED_ID.isNull().or(subscribed))
 			.orderBy(when(oldestFirst, USER_ARTICLE_STATES.SORT_AT).asc(), USER_ARTICLE_STATES.SORT_AT.desc(),
 				USER_ARTICLE_STATES.ARTICLE_ID.asc())
-			.fetch(ArticleRows::article);
+			.fetch(row -> row.value1());
 		return Map.of("articles", articles);
 	}
 

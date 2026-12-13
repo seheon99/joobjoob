@@ -1,6 +1,8 @@
 package kr.seheon.joobjoob.feed.internal;
 
 import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
+import static kr.seheon.joobjoob.feed.internal.ArticleStates.State.DISCARDED;
+import static kr.seheon.joobjoob.feed.internal.ArticleStates.State.RECEIVED;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.time.Instant;
@@ -36,13 +38,13 @@ class LibraryController {
 	Library library(@AuthenticationPrincipal UUID user) {
 		Library library = new Library(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 		ArticleRows.selectArticles(db)
-			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.ne("received"))
+			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.ne(RECEIVED.column()))
 			.orderBy(USER_ARTICLE_STATES.DECIDED_AT.desc(), USER_ARTICLE_STATES.ARTICLE_ID.asc())
 			.fetch()
 			.forEach(row -> {
-				LibraryArticle article = new LibraryArticle(ArticleRows.article(row),
+				LibraryArticle article = new LibraryArticle(row.value1(),
 						ArticleRows.instant(row.get(USER_ARTICLE_STATES.DECIDED_AT)));
-				if ("discarded".equals(row.get(USER_ARTICLE_STATES.STATE))) {
+				if (DISCARDED.column().equals(row.get(USER_ARTICLE_STATES.STATE))) {
 					library.discarded().add(article);
 				}
 				else if (row.get(USER_ARTICLE_STATES.READ_AT) == null) {

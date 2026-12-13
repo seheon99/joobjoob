@@ -7,18 +7,19 @@ import static kr.seheon.joobjoob.db.Tables.RSS_SNAPSHOTS;
 import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
 import static org.jooq.impl.DSL.coalesce;
 import static org.jooq.impl.DSL.lateral;
+import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.trueCondition;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.UUID;
 import org.jooq.DSLContext;
 import org.jooq.Field;
-import org.jooq.Record;
 import org.jooq.Record1;
+import org.jooq.Record4;
+import org.jooq.SelectField;
 import org.jooq.SelectJoinStep;
 import org.jooq.Table;
 
@@ -44,16 +45,18 @@ final class ArticleRows {
 
 	private static final Field<UUID> SNAPSHOT_ID = LATEST_OCCURRENCE.field(ARTICLE_OCCURRENCES.SNAPSHOT_ID);
 
-	private static final Field<String> SOURCE_TITLE = coalesce(RSS_FEEDS.TITLE, ARTICLES.SOURCE_TITLE)
-		.as("source_title");
+	private static final Field<String> SOURCE_TITLE = coalesce(RSS_FEEDS.TITLE, ARTICLES.SOURCE_TITLE);
+
+	private static final SelectField<FeedArticle> ARTICLE = row(ARTICLES.ID, ARTICLES.TITLE, ARTICLES.SUMMARY,
+			ARTICLES.URL, ARTICLES.IMAGE_URL, ARTICLES.PUBLISHED_AT, ARTICLES.AD, SNAPSHOT_ID, SOURCE_TITLE,
+			RSS_SNAPSHOTS.FEED_ID).mapping(ArticleRows::article);
 
 	private ArticleRows() {
 	}
 
-	static SelectJoinStep<Record> selectArticles(DSLContext db) {
-		return db.select(List.of(ARTICLES.ID, ARTICLES.TITLE, ARTICLES.SUMMARY, ARTICLES.URL, ARTICLES.IMAGE_URL,
-				ARTICLES.PUBLISHED_AT, ARTICLES.AD, SNAPSHOT_ID, SOURCE_TITLE, RSS_SNAPSHOTS.FEED_ID,
-				USER_ARTICLE_STATES.STATE, USER_ARTICLE_STATES.READ_AT, USER_ARTICLE_STATES.DECIDED_AT))
+	static SelectJoinStep<Record4<FeedArticle, String, OffsetDateTime, OffsetDateTime>> selectArticles(DSLContext db) {
+		return db.select(ARTICLE, USER_ARTICLE_STATES.STATE, USER_ARTICLE_STATES.READ_AT,
+				USER_ARTICLE_STATES.DECIDED_AT)
 			.from(USER_ARTICLE_STATES)
 			.join(ARTICLES).on(ARTICLES.ID.eq(USER_ARTICLE_STATES.ARTICLE_ID))
 			.leftJoin(LATEST_OCCURRENCE).on(trueCondition())
@@ -61,11 +64,10 @@ final class ArticleRows {
 			.leftJoin(RSS_FEEDS).on(RSS_FEEDS.ID.eq(RSS_SNAPSHOTS.FEED_ID));
 	}
 
-	static FeedArticle article(Record row) {
-		return new FeedArticle(row.get(ARTICLES.ID), row.get(ARTICLES.TITLE), row.get(ARTICLES.SUMMARY),
-				row.get(ARTICLES.URL), row.get(ARTICLES.IMAGE_URL), instant(row.get(ARTICLES.PUBLISHED_AT)),
-				row.get(ARTICLES.AD), new Source(row.get(SNAPSHOT_ID) == null ? "newsletter" : "rss",
-						row.get(SOURCE_TITLE), row.get(RSS_SNAPSHOTS.FEED_ID)));
+	private static FeedArticle article(UUID id, String title, String summary, String url, String imageUrl,
+			OffsetDateTime publishedAt, boolean ad, UUID snapshot, String sourceTitle, UUID feedId) {
+		return new FeedArticle(id, title, summary, url, imageUrl, instant(publishedAt), ad,
+				new Source(snapshot == null ? "newsletter" : "rss", sourceTitle, feedId));
 	}
 
 	static Instant instant(OffsetDateTime timestamp) {

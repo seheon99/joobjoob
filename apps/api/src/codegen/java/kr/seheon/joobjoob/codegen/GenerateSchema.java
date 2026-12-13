@@ -17,11 +17,14 @@ public final class GenerateSchema {
 	}
 
 	public static void main(String[] args) throws Exception {
-		try (var postgres = new PostgreSQLContainer(args[0])) {
+		String image = args[0];
+		Path migrations = Path.of(args[1]);
+		String outputDirectory = args[2];
+		try (var postgres = new PostgreSQLContainer(image)) {
 			postgres.start();
 			Flyway.configure()
 				.dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-				.locations("filesystem:" + Path.of(args[1]))
+				.locations("filesystem:" + migrations)
 				.load()
 				.migrate();
 
@@ -34,7 +37,7 @@ public final class GenerateSchema {
 						.withOutputSchemaToDefault(true))
 					.withGenerate(new Generate().withGeneratedAnnotation(true).withGeneratedAnnotationDate(false)
 						.withGeneratedAnnotationConfigurationHash(false).withNewline("\n"))
-					.withTarget(new Target().withDirectory(args[2]).withPackageName("kr.seheon.joobjoob.db")
+					.withTarget(new Target().withDirectory(outputDirectory).withPackageName("kr.seheon.joobjoob.db")
 						.withEncoding("UTF-8").withLocale("en").withClean(true))));
 		}
 	}
