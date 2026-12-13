@@ -147,7 +147,7 @@ export function SignInButtons({
             className="relative flex min-h-control cursor-pointer items-center justify-center rounded-full bg-black px-10 text-u-label text-white"
           >
             <AppleMark className="absolute top-1/2 left-4 size-icon-md -translate-y-1/2" />
-            애플로 로그인하기
+            애플 계정으로 로그인
           </button>
         </>
       )}
