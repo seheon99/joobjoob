@@ -4,6 +4,7 @@ import {
   Cog6ToothIcon,
   InboxIcon,
   RssIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
@@ -18,6 +19,7 @@ const tabs = [
   ["/", "받은 항목", InboxIcon],
   ["/library", "보관함", ArchiveBoxIcon],
   ["/subscriptions", "구독", RssIcon],
+  ["/account", "내 정보", UserIcon],
 ] as const;
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -51,7 +53,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       ? (["구독", subscriptions.length] as const)
       : path === "/"
         ? (["받은 항목", feed.length] as const)
-        : null;
+        : path === "/account"
+          ? (["내 정보", undefined] as const)
+          : null;
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-app flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">

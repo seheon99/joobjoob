@@ -1,5 +1,7 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import static kr.seheon.joobjoob.db.Tables.USER_IDENTITIES;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -7,6 +9,8 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
+import org.jooq.DSLContext;
+import org.jooq.Records;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -22,8 +26,11 @@ class Sessions {
 
 	private final JdbcClient jdbc;
 
-	Sessions(JdbcClient jdbc) {
+	private final DSLContext db;
+
+	Sessions(JdbcClient jdbc, DSLContext db) {
 		this.jdbc = jdbc;
+		this.db = db;
 	}
 
 	@Transactional
@@ -63,6 +70,19 @@ class Sessions {
 
 	boolean linked(UUID user) {
 		return jdbc.sql("select linked_at is not null from users where id = ?").param(user).query(Boolean.class).single();
+	}
+
+	/** The identity the user signed in with, the first one if there were several; empty for a Guest User. */
+	Optional<Identity> identity(UUID user) {
+		return db.select(USER_IDENTITIES.PROVIDER, USER_IDENTITIES.NAME)
+			.from(USER_IDENTITIES)
+			.where(USER_IDENTITIES.USER_ID.eq(user))
+			.orderBy(USER_IDENTITIES.CREATED_AT)
+			.limit(1)
+			.fetchOptional(Records.mapping(Identity::new));
+	}
+
+	record Identity(String provider, String name) {
 	}
 
 	Optional<UUID> resolve(String token) {

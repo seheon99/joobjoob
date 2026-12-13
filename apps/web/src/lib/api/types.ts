@@ -4,6 +4,13 @@ export type ApiStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 /** An article's stored state; Undo writes `RECEIVED` back. */
 export type ArticleState = "RECEIVED" | "PICKED" | "DISCARDED";
 
+/** The caller: an Account User names the provider they signed in with and its profile name (Apple gives none). */
+export type Me = {
+  linked: boolean;
+  provider: "google" | "apple" | null;
+  name: string | null;
+};
+
 export type PersonalAddress = {
   handle: string;
   address: string;

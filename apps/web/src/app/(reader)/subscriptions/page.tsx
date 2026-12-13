@@ -1,10 +1,7 @@
 "use client";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
-import { AccountSection } from "@/components/account-section";
-import { AddressSection } from "@/components/address-section";
 import { FeedImportSheet } from "@/components/feed-import-sheet";
-import { LegalLinks } from "@/components/legal-links";
 import { ListRow } from "@/components/list/list-row";
 import { SourceMark } from "@/components/list/source-mark";
 import { MailSection } from "@/components/mail-section";
@@ -21,7 +18,6 @@ export default function Subscriptions() {
   const [importing, setImporting] = useState(false);
   const [feedback, setFeedback] = useState("");
   const rss = useRssPreview();
-  const [account, setAccount] = useState(0);
 
   return (
     <div className="flex flex-col gap-4 px-6 pt-2 pb-4">
@@ -93,16 +89,8 @@ export default function Subscriptions() {
           {feedback}
         </p>
       </section>
-      <SubscriptionSection key={`subscriptions-${account}`} />
-      <AddressSection key={account} />
-      <MailSection key={`mail-${account}`} />
-      <AccountSection
-        onChange={() => {
-          setAccount((n) => n + 1);
-          rss.clear();
-        }}
-      />
-      <LegalLinks className="pt-4 pb-2" />
+      <SubscriptionSection />
+      <MailSection />
     </div>
   );
 }

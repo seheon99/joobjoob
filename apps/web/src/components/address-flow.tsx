@@ -13,24 +13,28 @@ import { SheetField } from "@/components/sheet/sheet-field";
 import { getAddressOptions } from "@/lib/api/get-address-options";
 import { issueAddress } from "@/lib/api/issue-address";
 import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
-import type { CatalogNewsletter } from "@/lib/api/types";
+import type { CatalogNewsletter, PersonalAddress } from "@/lib/api/types";
 
 const FRONT = /^[a-z0-9]{3,20}$/;
 const DOMAIN = "joobjoob.seheon.kr";
 
 /**
- * Subscribing to a newsletter before the user has a personal address: pick a name and an ID,
- * confirm the address (it can't be changed later), then create it and subscribe in one go.
+ * Making the personal address: pick a name and an ID, confirm the address (it can't be changed later),
+ * then create it, and subscribe to `newsletter` in the same go when there is one.
  */
 export function AddressFlow({
+  open,
   newsletter,
   onClose,
+  onIssued,
   onSubscribed,
 }: {
-  /** The newsletter to subscribe to; null keeps the flow closed. */
-  newsletter: CatalogNewsletter | null;
+  open: boolean;
+  /** The newsletter to subscribe to once the address exists. */
+  newsletter?: CatalogNewsletter | null;
   onClose: () => void;
-  onSubscribed: (updated: CatalogNewsletter) => void;
+  onIssued?: (address: PersonalAddress) => void;
+  onSubscribed?: (updated: CatalogNewsletter) => void;
 }) {
   const [step, setStep] = useState<"form" | "confirm" | "done">("form");
   const [displayName, setDisplayName] = useState("");
@@ -45,11 +49,11 @@ export function AddressFlow({
   const back = backs[pick];
 
   useEffect(() => {
-    if (newsletter) {
+    if (open) {
       setStep("form");
       setFeedback("");
     }
-  }, [newsletter]);
+  }, [open]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `round` asks for a fresh set of back parts once every offered one has been shown.
   useEffect(() => {
@@ -75,7 +79,7 @@ export function AddressFlow({
   }
 
   async function create() {
-    if (!newsletter || !back) return;
+    if (!back) return;
     setBusy(true);
     setFeedback("");
     try {
@@ -86,9 +90,11 @@ export function AddressFlow({
         window.localStorage,
       );
       setIssued(address.address);
-      onSubscribed(
-        await subscribeNewsletter(newsletter.id, window.localStorage),
-      );
+      onIssued?.(address);
+      if (newsletter)
+        onSubscribed?.(
+          await subscribeNewsletter(newsletter.id, window.localStorage),
+        );
       setStep("done");
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "실패했어요.");
@@ -99,6 +105,7 @@ export function AddressFlow({
   }
 
   const address = valid && back ? `${front}-${back}@${DOMAIN}` : null;
+  const createLabel = newsletter ? "주소 만들고 구독하기" : "주소 만들기";
   const status = (
     <p role="status" className="text-u-small text-negative empty:hidden">
       {feedback}
@@ -107,7 +114,7 @@ export function AddressFlow({
   return (
     <>
       <CenterDialog
-        open={!!newsletter && step === "form"}
+        open={open && step === "form"}
         onClose={onClose}
         closable
         title="뉴스레터 주소"
@@ -120,7 +127,7 @@ export function AddressFlow({
               disabled={!address}
               onClick={() => setStep("confirm")}
             >
-              주소 만들고 구독하기
+              {createLabel}
             </DialogButton>
           </>
         }
@@ -172,7 +179,7 @@ export function AddressFlow({
         {status}
       </CenterDialog>
       <CenterDialog
-        open={!!newsletter && step === "confirm"}
+        open={open && step === "confirm"}
         onClose={() => setStep("form")}
         role="alertdialog"
         title="메일 주소 확인"
@@ -181,35 +188,52 @@ export function AddressFlow({
             <span className="font-bold wrap-anywhere text-primary">
               {address}
             </span>{" "}
-            주소로 만들고 구독할까요? 주소를 한 번 만든 뒤에는 바꿀 수 없어요.
+            주소로 {newsletter ? "만들고 구독할까요?" : "만들까요?"} 주소를 한
+            번 만든 뒤에는 바꿀 수 없어요.
           </>
         }
         actions={
           <>
             <DialogButton onClick={() => setStep("form")}>취소</DialogButton>
             <DialogButton primary disabled={busy} onClick={() => void create()}>
-              주소 만들고 구독하기
+              {createLabel}
             </DialogButton>
           </>
         }
       />
       <CenterDialog
-        open={!!newsletter && step === "done"}
+        open={open && step === "done"}
         onClose={onClose}
         centered
         icon={<DoneMark />}
-        title="주소를 만들고 구독했어요!"
-        description="새 편지가 이 주소로 오면 받은 항목에 쌓여요."
+        title={newsletter ? "주소를 만들고 구독했어요!" : "주소를 만들었어요!"}
+        description={
+          newsletter
+            ? "새 편지가 이 주소로 오면 받은 항목에 쌓여요."
+            : "이제 카탈로그의 뉴스레터를 구독할 수 있어요."
+        }
         actions={
-          <>
-            <DialogButton onClick={onClose}>뒤로가기</DialogButton>
-            <Link
-              href="/subscriptions"
-              className="flex min-h-12 items-center rounded-sm bg-primary px-4 text-base font-medium text-on-primary"
-            >
-              구독 목록 보기
-            </Link>
-          </>
+          newsletter ? (
+            <>
+              <DialogButton onClick={onClose}>뒤로가기</DialogButton>
+              <Link
+                href="/subscriptions"
+                className="flex min-h-12 items-center rounded-sm bg-primary px-4 text-base font-medium text-on-primary"
+              >
+                구독 목록 보기
+              </Link>
+            </>
+          ) : (
+            <>
+              <DialogButton onClick={onClose}>확인</DialogButton>
+              <Link
+                href="/subscriptions/catalog"
+                className="flex min-h-12 items-center rounded-sm bg-primary px-4 text-base font-medium text-on-primary"
+              >
+                카탈로그 보기
+              </Link>
+            </>
+          )
         }
       >
         <AddressBox

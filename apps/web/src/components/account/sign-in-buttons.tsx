@@ -1,0 +1,154 @@
+"use client";
+import Script from "next/script";
+import { useRef, useState } from "react";
+import { AppleMark } from "@/components/account/apple-mark";
+import { switchAccount } from "@/lib/account/switch-account";
+import { getSignInNonce } from "@/lib/api/get-sign-in-nonce";
+import { signIn } from "@/lib/api/sign-in";
+
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+const APPLE_CLIENT_ID = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID;
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize(config: {
+            client_id: string;
+            nonce: string;
+            callback: (response: { credential: string }) => void;
+          }): void;
+          renderButton(parent: HTMLElement, options: object): void;
+        };
+      };
+    };
+    AppleID?: {
+      auth: {
+        init(config: {
+          clientId: string;
+          scope: string;
+          redirectURI: string;
+          nonce: string;
+          usePopup: boolean;
+        }): void;
+        signIn(): Promise<{ authorization: { id_token: string } }>;
+      };
+    };
+  }
+}
+
+/**
+ * Google and Apple sign-in, stacked full width; each appears only when its client ID is set.
+ * Google draws its own button, so it follows Google's look rather than ours.
+ */
+export function SignInButtons({
+  onSignedIn,
+}: {
+  /** Called once the guest is an Account User; cached responses are already refetching. */
+  onSignedIn?: () => void;
+}) {
+  const [feedback, setFeedback] = useState("");
+  const googleButton = useRef<HTMLDivElement>(null);
+
+  // Each ID token must carry a fresh nonce from the server, so every attempt is prepared with a new one.
+  async function prepareGoogle() {
+    const parent = googleButton.current;
+    if (!GOOGLE_CLIENT_ID || !window.google || !parent) return;
+    const nonce = await getSignInNonce(window.localStorage);
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      nonce,
+      callback: ({ credential }) =>
+        void run(() => signIn("google", credential, window.localStorage)).then(
+          (ok) => {
+            if (!ok) void prepareGoogle().catch(failPreparing);
+          },
+        ),
+    });
+    window.google.accounts.id.renderButton(parent, {
+      theme: "outline",
+      size: "large",
+      text: "continue_with",
+      shape: "rectangular",
+      locale: "ko",
+      // Google caps the width at 400px.
+      width: Math.min(parent.offsetWidth, 400),
+    });
+  }
+
+  async function prepareApple() {
+    if (!APPLE_CLIENT_ID || !window.AppleID) return;
+    const nonce = await getSignInNonce(window.localStorage);
+    window.AppleID.auth.init({
+      clientId: APPLE_CLIENT_ID,
+      scope: "name",
+      redirectURI: window.location.origin,
+      nonce,
+      usePopup: true,
+    });
+  }
+
+  function failPreparing() {
+    setFeedback("로그인을 준비하지 못했어요.");
+  }
+
+  /** Resolves to whether signing in worked. */
+  async function run(action: () => Promise<void>): Promise<boolean> {
+    try {
+      await action();
+      switchAccount();
+      setFeedback("");
+      onSignedIn?.();
+      return true;
+    } catch {
+      setFeedback("로그인하지 못했어요.");
+      return false;
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {GOOGLE_CLIENT_ID && (
+        <>
+          <Script
+            src="https://accounts.google.com/gsi/client"
+            onReady={() => void prepareGoogle().catch(failPreparing)}
+          />
+          <div ref={googleButton} className="flex min-h-12 justify-center" />
+        </>
+      )}
+      {APPLE_CLIENT_ID && (
+        <>
+          <Script
+            src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/ko_KR/appleid.auth.js"
+            onReady={() => void prepareApple().catch(failPreparing)}
+          />
+          <button
+            type="button"
+            onClick={() =>
+              void run(async () => {
+                const response = await window.AppleID?.auth.signIn();
+                if (!response) throw new Error("Apple JS not loaded");
+                await signIn(
+                  "apple",
+                  response.authorization.id_token,
+                  window.localStorage,
+                );
+              }).then((ok) => {
+                if (!ok) void prepareApple().catch(failPreparing);
+              })
+            }
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-sm bg-black text-u-label text-white"
+          >
+            <AppleMark />
+            Apple로 계속하기
+          </button>
+        </>
+      )}
+      <p role="status" className="text-u-small text-negative empty:hidden">
+        {feedback}
+      </p>
+    </div>
+  );
+}

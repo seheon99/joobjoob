@@ -56,6 +56,19 @@ class AccountSignInTests {
 	}
 
 	@Test
+	void meNamesTheProviderAndProfileNameOfAnAccountUser() {
+		String guest = guestToken();
+		assertThat(me(guest)).containsEntry("provider", null).containsEntry("name", null);
+
+		String google = signIn(guest, "google", googleToken(guest, "g-me", claims -> claims.claim("name", "Seheon")));
+		assertThat(me(google)).containsEntry("provider", "google").containsEntry("name", "Seheon");
+
+		String appleGuest = guestToken();
+		String apple = signIn(appleGuest, "apple", appleToken(appleGuest, "a-me"));
+		assertThat(me(apple)).containsEntry("provider", "apple").containsEntry("name", null);
+	}
+
+	@Test
 	void linkingReplacesTheGuestToken() {
 		String guest = guestToken();
 
