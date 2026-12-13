@@ -69,8 +69,9 @@ export function SignInButtons({
     window.google.accounts.id.renderButton(parent, {
       theme: "outline",
       size: "large",
-      text: "signin_with",
+      text: "continue_with",
       shape: "pill",
+      logo_alignment: "center",
       locale: "ko",
       width: parent.offsetWidth,
     });
@@ -116,10 +117,10 @@ export function SignInButtons({
             src="https://accounts.google.com/gsi/client"
             onReady={() => void prepareGoogle().catch(failPreparing)}
           />
-          {/* Scale Google's fixed 40px control to the 48px design-system height. */}
+          {/* Size the SDK control to 48px and apply the design outline without intercepting input. */}
           <div
             ref={googleButton}
-            className="flex min-h-control-compact [zoom:1.2] justify-center"
+            className="relative flex min-h-control-compact [zoom:1.2] justify-center rounded-full not-empty:after:pointer-events-none not-empty:after:absolute not-empty:after:inset-0 not-empty:after:z-10 not-empty:after:rounded-full not-empty:after:border not-empty:after:border-hairline"
           />
         </>
       )}
@@ -144,10 +145,10 @@ export function SignInButtons({
                 if (!ok) void prepareApple().catch(failPreparing);
               })
             }
-            className="relative flex min-h-control cursor-pointer items-center justify-center rounded-full bg-black px-10 text-u-label text-white"
+            className="flex min-h-control cursor-pointer items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-4 text-u-label text-ink"
           >
-            <AppleMark className="absolute top-1/2 left-4 size-icon-md -translate-y-1/2" />
-            Apple 계정으로 로그인
+            <AppleMark className="size-icon-md shrink-0" />
+            Apple로 계속하기
           </button>
         </>
       )}
