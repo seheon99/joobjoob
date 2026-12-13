@@ -3,9 +3,9 @@ import { type FormEvent, useState } from "react";
 import { useSWRConfig } from "swr";
 import { SourceMark } from "@/components/list/source-mark";
 import { SheetForm } from "@/components/sheet/sheet-form";
-import type { RssPreview } from "@/lib/api/preview-rss";
+import { previewRss, type RssPreview } from "@/lib/api/preview-rss";
 import { refreshRss } from "@/lib/api/refresh-rss";
-import { subscribeRss } from "@/lib/api/subscribe-rss";
+import { RssImportConflict, subscribeRss } from "@/lib/api/subscribe-rss";
 import { urlHost } from "@/lib/url-host";
 
 /** The sheet content for subscribing to a checked RSS feed: choose how many articles to import, then subscribe. */
@@ -23,7 +23,10 @@ export function RssImportForm({
   const [selectedArticleCount, setSelectedArticleCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const availableArticleCount = preview.articleAges.length;
+  const [availableArticleCount, setAvailableArticleCount] = useState(
+    preview.availableArticleCount,
+  );
+  const [alreadySubscribed, setAlreadySubscribed] = useState(false);
 
   async function subscribe(event: FormEvent) {
     event.preventDefault();
@@ -41,6 +44,24 @@ export function RssImportForm({
       setFeedback(
         cause instanceof Error ? cause.message : "출처를 추가하지 못했어요.",
       );
+      if (cause instanceof RssImportConflict) {
+        try {
+          const updated = await previewRss(preview.url, window.localStorage);
+          setSelectedArticleCount(0);
+          setAvailableArticleCount(updated.availableArticleCount);
+          setAlreadySubscribed(updated.subscribed);
+          if (updated.subscribed) {
+            setFeedback("이미 구독 중인 RSS예요.");
+            await refreshRss(mutate);
+          }
+        } catch (previewError) {
+          setFeedback(
+            previewError instanceof Error
+              ? previewError.message
+              : "피드를 다시 확인하지 못했어요.",
+          );
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -62,7 +83,7 @@ export function RssImportForm({
           ? `${selectedArticleCount}개 받고 구독하기`
           : "구독하기"
       }
-      busy={busy}
+      busy={busy || alreadySubscribed}
       onSubmit={subscribe}
     >
       <div className="flex flex-col items-center gap-1 rounded-md bg-primary-soft px-4 py-6 text-center">

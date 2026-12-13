@@ -26,7 +26,7 @@ export function UnsubscribeNotice() {
   async function undo() {
     if (!feed) return;
     try {
-      await subscribeRss(feed.url, window.localStorage);
+      await subscribeRss(feed.url, window.localStorage, 0);
       clear();
       await refreshRss(mutate);
     } catch {

@@ -29,6 +29,7 @@ test("readers choose how much recommended RSS history to import and can unsubscr
     url: "https://example.org/feed",
   };
   let subscribed = false;
+  let availableArticleCount = 2;
   const requests: unknown[] = [];
   vi.stubGlobal(
     "fetch",
@@ -38,12 +39,19 @@ test("readers choose how much recommended RSS history to import and can unsubscr
       if (path === "/v1/rss-subscriptions/preview") {
         return Response.json({
           ...source,
-          maxLookbackDays: 1,
-          articleAges: subscribed ? [] : [1, 1],
+          availableArticleCount: subscribed ? 0 : availableArticleCount,
+          subscribed,
         });
       }
       if (path === "/v1/rss-subscriptions" && init?.method === "POST") {
-        requests.push(JSON.parse(String(init.body)));
+        const request = JSON.parse(String(init.body));
+        requests.push(request);
+        if (request.importCount > availableArticleCount) {
+          return Response.json(
+            { detail: "가져올 소식을 다시 선택해 주세요." },
+            { status: 409 },
+          );
+        }
         subscribed = true;
         return Response.json(source, { status: 201 });
       }
@@ -74,6 +82,15 @@ test("readers choose how much recommended RSS history to import and can unsubscr
   assert.equal((articleCountSlider as HTMLInputElement).value, "0");
   assert.ok(screen.getByRole("button", { name: "구독하기" }));
   assert.deepEqual(requests, []);
+
+  fireEvent.change(articleCountSlider, { target: { value: "2" } });
+  availableArticleCount = 1;
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "2개 받고 구독하기" }));
+  });
+  await screen.findByText("가져올 소식을 다시 선택해 주세요.");
+  assert.equal((articleCountSlider as HTMLInputElement).value, "0");
+  assert.equal((articleCountSlider as HTMLInputElement).max, "1");
 
   fireEvent.change(articleCountSlider, { target: { value: "1" } });
   await act(async () => {
@@ -107,7 +124,8 @@ test("readers choose how much recommended RSS history to import and can unsubscr
   await screen.findByRole("button", { name: "Example RSS 구독 해지" });
 
   assert.deepEqual(requests, [
-    { url: source.url, importCount: 1, expectedCount: 1 },
-    { url: source.url, importCount: 0, expectedCount: 0 },
+    { url: source.url, importCount: 2 },
+    { url: source.url, importCount: 1 },
+    { url: source.url, importCount: 0 },
   ]);
 });

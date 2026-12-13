@@ -89,7 +89,7 @@ test("unsubscribing shows a notice whose 되돌리기 subscribes again without i
       {
         method: "POST",
         path: "/v1/rss-subscriptions",
-        body: { url: "https://example.org/feed" },
+        body: { url: "https://example.org/feed", importCount: 0 },
       },
     ],
   );

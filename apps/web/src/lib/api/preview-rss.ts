@@ -4,7 +4,7 @@ import type { ApiStorage } from "./types";
 export type RssPreview = {
   url: string;
   title: string;
-  articleAges: number[];
+  availableArticleCount: number;
   subscribed: boolean;
 };
 
