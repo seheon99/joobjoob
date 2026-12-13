@@ -32,6 +32,26 @@ class ArticleStateTests {
 	Consumption consumption;
 
 	@Test
+	void aHistoryInsertFailureRollsBackTheDecision() {
+		Guest guest = guest();
+		UUID article = receive(guest, "Still received", false);
+		Instant since = Instant.now().minusSeconds(60);
+		jdbc.execute("alter table article_state_changes add constraint reject_test_history check (article_id <> '"
+				+ article + "'::uuid)");
+		try {
+			assertThat(status(guest, article, "PICKED")).isEqualTo(500);
+			assertThat(feedTitles(guest)).containsExactly("Still received");
+			assertThat(consumed(guest, since)).isZero();
+		}
+		finally {
+			jdbc.execute("alter table article_state_changes drop constraint reject_test_history");
+		}
+		write(guest, article, "PICKED");
+		assertThat(feedTitles(guest)).isEmpty();
+		assertThat(consumed(guest, since)).isEqualTo(1);
+	}
+
+	@Test
 	void aWriteSetsTheStateAndTheLatestArrivalWins() {
 		Guest guest = guest();
 		UUID first = receive(guest, "First", false);
