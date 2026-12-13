@@ -39,8 +39,8 @@ declare global {
 }
 
 /**
- * Google and Apple sign-in, stacked full width; each appears only when its client ID is set.
- * Google draws its own button, so it follows Google's look rather than ours.
+ * Google and Apple sign-in, stacked at the same width when both are configured.
+ * Both controls use the standard design-system control height.
  */
 export function SignInButtons({
   onSignedIn,
@@ -69,11 +69,10 @@ export function SignInButtons({
     window.google.accounts.id.renderButton(parent, {
       theme: "outline",
       size: "large",
-      text: "continue_with",
+      text: "signin_with",
       shape: "pill",
       locale: "ko",
-      // Google caps the width at 400px.
-      width: Math.min(parent.offsetWidth, 400),
+      width: parent.offsetWidth,
     });
   }
 
@@ -108,14 +107,20 @@ export function SignInButtons({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      className={`flex w-full flex-col gap-2 ${GOOGLE_CLIENT_ID ? "mx-auto max-w-[400px]" : ""}`}
+    >
       {GOOGLE_CLIENT_ID && (
         <>
           <Script
             src="https://accounts.google.com/gsi/client"
             onReady={() => void prepareGoogle().catch(failPreparing)}
           />
-          <div ref={googleButton} className="flex min-h-12 justify-center" />
+          {/* Scale Google's fixed 40px control to the 48px design-system height. */}
+          <div
+            ref={googleButton}
+            className="flex min-h-control-compact [zoom:1.2] justify-center"
+          />
         </>
       )}
       {APPLE_CLIENT_ID && (
@@ -139,10 +144,10 @@ export function SignInButtons({
                 if (!ok) void prepareApple().catch(failPreparing);
               })
             }
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-black bg-white text-u-label text-black"
+            className="relative flex min-h-control cursor-pointer items-center justify-center rounded-full bg-black px-10 text-u-label text-white"
           >
-            <AppleMark />
-            Apple로 계속하기
+            <AppleMark className="absolute top-1/2 left-4 size-icon-md -translate-y-1/2" />
+            Apple 계정으로 로그인
           </button>
         </>
       )}
