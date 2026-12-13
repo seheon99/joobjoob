@@ -8,8 +8,8 @@ import { refreshRss } from "@/lib/api/refresh-rss";
 import { subscribeRss } from "@/lib/api/subscribe-rss";
 import { urlHost } from "@/lib/url-host";
 
-/** The sheet content for subscribing to a checked RSS feed: choose how far back to import, then subscribe. */
-export function RssLookbackForm({
+/** The sheet content for subscribing to a checked RSS feed: choose how many articles to import, then subscribe. */
+export function RssImportForm({
   preview,
   onClose,
   onSubscribed,
@@ -20,21 +20,17 @@ export function RssLookbackForm({
   onSubscribed: (count: number) => void;
 }) {
   const { mutate } = useSWRConfig();
-  const [days, setDays] = useState(0);
+  const [count, setCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const max = preview.maxLookbackDays;
-  const count = preview.articleAges.filter((age) => age <= days).length;
+  const max = preview.articleAges.length;
 
   async function subscribe(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setFeedback("");
     try {
-      await subscribeRss(preview.url, window.localStorage, {
-        lookbackDays: days,
-        expectedCount: count,
-      });
+      await subscribeRss(preview.url, window.localStorage, count);
       await refreshRss(mutate);
       onSubscribed(count);
     } catch (cause) {
@@ -63,13 +59,13 @@ export function RssLookbackForm({
     >
       <div className="flex flex-col items-center gap-1 rounded-md bg-primary-soft px-4 py-6 text-center">
         <label
-          htmlFor="rss-lookback"
+          htmlFor="rss-import-count"
           className="text-u-small font-medium text-ink-secondary"
         >
           가져올 이전 소식
         </label>
         <output
-          htmlFor="rss-lookback"
+          htmlFor="rss-import-count"
           aria-live="polite"
           className="flex items-baseline gap-1 font-bold text-primary tabular-nums"
         >
@@ -77,24 +73,24 @@ export function RssLookbackForm({
           <span className="text-u-title">개</span>
         </output>
         <p className="text-u-body text-ink">
-          {days === 0
+          {count === 0
             ? "지금부터 올라오는 새 소식만 받아요"
-            : days >= max
-              ? "지금까지 올라온 소식 전부"
-              : `최근 ${days}일 동안 올라온 소식`}
+            : count === max
+              ? "가져올 수 있는 모든 소식"
+              : "가장 최근에 올라온 소식부터 받아요"}
         </p>
       </div>
       {max > 0 && (
         <div className="flex flex-col gap-2">
           <input
-            id="rss-lookback"
+            id="rss-import-count"
             type="range"
             min={0}
             max={max}
-            value={days}
+            value={count}
             disabled={busy}
-            aria-valuetext={`${days}일, 소식 ${count}개`}
-            onChange={(event) => setDays(event.target.valueAsNumber)}
+            aria-valuetext={`소식 ${count}개`}
+            onChange={(event) => setCount(event.target.valueAsNumber)}
             className="min-h-11 w-full accent-primary"
           />
           <div className="flex justify-between text-u-small text-ink-muted tabular-nums">

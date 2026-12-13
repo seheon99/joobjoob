@@ -7,6 +7,7 @@ import static org.jooq.impl.DSL.excluded;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,7 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class RssSubscriptionController {
 
-	record SubscribeRequest(String url, Integer lookbackDays, Integer expectedCount) {
+	record SubscribeRequest(String url, Integer lookbackDays, Integer expectedCount, Integer importCount) {
 	}
 
 	record CatalogFeed(String url, String title, String description) {
@@ -128,9 +129,12 @@ class RssSubscriptionController {
 		if (days < 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 기간은 0일 이상이어야 해요.");
 		}
+		Integer importCount = request.importCount();
+		if (importCount != null && (importCount < 0 || days > 0)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 소식 개수는 0 이상이어야 하며 기간과 함께 지정할 수 없어요.");
+		}
 		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		Instant fetchedAt = fetched.capturedAt();
 		transaction.executeWithoutResult(status -> {
 			UUID feed = findFeed(user, url, true).orElseGet(() -> db.insertInto(RSS_FEEDS, RSS_FEEDS.OWNER_ID,
 					RSS_FEEDS.TITLE, RSS_FEEDS.SITE_URL, RSS_FEEDS.FEED_URL)
@@ -152,11 +156,20 @@ class RssSubscriptionController {
 				checkExpectedCount(request, 0);
 				return;
 			}
-			int maxDays = oldestAge(parsed.articles(), fetchedAt);
-			List<NewArticle> imported = days == 0 ? List.of() : availableArticles(user, feed, parsed.articles())
-				.stream()
-				.filter(article -> age(article, fetchedAt, maxDays) <= days)
-				.toList();
+			List<NewArticle> imported = List.of();
+			if (importCount != null && importCount > 0) {
+				imported = availableArticles(user, feed, parsed.articles()).stream()
+					.sorted(Comparator.comparing(NewArticle::publishedAt,
+							Comparator.nullsLast(Comparator.reverseOrder())))
+					.limit(importCount)
+					.toList();
+			}
+			else if (days > 0) {
+				int maxDays = oldestAge(parsed.articles(), fetched.capturedAt());
+				imported = availableArticles(user, feed, parsed.articles()).stream()
+					.filter(article -> age(article, fetched.capturedAt(), maxDays) <= days)
+					.toList();
+			}
 			checkExpectedCount(request, imported.size());
 			UUID snapshot = snapshots.ingest(feed, fetched);
 			articles.deliverRssEntries(user, snapshot, imported.stream().map(NewArticle::key).toList());
@@ -176,7 +189,8 @@ class RssSubscriptionController {
 	}
 
 	private static void checkExpectedCount(SubscribeRequest request, int count) {
-		if (request.expectedCount() != null && request.expectedCount() != count) {
+		Integer expected = request.importCount() != null ? request.importCount() : request.expectedCount();
+		if (expected != null && expected != count) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "피드가 변경됐어요. 가져올 소식을 다시 확인해 주세요.");
 		}
 	}

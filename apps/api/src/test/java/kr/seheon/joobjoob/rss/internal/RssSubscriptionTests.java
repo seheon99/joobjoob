@@ -274,6 +274,29 @@ class RssSubscriptionTests {
 	}
 
 	@Test
+	void countImportRejectsTooFewAvailableArticlesAndImportsTheNewest() {
+		String url = "http://feed.test/feed.xml";
+		String reader = issueToken();
+
+		int staleStatus = client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", url, "importCount", 3))
+			.exchange((request, response) -> response.getStatusCode().value());
+		assertThat(staleStatus).isEqualTo(409);
+		assertThat(rssSubscriptions(reader)).isEmpty();
+		assertThat(feed(reader)).isEmpty();
+
+		client().post()
+			.uri("/v1/rss-subscriptions")
+			.header("Authorization", "Bearer " + reader)
+			.body(Map.of("url", url, "importCount", 1))
+			.retrieve()
+			.toBodilessEntity();
+		assertThat(feed(reader)).extracting(article -> article.get("title")).containsExactly("Newer");
+	}
+
+	@Test
 	void recommendedFeedsCanBePreviewedSubscribedAndUnsubscribed() {
 		String url = "http://feed.test/recommended.xml";
 		jdbc.update("insert into rss_feeds (title, feed_url, recommended) values ('Recommended', ?, true)", url);

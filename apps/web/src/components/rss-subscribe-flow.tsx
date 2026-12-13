@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { RssLookbackForm } from "@/components/rss-lookback-form";
+import { RssImportForm } from "@/components/rss-import-form";
 import { DoneBody } from "@/components/sheet/done-body";
 import { SheetFrame } from "@/components/sheet/sheet-frame";
 import type { RssPreview } from "@/lib/api/preview-rss";
@@ -34,7 +34,7 @@ export function RssSubscribeFlow({
         />
       ) : (
         preview && (
-          <RssLookbackForm
+          <RssImportForm
             key={preview.url}
             preview={preview}
             onClose={close}

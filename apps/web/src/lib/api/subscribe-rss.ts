@@ -4,12 +4,13 @@ import type { ApiStorage } from "./types";
 export async function subscribeRss(
   url: string,
   storage: ApiStorage,
-  lookback?: { lookbackDays: number; expectedCount: number },
+  importCount?: number,
 ): Promise<{ url: string; title: string }> {
+  // Older API deployments use expectedCount to reject an import they cannot fulfill.
   const response = await apiFetch("/v1/rss-subscriptions", storage, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url, ...lookback }),
+    body: JSON.stringify({ url, importCount, expectedCount: importCount }),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok)

@@ -38,8 +38,8 @@ test("readers choose how much recommended RSS history to import and can unsubscr
       if (path === "/v1/rss-subscriptions/preview") {
         return Response.json({
           ...source,
-          maxLookbackDays: 7,
-          articleAges: subscribed ? [] : [2, 7],
+          maxLookbackDays: 1,
+          articleAges: subscribed ? [] : [1, 1],
         });
       }
       if (path === "/v1/rss-subscriptions" && init?.method === "POST") {
@@ -75,7 +75,7 @@ test("readers choose how much recommended RSS history to import and can unsubscr
   assert.ok(screen.getByRole("button", { name: "구독하기" }));
   assert.deepEqual(requests, []);
 
-  fireEvent.change(lookback, { target: { value: "2" } });
+  fireEvent.change(lookback, { target: { value: "1" } });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "1개 받고 구독하기" }));
   });
@@ -107,7 +107,7 @@ test("readers choose how much recommended RSS history to import and can unsubscr
   await screen.findByRole("button", { name: "Example RSS 구독 해지" });
 
   assert.deepEqual(requests, [
-    { url: source.url, lookbackDays: 2, expectedCount: 1 },
-    { url: source.url, lookbackDays: 0, expectedCount: 0 },
+    { url: source.url, importCount: 1, expectedCount: 1 },
+    { url: source.url, importCount: 0, expectedCount: 0 },
   ]);
 });

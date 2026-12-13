@@ -4,7 +4,6 @@ import type { ApiStorage } from "./types";
 export type RssPreview = {
   url: string;
   title: string;
-  maxLookbackDays: number;
   articleAges: number[];
   subscribed: boolean;
 };
