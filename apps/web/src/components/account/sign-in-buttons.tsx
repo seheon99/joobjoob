@@ -69,7 +69,7 @@ export function SignInButtons({
     window.google.accounts.id.renderButton(parent, {
       theme: "outline",
       size: "large",
-      text: "signin_with",
+      text: "continue_with",
       shape: "pill",
       logo_alignment: "center",
       locale: "ko",
@@ -145,10 +145,10 @@ export function SignInButtons({
                 if (!ok) void prepareApple().catch(failPreparing);
               })
             }
-            className="flex min-h-control cursor-pointer items-center justify-center gap-3 rounded-full border border-hairline bg-black px-4 text-u-label text-white"
+            className="flex min-h-control cursor-pointer items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-4 text-u-label text-ink"
           >
             <AppleMark className="size-icon-md shrink-0" />
-            Apple 계정으로 로그인
+            Apple로 계속하기
           </button>
         </>
       )}
