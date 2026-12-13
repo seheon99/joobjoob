@@ -1,4 +1,6 @@
 spring:
+  main:
+    banner-mode: "off"
   application:
     name: joobjoob-api
   datasource:
@@ -15,6 +17,11 @@ spring:
   modulith:
     events:
       republish-outstanding-events-on-restart: true
+
+logging:
+  structured:
+    format:
+      console: logstash
 
 joobjoob:
   identity:
