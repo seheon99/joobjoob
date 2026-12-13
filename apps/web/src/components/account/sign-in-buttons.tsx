@@ -39,8 +39,8 @@ declare global {
 }
 
 /**
- * Google and Apple sign-in, stacked full width; each appears only when its client ID is set.
- * Google draws its own button, so it follows Google's look rather than ours.
+ * Google and Apple sign-in, stacked at the same width when both are configured.
+ * Apple matches the height and icon placement of Google's rendered button.
  */
 export function SignInButtons({
   onSignedIn,
@@ -72,8 +72,7 @@ export function SignInButtons({
       text: "continue_with",
       shape: "pill",
       locale: "ko",
-      // Google caps the width at 400px.
-      width: Math.min(parent.offsetWidth, 400),
+      width: parent.offsetWidth,
     });
   }
 
@@ -108,14 +107,17 @@ export function SignInButtons({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      // Google's large button is 40px tall and supports widths up to 400px.
+      className={`flex w-full flex-col gap-2 ${GOOGLE_CLIENT_ID ? "mx-auto max-w-[400px]" : ""}`}
+    >
       {GOOGLE_CLIENT_ID && (
         <>
           <Script
             src="https://accounts.google.com/gsi/client"
             onReady={() => void prepareGoogle().catch(failPreparing)}
           />
-          <div ref={googleButton} className="flex min-h-12 justify-center" />
+          <div ref={googleButton} className="flex min-h-10 justify-center" />
         </>
       )}
       {APPLE_CLIENT_ID && (
@@ -139,9 +141,9 @@ export function SignInButtons({
                 if (!ok) void prepareApple().catch(failPreparing);
               })
             }
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-black bg-white text-u-label text-black"
+            className="relative flex min-h-10 cursor-pointer items-center justify-center rounded-full border border-black bg-white px-9 text-u-label text-black"
           >
-            <AppleMark />
+            <AppleMark className="absolute top-1/2 left-3 size-[18px] -translate-y-1/2" />
             Apple로 계속하기
           </button>
         </>
