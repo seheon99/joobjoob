@@ -1,7 +1,6 @@
 "use client";
 import {
   ArchiveBoxIcon,
-  Cog6ToothIcon,
   InboxIcon,
   RssIcon,
   UserIcon,
@@ -59,23 +58,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-app flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-      {header && (
-        <PageHeader
-          title={header[0]}
-          count={header[1]}
-          action={
-            path === "/" && (
-              <Link
-                href="/subscriptions"
-                aria-label="구독 설정"
-                className="flex size-10 items-center justify-center rounded-full bg-fill text-ink"
-              >
-                <Cog6ToothIcon className="size-5" />
-              </Link>
-            )
-          }
-        />
-      )}
+      {header && <PageHeader title={header[0]} count={header[1]} />}
       <main
         className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" || path === "/library" ? "" : "overflow-y-auto"}`}
       >
