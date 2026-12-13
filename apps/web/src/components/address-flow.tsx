@@ -215,7 +215,7 @@ export function AddressFlow({
         actions={
           newsletter ? (
             <>
-              <DialogButton onClick={onClose}>뒤로가기</DialogButton>
+              <DialogButton onClick={onClose}>돌아가기</DialogButton>
               <Link
                 href="/subscriptions"
                 className="flex min-h-12 items-center rounded-full bg-primary px-4 text-base font-medium text-on-primary"

@@ -56,6 +56,7 @@ export function RssCatalogSection({
                 <RssUnsubscribeButton
                   id={subscription.id}
                   title={feed.title}
+                  url={feed.url}
                   onError={onError}
                 />
               ) : (

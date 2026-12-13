@@ -78,6 +78,7 @@ export default function Subscriptions() {
                   <RssUnsubscribeButton
                     id={id}
                     title={title}
+                    url={url}
                     onError={setFeedback}
                   />
                 }

@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { Link } from "@/components/base/link";
 import { PageHeader } from "@/components/page-header";
+import { UnsubscribeNotice } from "@/components/unsubscribe-notice";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
 import { switchAccount } from "@/lib/account/switch-account";
 import { onSessionEnded } from "@/lib/api/on-session-ended";
@@ -64,6 +65,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+      <UnsubscribeNotice />
       <nav
         aria-label="주 메뉴"
         className="flex flex-none border-t border-divider bg-canvas px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"

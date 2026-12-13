@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Link } from "@/components/base/link";
 import { DoneMark } from "@/components/dialog/done-mark";
 
-/** A sheet's content reporting that something worked: a check, a title, then 확인 (or 뒤로가기 and `next`). */
+/** A sheet's content reporting that something worked: a check, a title, then 확인 (or 돌아가기 and `next`). */
 export function DoneBody({
   onClose,
   title,
@@ -14,7 +14,7 @@ export function DoneBody({
   onClose: () => void;
   title: string;
   description?: ReactNode;
-  /** A primary link onward; 확인 closing the sheet becomes 뒤로가기 beside it. */
+  /** A primary link onward; 확인 closing the sheet becomes 돌아가기 beside it. */
   next?: { href: string; label: string };
 }) {
   return (
@@ -36,7 +36,7 @@ export function DoneBody({
           onClick={onClose}
           className={`min-h-14 flex-1 cursor-pointer rounded-full text-base font-medium ${next ? "bg-fill text-ink" : "bg-primary text-on-primary"}`}
         >
-          {next ? "뒤로가기" : "확인"}
+          {next ? "돌아가기" : "확인"}
         </button>
         {next && (
           <Link

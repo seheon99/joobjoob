@@ -81,7 +81,7 @@ test("readers choose how much recommended RSS history to import and can unsubscr
   });
   await screen.findByText("1개의 소식이 추가되었어요!");
   await act(async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "뒤로가기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "돌아가기" }));
   });
   await act(async () => {
     fireEvent.click(
@@ -102,7 +102,7 @@ test("readers choose how much recommended RSS history to import and can unsubscr
   });
   await screen.findByText("구독을 시작했어요!");
   await act(async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "뒤로가기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "돌아가기" }));
   });
   await screen.findByRole("button", { name: "Example RSS 구독 해지" });
 
