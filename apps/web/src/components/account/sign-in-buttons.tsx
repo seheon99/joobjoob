@@ -141,7 +141,7 @@ export function SignInButtons({
                 if (!ok) void prepareApple().catch(failPreparing);
               })
             }
-            className="relative flex min-h-10 cursor-pointer items-center justify-center rounded-full border border-black bg-white px-9 text-u-label text-black"
+            className="relative flex min-h-10 cursor-pointer items-center justify-center rounded-full border border-black bg-black px-9 text-sm font-medium tracking-[0.25px] text-white"
           >
             <AppleMark className="absolute top-1/2 left-3 size-[18px] -translate-y-1/2" />
             Apple로 계속하기
