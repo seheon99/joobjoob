@@ -102,8 +102,12 @@ A user identified only by a guest token.
 _Avoid_: Anonymous user, visitor
 
 **Account User**:
-A user signed in with Google or Apple.
+A user signed in with Google, Apple or a sign-in link.
 _Avoid_: Member, registered user
+
+**Sign-in link**:
+A one-time link mailed to a user's own email address that signs them in.
+_Avoid_: Magic link, passwordless, email login
 
 **Withdrawal**:
 An Account User leaving joobjoob: the user and all their data are deleted on the server, irreversibly. Deleting a Guest User's data is the same deletion. Only weekly consumption totals and the retired handle outlive the user.
@@ -111,7 +115,7 @@ _UI_: 회원 탈퇴 (Account User), 내 데이터 삭제 (Guest User)
 _Avoid_: Account deletion, deactivation, unregister
 
 **Guest merge**:
-Moving a Guest User's articles and decisions into an Account User when the guest links Google or Apple. For each article, the most recent change wins, where a change is a Pick, Discard, Undo or Read.
+Moving a Guest User's articles and decisions into an Account User when the guest signs in. For each article, the most recent change wins, where a change is a Pick, Discard, Undo or Read.
 _Avoid_: Migration, import
 
 **Operator**:
