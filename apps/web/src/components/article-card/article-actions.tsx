@@ -69,10 +69,6 @@ export function ArticleActions({
           </span>
         ))}
       </fieldset>
-      {/* Only where a keyboard is likely: a wide screen with a pointer that hovers. */}
-      <p className="mb-1 hidden text-center text-u-small text-ink-muted [@media(min-width:600px)_and_(hover:hover)]:block">
-        ← 버리기 · ⌘Z 되돌리기 · → 챙기기
-      </p>
     </div>
   );
 }
