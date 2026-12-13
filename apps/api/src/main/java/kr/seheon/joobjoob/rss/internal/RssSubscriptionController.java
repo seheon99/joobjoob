@@ -125,12 +125,12 @@ class RssSubscriptionController {
 	@ResponseStatus(HttpStatus.CREATED)
 	Map<String, String> subscribe(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
 		String url = normalizedUrl(request);
-		int days = request.lookbackDays() == null ? 0 : request.lookbackDays();
-		if (days < 0) {
+		int lookbackDays = request.lookbackDays() == null ? 0 : request.lookbackDays();
+		if (lookbackDays < 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 기간은 0일 이상이어야 해요.");
 		}
-		Integer importCount = request.importCount();
-		if (importCount != null && (importCount < 0 || days > 0)) {
+		Integer requestedImportCount = request.importCount();
+		if (requestedImportCount != null && (requestedImportCount < 0 || lookbackDays > 0)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가져올 소식 개수는 0 이상이어야 하며 기간과 함께 지정할 수 없어요.");
 		}
 		var fetched = snapshots.fetch(url);
@@ -157,17 +157,17 @@ class RssSubscriptionController {
 				return;
 			}
 			List<NewArticle> imported = List.of();
-			if (importCount != null && importCount > 0) {
+			if (requestedImportCount != null && requestedImportCount > 0) {
 				imported = availableArticles(user, feed, parsed.articles()).stream()
 					.sorted(Comparator.comparing(NewArticle::publishedAt,
 							Comparator.nullsLast(Comparator.reverseOrder())))
-					.limit(importCount)
+					.limit(requestedImportCount)
 					.toList();
 			}
-			else if (days > 0) {
+			else if (lookbackDays > 0) {
 				int maxDays = oldestAge(parsed.articles(), fetched.capturedAt());
 				imported = availableArticles(user, feed, parsed.articles()).stream()
-					.filter(article -> age(article, fetched.capturedAt(), maxDays) <= days)
+					.filter(article -> age(article, fetched.capturedAt(), maxDays) <= lookbackDays)
 					.toList();
 			}
 			checkExpectedCount(request, imported.size());
@@ -188,9 +188,9 @@ class RssSubscriptionController {
 		return (lock ? query.forUpdate() : query).fetchOptional(RSS_FEEDS.ID);
 	}
 
-	private static void checkExpectedCount(SubscribeRequest request, int count) {
-		Integer expected = request.importCount() != null ? request.importCount() : request.expectedCount();
-		if (expected != null && expected != count) {
+	private static void checkExpectedCount(SubscribeRequest request, int importedArticleCount) {
+		Integer expectedImportCount = request.importCount() != null ? request.importCount() : request.expectedCount();
+		if (expectedImportCount != null && expectedImportCount != importedArticleCount) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "피드가 변경됐어요. 가져올 소식을 다시 확인해 주세요.");
 		}
 	}

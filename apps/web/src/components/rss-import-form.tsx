@@ -17,22 +17,26 @@ export function RssImportForm({
   preview: RssPreview;
   onClose: () => void;
   /** Called with the number of articles imported. */
-  onSubscribed: (count: number) => void;
+  onSubscribed: (importedArticleCount: number) => void;
 }) {
   const { mutate } = useSWRConfig();
-  const [count, setCount] = useState(0);
+  const [selectedArticleCount, setSelectedArticleCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const max = preview.articleAges.length;
+  const availableArticleCount = preview.articleAges.length;
 
   async function subscribe(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setFeedback("");
     try {
-      await subscribeRss(preview.url, window.localStorage, count);
+      await subscribeRss(
+        preview.url,
+        window.localStorage,
+        selectedArticleCount,
+      );
       await refreshRss(mutate);
-      onSubscribed(count);
+      onSubscribed(selectedArticleCount);
     } catch (cause) {
       setFeedback(
         cause instanceof Error ? cause.message : "출처를 추가하지 못했어요.",
@@ -53,7 +57,11 @@ export function RssImportForm({
           {` · ${urlHost(preview.url)}`}
         </>
       }
-      submitLabel={count > 0 ? `${count}개 받고 구독하기` : "구독하기"}
+      submitLabel={
+        selectedArticleCount > 0
+          ? `${selectedArticleCount}개 받고 구독하기`
+          : "구독하기"
+      }
       busy={busy}
       onSubmit={subscribe}
     >
@@ -69,28 +77,32 @@ export function RssImportForm({
           aria-live="polite"
           className="flex items-baseline gap-1 font-bold text-primary tabular-nums"
         >
-          <span className="text-[56px]/[1.1] tracking-[-0.03em]">{count}</span>
+          <span className="text-[56px]/[1.1] tracking-[-0.03em]">
+            {selectedArticleCount}
+          </span>
           <span className="text-u-title">개</span>
         </output>
         <p className="text-u-body text-ink">
-          {count === 0
+          {selectedArticleCount === 0
             ? "지금부터 올라오는 새 소식만 받아요"
-            : count === max
+            : selectedArticleCount === availableArticleCount
               ? "가져올 수 있는 모든 소식"
               : "가장 최근에 올라온 소식부터 받아요"}
         </p>
       </div>
-      {max > 0 && (
+      {availableArticleCount > 0 && (
         <div className="flex flex-col gap-2">
           <input
             id="rss-import-count"
             type="range"
             min={0}
-            max={max}
-            value={count}
+            max={availableArticleCount}
+            value={selectedArticleCount}
             disabled={busy}
-            aria-valuetext={`소식 ${count}개`}
-            onChange={(event) => setCount(event.target.valueAsNumber)}
+            aria-valuetext={`소식 ${selectedArticleCount}개`}
+            onChange={(event) =>
+              setSelectedArticleCount(event.target.valueAsNumber)
+            }
             className="min-h-11 w-full accent-primary"
           />
           <div className="flex justify-between text-u-small text-ink-muted tabular-nums">

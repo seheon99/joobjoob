@@ -68,14 +68,14 @@ test("readers choose how much recommended RSS history to import and can unsubscr
   fireEvent.click(
     await screen.findByRole("button", { name: "Example RSS 구독 설정" }),
   );
-  const lookback = await screen.findByRole("slider", {
+  const articleCountSlider = await screen.findByRole("slider", {
     name: "가져올 이전 소식",
   });
-  assert.equal((lookback as HTMLInputElement).value, "0");
+  assert.equal((articleCountSlider as HTMLInputElement).value, "0");
   assert.ok(screen.getByRole("button", { name: "구독하기" }));
   assert.deepEqual(requests, []);
 
-  fireEvent.change(lookback, { target: { value: "1" } });
+  fireEvent.change(articleCountSlider, { target: { value: "1" } });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "1개 받고 구독하기" }));
   });
