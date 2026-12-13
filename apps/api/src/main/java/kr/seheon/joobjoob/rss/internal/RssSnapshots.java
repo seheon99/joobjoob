@@ -1,12 +1,17 @@
 package kr.seheon.joobjoob.rss.internal;
 
+import static kr.seheon.joobjoob.db.Tables.RSS_FEEDS;
+import static kr.seheon.joobjoob.db.Tables.RSS_SNAPSHOTS;
+import static kr.seheon.joobjoob.db.Tables.RSS_SUBSCRIPTIONS;
+import static org.jooq.impl.DSL.currentOffsetDateTime;
+
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import kr.seheon.joobjoob.feed.Articles;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -15,19 +20,16 @@ class RssSnapshots {
 	record FetchedFeed(FeedDownloader.Download download, FeedParser.ParsedFeed parsed, Instant capturedAt) {
 	}
 
-	private record ActiveSubscription(UUID userId, Timestamp subscribedAt) {
-	}
-
 	private final FeedDownloader downloader;
 
 	private final Articles articles;
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
-	RssSnapshots(FeedDownloader downloader, Articles articles, JdbcClient jdbc) {
+	RssSnapshots(FeedDownloader downloader, Articles articles, DSLContext db) {
 		this.downloader = downloader;
 		this.articles = articles;
-		this.jdbc = jdbc;
+		this.db = db;
 	}
 
 	FetchedFeed fetch(String url) {
@@ -38,27 +40,29 @@ class RssSnapshots {
 	/** The caller holds the feed row lock and commits the snapshot and delivery together. */
 	UUID ingest(UUID feed, FetchedFeed fetched) {
 		FeedDownloader.Download download = fetched.download();
-		jdbc.sql("""
-				update rss_feeds set last_checked_at = now(), last_successful_fetch_at = now() where id = ?
-				""").param(feed).update();
-		UUID snapshot = jdbc.sql("""
-				insert into rss_snapshots (feed_id, captured_at, content_hash, content_size, etag, last_modified)
-				values (?, ?, ?, ?, ?, ?) returning id
-				""")
-			.params(feed, Timestamp.from(fetched.capturedAt()), sha256(download.body()), download.body().length, download.etag(),
-					download.lastModified())
-			.query(UUID.class)
-			.single();
+		db.update(RSS_FEEDS)
+			.set(RSS_FEEDS.LAST_CHECKED_AT, currentOffsetDateTime())
+			.set(RSS_FEEDS.LAST_SUCCESSFUL_FETCH_AT, currentOffsetDateTime())
+			.where(RSS_FEEDS.ID.eq(feed))
+			.execute();
+		UUID snapshot = db.insertInto(RSS_SNAPSHOTS, RSS_SNAPSHOTS.FEED_ID, RSS_SNAPSHOTS.CAPTURED_AT,
+				RSS_SNAPSHOTS.CONTENT_HASH, RSS_SNAPSHOTS.CONTENT_SIZE, RSS_SNAPSHOTS.ETAG,
+				RSS_SNAPSHOTS.LAST_MODIFIED)
+			.values(feed, fetched.capturedAt().atOffset(ZoneOffset.UTC), sha256(download.body()),
+					(long) download.body().length, download.etag(), download.lastModified())
+			.returningResult(RSS_SNAPSHOTS.ID)
+			.fetchSingle(RSS_SNAPSHOTS.ID);
 		articles.ingestRssSnapshot(snapshot, fetched.parsed().articles());
-		var subscriptions = jdbc.sql("""
-				select user_id, subscribed_at from rss_subscriptions
-				where feed_id = ? and unsubscribed_at is null
-				order by user_id
-				for update
-				""").param(feed).query(ActiveSubscription.class).list();
+		var subscriptions = db.select(RSS_SUBSCRIPTIONS.USER_ID, RSS_SUBSCRIPTIONS.SUBSCRIBED_AT)
+			.from(RSS_SUBSCRIPTIONS)
+			.where(RSS_SUBSCRIPTIONS.FEED_ID.eq(feed))
+			.and(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull())
+			.orderBy(RSS_SUBSCRIPTIONS.USER_ID)
+			.forUpdate().of(RSS_SUBSCRIPTIONS)
+			.fetch();
 		// Registration and its first observations share a transaction timestamp. Lookback handles those entries.
-		for (ActiveSubscription subscription : subscriptions) {
-			articles.deliverNewRssEntries(subscription.userId(), snapshot, subscription.subscribedAt().toInstant());
+		for (var subscription : subscriptions) {
+			articles.deliverNewRssEntries(subscription.value1(), snapshot, subscription.value2().toInstant());
 		}
 		return snapshot;
 	}

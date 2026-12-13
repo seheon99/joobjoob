@@ -1,9 +1,14 @@
 package kr.seheon.joobjoob.rss.internal;
 
+import static kr.seheon.joobjoob.db.Tables.RSS_FEEDS;
+import static kr.seheon.joobjoob.db.Tables.RSS_SUBSCRIPTIONS;
+import static org.jooq.impl.DSL.currentOffsetDateTime;
+import static org.jooq.impl.DSL.selectOne;
+
 import java.util.UUID;
+import org.jooq.DSLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -18,24 +23,26 @@ class RssCollection {
 
 	private final RssSnapshots snapshots;
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
 	private final TransactionTemplate transaction;
 
-	RssCollection(RssSnapshots snapshots, JdbcClient jdbc, TransactionTemplate transaction) {
+	RssCollection(RssSnapshots snapshots, DSLContext db, TransactionTemplate transaction) {
 		this.snapshots = snapshots;
-		this.jdbc = jdbc;
+		this.db = db;
 		this.transaction = transaction;
 	}
 
 	@Scheduled(fixedDelayString = "${joobjoob.rss.collect-interval:PT15M}",
 			initialDelayString = "${joobjoob.rss.collect-interval:PT15M}")
 	void run() {
-		var sources = jdbc.sql("""
-				select f.id, f.feed_url as url from rss_feeds f
-				where exists (select 1 from rss_subscriptions s where s.feed_id = f.id and s.unsubscribed_at is null)
-				order by f.id
-				""").query(Source.class).list();
+		var sources = db.select(RSS_FEEDS.ID, RSS_FEEDS.FEED_URL)
+			.from(RSS_FEEDS)
+			.whereExists(selectOne().from(RSS_SUBSCRIPTIONS)
+				.where(RSS_SUBSCRIPTIONS.FEED_ID.eq(RSS_FEEDS.ID))
+				.and(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull()))
+			.orderBy(RSS_FEEDS.ID)
+			.fetch(row -> new Source(row.value1(), row.value2()));
 		for (Source source : sources) {
 			try {
 				var fetched = snapshots.fetch(source.url());
@@ -45,7 +52,10 @@ class RssCollection {
 				String reason = e instanceof FeedException failure ? failure.getReason() : e.getClass().getSimpleName();
 				log.warn("event=rss_collection_failed feed={} reason={}", source.id(), reason);
 				try {
-					jdbc.sql("update rss_feeds set last_checked_at = now() where id = ?").param(source.id()).update();
+					db.update(RSS_FEEDS)
+						.set(RSS_FEEDS.LAST_CHECKED_AT, currentOffsetDateTime())
+						.where(RSS_FEEDS.ID.eq(source.id()))
+						.execute();
 				}
 				catch (RuntimeException writeFailure) {
 					log.warn("event=rss_collection_check_record_failed feed={} reason={}", source.id(),
@@ -56,13 +66,13 @@ class RssCollection {
 	}
 
 	private void collect(UUID feed, RssSnapshots.FetchedFeed fetched) {
-		var locked = jdbc.sql("select id from rss_feeds where id = ? for update").param(feed).query(UUID.class).optional();
+		var locked = db.select(RSS_FEEDS.ID).from(RSS_FEEDS).where(RSS_FEEDS.ID.eq(feed)).forUpdate().fetchOptional();
 		if (locked.isEmpty()) {
 			return;
 		}
-		boolean subscribed = jdbc.sql("""
-				select exists (select 1 from rss_subscriptions where feed_id = ? and unsubscribed_at is null)
-				""").param(feed).query(Boolean.class).single();
+		boolean subscribed = db.fetchExists(selectOne().from(RSS_SUBSCRIPTIONS)
+			.where(RSS_SUBSCRIPTIONS.FEED_ID.eq(feed))
+			.and(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull()));
 		if (subscribed) {
 			snapshots.ingest(feed, fetched);
 		}

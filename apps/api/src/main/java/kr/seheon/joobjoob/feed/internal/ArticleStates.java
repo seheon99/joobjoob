@@ -1,11 +1,14 @@
 package kr.seheon.joobjoob.feed.internal;
 
-import java.sql.Timestamp;
+import static kr.seheon.joobjoob.db.Tables.ARTICLE_STATE_CHANGES;
+import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
+
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jooq.DSLContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,10 +33,10 @@ class ArticleStates {
 	record Stored(UUID articleId, State state, Instant changedAt) {
 	}
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
-	ArticleStates(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	ArticleStates(DSLContext db) {
+		this.db = db;
 	}
 
 	/**
@@ -42,40 +45,37 @@ class ArticleStates {
 	 */
 	@Transactional
 	Optional<Stored> write(UUID user, UUID article, State target, Instant arrivedAt) {
-		Optional<Stored> current = jdbc.sql("""
-				select state, changed_at from user_article_states where user_id = ? and article_id = ? for update
-				""")
-			.params(user, article)
-			.query((rs, row) -> new Stored(article, State.of(rs.getString("state")),
-					rs.getTimestamp("changed_at").toInstant()))
-			.optional();
+		var articleForUser = USER_ARTICLE_STATES.USER_ID.eq(user).and(USER_ARTICLE_STATES.ARTICLE_ID.eq(article));
+		Optional<Stored> current = db.select(USER_ARTICLE_STATES.STATE, USER_ARTICLE_STATES.CHANGED_AT)
+			.from(USER_ARTICLE_STATES)
+			.where(articleForUser)
+			.forUpdate()
+			.fetchOptional(row -> new Stored(article, State.of(row.value1()), row.value2().toInstant()));
 		if (current.isEmpty() || current.get().state() == target) {
 			return current;
 		}
 		State from = current.get().state();
-		Timestamp changedAt = Timestamp.from(arrivedAt);
-		Timestamp decidedAt = target == State.RECEIVED ? null : changedAt;
-		jdbc.sql("""
-				update user_article_states set state = ?, changed_at = ?, decided_at = ?
-				where user_id = ? and article_id = ?
-				""")
-			.params(target.column(), changedAt, decidedAt, user, article)
-			.update();
-		jdbc.sql("""
-				insert into article_state_changes (user_id, article_id, from_state, to_state, consumption, changed_at)
-				values (?, ?, ?, ?, ?, ?)
-				""")
-			.params(user, article, from.column(), target.column(), consumption(from, target), changedAt)
-			.update();
+		var changedAt = arrivedAt.atOffset(ZoneOffset.UTC);
+		db.update(USER_ARTICLE_STATES)
+			.set(USER_ARTICLE_STATES.STATE, target.column())
+			.set(USER_ARTICLE_STATES.CHANGED_AT, changedAt)
+			.set(USER_ARTICLE_STATES.DECIDED_AT, target == State.RECEIVED ? null : changedAt)
+			.where(articleForUser)
+			.execute();
+		db.insertInto(ARTICLE_STATE_CHANGES, ARTICLE_STATE_CHANGES.USER_ID, ARTICLE_STATE_CHANGES.ARTICLE_ID,
+				ARTICLE_STATE_CHANGES.FROM_STATE, ARTICLE_STATE_CHANGES.TO_STATE, ARTICLE_STATE_CHANGES.CONSUMPTION,
+				ARTICLE_STATE_CHANGES.CHANGED_AT)
+			.values(user, article, from.column(), target.column(), consumption(from, target), changedAt)
+			.execute();
 		return Optional.of(new Stored(article, target, arrivedAt));
 	}
 
 	/** Only Received -> Picked/Discarded counts; a write back to Received takes it out again. */
-	private static int consumption(State from, State to) {
+	private static short consumption(State from, State to) {
 		if (from == State.RECEIVED) {
 			return 1;
 		}
-		return to == State.RECEIVED ? -1 : 0;
+		return to == State.RECEIVED ? (short) -1 : (short) 0;
 	}
 
 }

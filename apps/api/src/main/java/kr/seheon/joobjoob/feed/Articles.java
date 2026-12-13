@@ -1,13 +1,26 @@
 package kr.seheon.joobjoob.feed;
 
+import static kr.seheon.joobjoob.db.Tables.ARTICLE_OCCURRENCES;
+import static kr.seheon.joobjoob.db.Tables.ARTICLES;
+import static kr.seheon.joobjoob.db.Tables.RSS_FEEDS;
+import static kr.seheon.joobjoob.db.Tables.RSS_SNAPSHOTS;
+import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
+import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.notExists;
+import static org.jooq.impl.DSL.selectOne;
+import static org.jooq.impl.DSL.val;
+
+import java.sql.Timestamp;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.sql.Timestamp;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jooq.Condition;
+import org.jooq.DSLContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,27 +30,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Articles {
 
-	private static final String INSERT_RECEIVED_RSS_ENTRIES = """
-			insert into user_article_states (user_id, article_id, url_hash, sort_at)
-			select :recipient, a.id, a.url_hash, coalesce(a.published_at, s.captured_at)
-			from rss_snapshots s join article_occurrences o on o.snapshot_id = s.id
-			join articles a on a.id = o.article_id
-			""";
-
 	private final JdbcClient jdbc;
 
-	Articles(JdbcClient jdbc) {
+	private final DSLContext db;
+
+	Articles(JdbcClient jdbc, DSLContext db) {
 		this.jdbc = jdbc;
+		this.db = db;
 	}
 
 	/** Keys from this feed that already have a state for the recipient, including discarded articles. */
 	public Set<String> receivedRssKeys(UUID recipient, UUID feed) {
-		return Set.copyOf(jdbc.sql("""
-				select distinct o.article_key from article_occurrences o
-				join rss_snapshots s on s.id = o.snapshot_id
-				join user_article_states a on a.article_id = o.article_id
-				where s.feed_id = ? and a.user_id = ?
-				""").params(feed, recipient).query(String.class).list());
+		return Set.copyOf(db.selectDistinct(ARTICLE_OCCURRENCES.ARTICLE_KEY)
+			.from(ARTICLE_OCCURRENCES)
+			.join(RSS_SNAPSHOTS).on(RSS_SNAPSHOTS.ID.eq(ARTICLE_OCCURRENCES.SNAPSHOT_ID))
+			.join(USER_ARTICLE_STATES).on(USER_ARTICLE_STATES.ARTICLE_ID.eq(ARTICLE_OCCURRENCES.ARTICLE_ID))
+			.where(RSS_SNAPSHOTS.FEED_ID.eq(feed))
+			.and(USER_ARTICLE_STATES.USER_ID.eq(recipient))
+			.fetch(ARTICLE_OCCURRENCES.ARTICLE_KEY));
 	}
 
 	/**
@@ -46,34 +56,37 @@ public class Articles {
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void ingestRssSnapshot(UUID snapshot, List<NewArticle> entries) {
+		var snapshotFeed = RSS_SNAPSHOTS.as("snapshot_feed");
 		for (NewArticle article : entries) {
-			UUID id = jdbc.sql("""
-					select o.article_id from article_occurrences o
-					join rss_snapshots s on s.id = o.snapshot_id
-					where s.feed_id = (select feed_id from rss_snapshots where id = :snapshot) and o.article_key = :key
-					limit 1
-					""")
-				.param("snapshot", snapshot)
-				.param("key", article.key())
-				.query(UUID.class)
-				.optional()
-				.orElseGet(() -> jdbc.sql("""
-						insert into articles (owner_id, title, summary, url, url_hash, published_at)
-						select f.owner_id, ?, ?, ?, ?, ?
-						from rss_snapshots s join rss_feeds f on f.id = s.feed_id where s.id = ?
-						returning id
-						""")
-					.params(article.title(), article.summary(), article.url(), sha256(article.url()),
-							article.publishedAt() == null ? null : Timestamp.from(article.publishedAt()), snapshot)
-					.query(UUID.class)
-					.single());
-			jdbc.sql("""
-					insert into article_occurrences (article_id, snapshot_id, article_key) values (?, ?, ?)
-					on conflict do nothing
-					""")
-				.params(id, snapshot, article.key())
-				.update();
+			UUID id = db.select(ARTICLE_OCCURRENCES.ARTICLE_ID)
+				.from(ARTICLE_OCCURRENCES)
+				.join(RSS_SNAPSHOTS).on(RSS_SNAPSHOTS.ID.eq(ARTICLE_OCCURRENCES.SNAPSHOT_ID))
+				.where(RSS_SNAPSHOTS.FEED_ID.eq(db.select(snapshotFeed.FEED_ID)
+					.from(snapshotFeed).where(snapshotFeed.ID.eq(snapshot))))
+				.and(ARTICLE_OCCURRENCES.ARTICLE_KEY.eq(article.key()))
+				.limit(1)
+				.fetchOptional(ARTICLE_OCCURRENCES.ARTICLE_ID)
+				.orElseGet(() -> insertRssArticle(snapshot, article));
+			db.insertInto(ARTICLE_OCCURRENCES, ARTICLE_OCCURRENCES.ARTICLE_ID, ARTICLE_OCCURRENCES.SNAPSHOT_ID,
+					ARTICLE_OCCURRENCES.ARTICLE_KEY)
+				.values(id, snapshot, article.key())
+				.onConflictDoNothing()
+				.execute();
 		}
+	}
+
+	private UUID insertRssArticle(UUID snapshot, NewArticle article) {
+		var publishedAt = article.publishedAt() == null ? null : article.publishedAt().atOffset(ZoneOffset.UTC);
+		return db.insertInto(ARTICLES, ARTICLES.OWNER_ID, ARTICLES.TITLE, ARTICLES.SUMMARY, ARTICLES.URL,
+				ARTICLES.URL_HASH, ARTICLES.PUBLISHED_AT)
+			.select(db.select(RSS_FEEDS.OWNER_ID, val(article.title(), ARTICLES.TITLE),
+					val(article.summary(), ARTICLES.SUMMARY), val(article.url(), ARTICLES.URL),
+					val(sha256(article.url()), ARTICLES.URL_HASH), val(publishedAt, ARTICLES.PUBLISHED_AT))
+				.from(RSS_SNAPSHOTS)
+				.join(RSS_FEEDS).on(RSS_FEEDS.ID.eq(RSS_SNAPSHOTS.FEED_ID))
+				.where(RSS_SNAPSHOTS.ID.eq(snapshot)))
+			.returningResult(ARTICLES.ID)
+			.fetchSingle(ARTICLES.ID);
 	}
 
 	/** Delivers selected entries while the caller holds the recipient's active subscription lock. */
@@ -82,30 +95,30 @@ public class Articles {
 		if (keys.isEmpty()) {
 			return;
 		}
-		jdbc.sql(INSERT_RECEIVED_RSS_ENTRIES + """
-				where s.id = :snapshot and o.article_key in (:keys)
-				on conflict do nothing
-				""")
-			.param("recipient", recipient)
-			.param("snapshot", snapshot)
-			.param("keys", keys)
-			.update();
+		deliver(recipient, snapshot, ARTICLE_OCCURRENCES.ARTICLE_KEY.in(keys));
 	}
 
 	/** Delivers entries first observed after a subscription started. The caller holds the subscription lock. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void deliverNewRssEntries(UUID recipient, UUID snapshot, Instant subscribedAt) {
-		jdbc.sql(INSERT_RECEIVED_RSS_ENTRIES + """
-				where s.id = :snapshot and not exists (
-				    select 1 from article_occurrences earlier
-				    where earlier.article_id = a.id and earlier.observed_at <= :subscribedAt
-				)
-				on conflict do nothing
-				""")
-			.param("recipient", recipient)
-			.param("snapshot", snapshot)
-			.param("subscribedAt", Timestamp.from(subscribedAt))
-			.update();
+		var earlier = ARTICLE_OCCURRENCES.as("earlier");
+		deliver(recipient, snapshot, notExists(selectOne().from(earlier)
+			.where(earlier.ARTICLE_ID.eq(ARTICLES.ID))
+			.and(earlier.OBSERVED_AT.le(subscribedAt.atOffset(ZoneOffset.UTC)))));
+	}
+
+	private void deliver(UUID recipient, UUID snapshot, Condition eligible) {
+		db.insertInto(USER_ARTICLE_STATES, USER_ARTICLE_STATES.USER_ID, USER_ARTICLE_STATES.ARTICLE_ID,
+				USER_ARTICLE_STATES.URL_HASH, USER_ARTICLE_STATES.SORT_AT)
+			.select(db.select(val(recipient, USER_ARTICLE_STATES.USER_ID), ARTICLES.ID, ARTICLES.URL_HASH,
+					coalesce(ARTICLES.PUBLISHED_AT, RSS_SNAPSHOTS.CAPTURED_AT))
+				.from(RSS_SNAPSHOTS)
+				.join(ARTICLE_OCCURRENCES).on(ARTICLE_OCCURRENCES.SNAPSHOT_ID.eq(RSS_SNAPSHOTS.ID))
+				.join(ARTICLES).on(ARTICLES.ID.eq(ARTICLE_OCCURRENCES.ARTICLE_ID))
+				.where(RSS_SNAPSHOTS.ID.eq(snapshot))
+				.and(eligible))
+			.onConflictDoNothing()
+			.execute();
 	}
 
 	/**
