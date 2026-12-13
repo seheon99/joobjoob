@@ -3,6 +3,8 @@ services:
   joobjoob-web:
     image: ghcr.io/seheon99/joobjoob@${JOOBJOOB_WEB_IMAGE_DIGEST}
     restart: unless-stopped
+    environment:
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     networks:
     - public-traefik-net
   joobjoob-api:
