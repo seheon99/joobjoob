@@ -40,7 +40,7 @@ declare global {
 
 /**
  * Google and Apple sign-in, stacked at the same width when both are configured.
- * Apple matches the height and icon placement of Google's rendered button.
+ * Both controls use the standard design-system control height.
  */
 export function SignInButtons({
   onSignedIn,
@@ -108,7 +108,6 @@ export function SignInButtons({
 
   return (
     <div
-      // Google's large button is 40px tall and supports widths up to 400px.
       className={`flex w-full flex-col gap-2 ${GOOGLE_CLIENT_ID ? "mx-auto max-w-[400px]" : ""}`}
     >
       {GOOGLE_CLIENT_ID && (
@@ -117,7 +116,11 @@ export function SignInButtons({
             src="https://accounts.google.com/gsi/client"
             onReady={() => void prepareGoogle().catch(failPreparing)}
           />
-          <div ref={googleButton} className="flex min-h-10 justify-center" />
+          {/* Scale Google's fixed 40px control to the 48px design-system height. */}
+          <div
+            ref={googleButton}
+            className="flex min-h-control-compact [zoom:1.2] justify-center"
+          />
         </>
       )}
       {APPLE_CLIENT_ID && (
@@ -141,9 +144,9 @@ export function SignInButtons({
                 if (!ok) void prepareApple().catch(failPreparing);
               })
             }
-            className="relative flex min-h-10 cursor-pointer items-center justify-center rounded-full border border-black bg-black px-9 text-sm font-medium tracking-[0.25px] text-white"
+            className="relative flex min-h-control cursor-pointer items-center justify-center rounded-full bg-black px-10 text-u-label text-white"
           >
-            <AppleMark className="absolute top-1/2 left-3 size-[18px] -translate-y-1/2" />
+            <AppleMark className="absolute top-1/2 left-4 size-icon-md -translate-y-1/2" />
             Apple로 계속하기
           </button>
         </>
