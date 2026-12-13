@@ -17,7 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -59,15 +58,17 @@ class Subscriptions {
 	}
 
 	Map<String, Subscription> of(UUID user) {
-		return db.selectFrom(NEWSLETTER_SUBSCRIPTIONS)
+		return db.select(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID, NEWSLETTER_SUBSCRIPTIONS.STATE,
+				NEWSLETTER_SUBSCRIPTIONS.LAST_ERROR, NEWSLETTER_SUBSCRIPTIONS.LAST_LETTER_AT,
+				NEWSLETTER_SUBSCRIPTIONS.UNSUBSCRIBE_URL)
+			.from(NEWSLETTER_SUBSCRIPTIONS)
 			.where(NEWSLETTER_SUBSCRIPTIONS.USER_ID.eq(user))
-			.fetch()
-			.stream()
-			.collect(Collectors.toMap(row -> row.getNewsletterId(), row -> {
-				OffsetDateTime latest = row.getLastLetterAt();
-				return new Subscription(State.valueOf(row.getState().toUpperCase(Locale.ROOT)), row.getLastError(),
-						latest == null ? null : latest.toInstant(), row.getUnsubscribeUrl());
-			}));
+			.fetchMap(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID, row -> {
+				OffsetDateTime latest = row.get(NEWSLETTER_SUBSCRIPTIONS.LAST_LETTER_AT);
+				return new Subscription(State.valueOf(row.get(NEWSLETTER_SUBSCRIPTIONS.STATE).toUpperCase(Locale.ROOT)),
+						row.get(NEWSLETTER_SUBSCRIPTIONS.LAST_ERROR), latest == null ? null : latest.toInstant(),
+						row.get(NEWSLETTER_SUBSCRIPTIONS.UNSUBSCRIBE_URL));
+			});
 	}
 
 	/** Starts (or restarts) a subscription as requested. */

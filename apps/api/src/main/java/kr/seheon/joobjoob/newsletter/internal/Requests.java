@@ -5,8 +5,8 @@ import static kr.seheon.joobjoob.db.Tables.NEWSLETTER_REQUESTS;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import kr.seheon.joobjoob.db.tables.records.NewsletterRequestsRecord;
 import org.jooq.DSLContext;
+import org.jooq.Record5;
 import org.springframework.stereotype.Component;
 
 /** Users' requests for newsletters outside the catalog; the operator moves them on with SQL. */
@@ -32,21 +32,25 @@ class Requests {
 	Request create(UUID user, String nameOrUrl) {
 		return db.insertInto(NEWSLETTER_REQUESTS, NEWSLETTER_REQUESTS.USER_ID, NEWSLETTER_REQUESTS.NAME_OR_URL)
 			.values(user, nameOrUrl)
-			.returning()
+			.returningResult(NEWSLETTER_REQUESTS.ID, NEWSLETTER_REQUESTS.NAME_OR_URL, NEWSLETTER_REQUESTS.STATUS,
+				NEWSLETTER_REQUESTS.NEWSLETTER_ID, NEWSLETTER_REQUESTS.REASON)
 			.fetchSingle(Requests::map);
 	}
 
 	/** The user's requests, oldest first. */
 	List<Request> of(UUID user) {
-		return db.selectFrom(NEWSLETTER_REQUESTS)
+		return db.select(NEWSLETTER_REQUESTS.ID, NEWSLETTER_REQUESTS.NAME_OR_URL, NEWSLETTER_REQUESTS.STATUS,
+				NEWSLETTER_REQUESTS.NEWSLETTER_ID, NEWSLETTER_REQUESTS.REASON)
+			.from(NEWSLETTER_REQUESTS)
 			.where(NEWSLETTER_REQUESTS.USER_ID.eq(user))
 			.orderBy(NEWSLETTER_REQUESTS.REQUESTED_AT, NEWSLETTER_REQUESTS.ID)
 			.fetch(Requests::map);
 	}
 
-	private static Request map(NewsletterRequestsRecord row) {
-		return new Request(row.getId(), row.getNameOrUrl(), Status.valueOf(row.getStatus().toUpperCase(Locale.ROOT)),
-				row.getNewsletterId(), row.getReason());
+	private static Request map(Record5<UUID, String, String, String, String> row) {
+		return new Request(row.get(NEWSLETTER_REQUESTS.ID), row.get(NEWSLETTER_REQUESTS.NAME_OR_URL),
+				Status.valueOf(row.get(NEWSLETTER_REQUESTS.STATUS).toUpperCase(Locale.ROOT)),
+				row.get(NEWSLETTER_REQUESTS.NEWSLETTER_ID), row.get(NEWSLETTER_REQUESTS.REASON));
 	}
 
 }
