@@ -1,12 +1,20 @@
 package kr.seheon.joobjoob.feed;
 
-import java.sql.Timestamp;
+import static kr.seheon.joobjoob.db.Tables.ARTICLE_STATE_CHANGES;
+import static kr.seheon.joobjoob.db.Tables.WITHDRAWN_WEEKLY_CONSUMPTION;
+import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.excluded;
+import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.sum;
+
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import kr.seheon.joobjoob.identity.UserWithdrawing;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,23 +25,23 @@ import org.springframework.stereotype.Component;
 public class Consumption {
 
 	/** The Monday (Asia/Seoul) of the week a state change arrived in; the one definition of a week for consumption. */
-	private static final String WEEK_START = "date_trunc('week', changed_at at time zone 'Asia/Seoul')::date";
+	private static final Field<LocalDate> WEEK_START = field("date_trunc('week', {0} at time zone 'Asia/Seoul')::date",
+			LocalDate.class, ARTICLE_STATE_CHANGES.CHANGED_AT);
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
-	Consumption(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	Consumption(DSLContext db) {
+		this.db = db;
 	}
 
 	/** {@code user}'s consumption from state changes that arrived in {@code [from, to)}. */
 	public long count(UUID user, Instant from, Instant to) {
-		return jdbc.sql("""
-				select coalesce(sum(consumption), 0) from article_state_changes
-				where user_id = ? and changed_at >= ? and changed_at < ?
-				""")
-			.params(user, Timestamp.from(from), Timestamp.from(to))
-			.query(Long.class)
-			.single();
+		return db.select(coalesce(sum(ARTICLE_STATE_CHANGES.CONSUMPTION), 0).cast(Long.class))
+			.from(ARTICLE_STATE_CHANGES)
+			.where(ARTICLE_STATE_CHANGES.USER_ID.eq(user))
+			.and(ARTICLE_STATE_CHANGES.CHANGED_AT.ge(from.atOffset(ZoneOffset.UTC)))
+			.and(ARTICLE_STATE_CHANGES.CHANGED_AT.lt(to.atOffset(ZoneOffset.UTC)))
+			.fetchSingle().value1();
 	}
 
 	/**
@@ -41,14 +49,12 @@ public class Consumption {
 	 * whose decisions survive only as weekly totals.
 	 */
 	public long weekTotal(LocalDate weekStart) {
-		return jdbc.sql("""
-				select coalesce((select sum(consumption) from article_state_changes
-				                 where %s = ?::date), 0)
-				     + coalesce((select consumption from withdrawn_weekly_consumption where week_start = ?::date), 0)
-				""".formatted(WEEK_START))
-			.params(weekStart, weekStart)
-			.query(Long.class)
-			.single();
+		Field<Long> active = db.select(sum(ARTICLE_STATE_CHANGES.CONSUMPTION).cast(Long.class))
+			.from(ARTICLE_STATE_CHANGES).where(WEEK_START.eq(weekStart)).asField();
+		Field<Long> withdrawn = db.select(WITHDRAWN_WEEKLY_CONSUMPTION.CONSUMPTION)
+			.from(WITHDRAWN_WEEKLY_CONSUMPTION)
+			.where(WITHDRAWN_WEEKLY_CONSUMPTION.WEEK_START.eq(weekStart)).asField();
+		return db.select(coalesce(active, 0L).add(coalesce(withdrawn, 0L))).fetchSingle().value1();
 	}
 
 	/**
@@ -57,15 +63,17 @@ public class Consumption {
 	 */
 	@EventListener
 	void on(UserWithdrawing event) {
-		jdbc.sql("""
-				insert into withdrawn_weekly_consumption (week_start, consumption)
-				select %s, sum(consumption) from article_state_changes where user_id = ?
-				group by 1
-				on conflict (week_start)
-				do update set consumption = withdrawn_weekly_consumption.consumption + excluded.consumption
-				""".formatted(WEEK_START))
-			.param(event.user())
-			.update();
+		db.insertInto(WITHDRAWN_WEEKLY_CONSUMPTION, WITHDRAWN_WEEKLY_CONSUMPTION.WEEK_START,
+				WITHDRAWN_WEEKLY_CONSUMPTION.CONSUMPTION)
+			.select(db.select(WEEK_START, sum(ARTICLE_STATE_CHANGES.CONSUMPTION).cast(Long.class))
+				.from(ARTICLE_STATE_CHANGES)
+				.where(ARTICLE_STATE_CHANGES.USER_ID.eq(event.user()))
+				.groupBy(WEEK_START))
+			.onConflict(WITHDRAWN_WEEKLY_CONSUMPTION.WEEK_START)
+			.doUpdate()
+			.set(WITHDRAWN_WEEKLY_CONSUMPTION.CONSUMPTION,
+					WITHDRAWN_WEEKLY_CONSUMPTION.CONSUMPTION.add(excluded(WITHDRAWN_WEEKLY_CONSUMPTION.CONSUMPTION)))
+			.execute();
 	}
 
 }

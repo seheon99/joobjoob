@@ -1,6 +1,7 @@
 package kr.seheon.joobjoob.rss.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -8,10 +9,13 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
@@ -134,6 +138,61 @@ class RssSubscriptionTests {
 		int requests = PERIODIC_REQUESTS.get();
 		collection.run();
 		assertThat(PERIODIC_REQUESTS.get()).isEqualTo(requests);
+	}
+
+	@Test
+	void collectionWaitsForAnActiveSubscriptionButSkipsALockedInactiveSubscription() throws Exception {
+		String url = "http://feed.test/periodic.xml?test=subscription-locks";
+		jdbc.update("insert into rss_feeds (title, feed_url) values ('Subscription locks', ?)", url);
+		PERIODIC.set(StubResponse.ok(RSS));
+		String active = issueToken();
+		String inactive = issueToken();
+		subscribe(active, url, 0);
+		subscribe(inactive, url, 0);
+		UUID feedId = UUID.fromString(rssSubscriptions(inactive).getFirst().get("id").toString());
+		unsubscribe(inactive, feedId);
+		CompletableFuture<Void> collectionRun = null;
+		try (var connection = jdbc.getDataSource().getConnection();
+				var lockSubscription = connection.prepareStatement("""
+						select pg_backend_pid() from rss_subscriptions
+						where feed_id = ? and (unsubscribed_at is null) = ?
+						for update
+						""")) {
+			connection.setAutoCommit(false);
+			lockSubscription.setObject(1, feedId);
+			lockSubscription.setBoolean(2, false);
+			int blockerPid;
+			try (var row = lockSubscription.executeQuery()) {
+				assertThat(row.next()).isTrue();
+				blockerPid = row.getInt(1);
+			}
+			var beforeActiveLock = connection.setSavepoint();
+			lockSubscription.setBoolean(2, true);
+			try (var row = lockSubscription.executeQuery()) {
+				assertThat(row.next()).isTrue();
+			}
+
+			PERIODIC.set(StubResponse.ok(withArticle("Fresh")));
+			collectionRun = CompletableFuture.runAsync(collection::run);
+			await().atMost(Duration.ofSeconds(10)).until(() -> jdbc.queryForObject("""
+					select exists (select 1 from pg_stat_activity where ? = any(pg_blocking_pids(pid)))
+					""", Boolean.class, blockerPid));
+			assertThat(feed(active)).isEmpty();
+
+			// Release the active row while the inactive row remains locked.
+			connection.rollback(beforeActiveLock);
+			collectionRun.get(10, TimeUnit.SECONDS);
+			assertThat(feed(active)).extracting(article -> article.get("title")).containsExactly("Fresh");
+			assertThat(feed(inactive)).isEmpty();
+			connection.rollback();
+		}
+		finally {
+			if (collectionRun != null) {
+				collectionRun.get(10, TimeUnit.SECONDS);
+			}
+			unsubscribe(active, feedId);
+			PERIODIC.set(StubResponse.ok(RSS));
+		}
 	}
 
 	private static String withArticle(String title) {

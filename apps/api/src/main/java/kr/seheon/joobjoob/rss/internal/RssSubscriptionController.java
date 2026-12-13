@@ -1,5 +1,10 @@
 package kr.seheon.joobjoob.rss.internal;
 
+import static kr.seheon.joobjoob.db.Tables.RSS_FEEDS;
+import static kr.seheon.joobjoob.db.Tables.RSS_SUBSCRIPTIONS;
+import static org.jooq.impl.DSL.currentOffsetDateTime;
+import static org.jooq.impl.DSL.excluded;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -9,8 +14,8 @@ import java.util.Set;
 import java.util.UUID;
 import kr.seheon.joobjoob.feed.Articles;
 import kr.seheon.joobjoob.feed.NewArticle;
+import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,9 +39,6 @@ class RssSubscriptionController {
 	record Preview(String url, String title, int maxLookbackDays, List<Integer> articleAges, boolean subscribed) {
 	}
 
-	private record Feed(UUID id) {
-	}
-
 	/** One of the caller's RSS subscriptions; {@code id} is the feed's. */
 	record RssSubscription(UUID id, String url, String title) {
 	}
@@ -45,45 +47,53 @@ class RssSubscriptionController {
 
 	private final Articles articles;
 
-	private final JdbcClient jdbc;
+	private final DSLContext db;
 
 	private final TransactionTemplate transaction;
 
-	RssSubscriptionController(RssSnapshots snapshots, Articles articles, JdbcClient jdbc,
+	RssSubscriptionController(RssSnapshots snapshots, Articles articles, DSLContext db,
 			TransactionTemplate transaction) {
 		this.snapshots = snapshots;
 		this.articles = articles;
-		this.jdbc = jdbc;
+		this.db = db;
 		this.transaction = transaction;
 	}
 
 	/** The RSS feeds the caller is subscribed to, oldest subscription first. */
 	@GetMapping("/v1/rss-subscriptions")
 	Map<String, List<RssSubscription>> subscriptions(@AuthenticationPrincipal UUID user) {
-		return Map.of("subscriptions", jdbc.sql("""
-				select f.id, f.feed_url as url, f.title from rss_subscriptions s join rss_feeds f on f.id = s.feed_id
-				where s.user_id = ? and s.unsubscribed_at is null
-				order by s.subscribed_at, f.id
-				""").param(user).query(RssSubscription.class).list());
+		return Map.of("subscriptions", db.select(RSS_FEEDS.ID, RSS_FEEDS.FEED_URL, RSS_FEEDS.TITLE)
+			.from(RSS_SUBSCRIPTIONS)
+			.join(RSS_FEEDS).on(RSS_FEEDS.ID.eq(RSS_SUBSCRIPTIONS.FEED_ID))
+			.where(RSS_SUBSCRIPTIONS.USER_ID.eq(user))
+			.and(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull())
+			.orderBy(RSS_SUBSCRIPTIONS.SUBSCRIBED_AT, RSS_FEEDS.ID)
+			.fetch(row -> new RssSubscription(row.value1(), row.value2(), row.value3())));
 	}
 
 	@GetMapping("/v1/rss-catalog")
 	Map<String, List<CatalogFeed>> catalog() {
-		return Map.of("feeds", jdbc.sql("""
-				select feed_url as url, title, description from rss_feeds
-				where recommended and owner_id is null order by title, feed_url
-				""").query(CatalogFeed.class).list());
+		return Map.of("feeds", db.select(RSS_FEEDS.FEED_URL, RSS_FEEDS.TITLE, RSS_FEEDS.DESCRIPTION)
+			.from(RSS_FEEDS)
+			.where(RSS_FEEDS.RECOMMENDED.isTrue())
+			.and(RSS_FEEDS.OWNER_ID.isNull())
+			.orderBy(RSS_FEEDS.TITLE, RSS_FEEDS.FEED_URL)
+			.fetch(row -> new CatalogFeed(row.value1(), row.value2(), row.value3())));
 	}
 
 	@PostMapping("/v1/rss-subscriptions/preview")
 	Preview preview(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
 		String url = normalizedUrl(request);
-		Optional<Feed> existing = findFeed(user, url, false);
-		var subscribedTitle = jdbc.sql("""
-				select f.title from rss_subscriptions s join rss_feeds f on f.id = s.feed_id
-				where s.user_id = ? and f.feed_url = ? and s.unsubscribed_at is null
-				order by s.subscribed_at, f.id limit 1
-				""").params(user, url).query(String.class).optional();
+		Optional<UUID> existing = findFeed(user, url, false);
+		var subscribedTitle = db.select(RSS_FEEDS.TITLE)
+			.from(RSS_SUBSCRIPTIONS)
+			.join(RSS_FEEDS).on(RSS_FEEDS.ID.eq(RSS_SUBSCRIPTIONS.FEED_ID))
+			.where(RSS_SUBSCRIPTIONS.USER_ID.eq(user))
+			.and(RSS_FEEDS.FEED_URL.eq(url))
+			.and(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull())
+			.orderBy(RSS_SUBSCRIPTIONS.SUBSCRIBED_AT, RSS_FEEDS.ID)
+			.limit(1)
+			.fetchOptional(RSS_FEEDS.TITLE);
 		if (subscribedTitle.isPresent()) {
 			return new Preview(url, subscribedTitle.get(), 0, List.of(), true);
 		}
@@ -91,7 +101,7 @@ class RssSubscriptionController {
 		FeedParser.ParsedFeed parsed = fetched.parsed();
 		int maxDays = oldestAge(parsed.articles(), fetched.capturedAt());
 		List<Integer> ages = existing
-			.map(feed -> availableArticles(user, feed.id(), parsed.articles()))
+			.map(feed -> availableArticles(user, feed, parsed.articles()))
 			.orElse(parsed.articles())
 			.stream()
 			.map(article -> age(article, fetched.capturedAt(), maxDays))
@@ -102,10 +112,12 @@ class RssSubscriptionController {
 	@DeleteMapping("/v1/rss-subscriptions/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void unsubscribe(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
-		jdbc.sql("""
-				update rss_subscriptions set unsubscribed_at = now()
-				where user_id = ? and feed_id = ? and unsubscribed_at is null
-				""").params(user, id).update();
+		db.update(RSS_SUBSCRIPTIONS)
+			.set(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT, currentOffsetDateTime())
+			.where(RSS_SUBSCRIPTIONS.USER_ID.eq(user))
+			.and(RSS_SUBSCRIPTIONS.FEED_ID.eq(id))
+			.and(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull())
+			.execute();
 	}
 
 	@PostMapping("/v1/rss-subscriptions")
@@ -120,51 +132,47 @@ class RssSubscriptionController {
 		FeedParser.ParsedFeed parsed = fetched.parsed();
 		Instant fetchedAt = fetched.capturedAt();
 		transaction.executeWithoutResult(status -> {
-			Feed feed = findFeed(user, url, true).orElseGet(() -> jdbc.sql("""
-					insert into rss_feeds (owner_id, title, site_url, feed_url) values (:user, :title, :site, :url)
-					on conflict (owner_id, feed_url) do update set title = excluded.title
-					returning id
-					""")
-				.param("user", user)
-				.param("title", parsed.title())
-				.param("site", parsed.siteUrl())
-				.param("url", url)
-				.query(Feed.class)
-				.single());
-			int activated = jdbc.sql("""
-					insert into rss_subscriptions (user_id, feed_id) values (?, ?)
-					on conflict (user_id, feed_id) do update set unsubscribed_at = null, subscribed_at = excluded.subscribed_at
-					where rss_subscriptions.unsubscribed_at is not null
-					""")
-				.params(user, feed.id())
-				.update();
+			UUID feed = findFeed(user, url, true).orElseGet(() -> db.insertInto(RSS_FEEDS, RSS_FEEDS.OWNER_ID,
+					RSS_FEEDS.TITLE, RSS_FEEDS.SITE_URL, RSS_FEEDS.FEED_URL)
+				.values(user, parsed.title(), parsed.siteUrl(), url)
+				.onConflict(RSS_FEEDS.OWNER_ID, RSS_FEEDS.FEED_URL)
+				.doUpdate()
+				.set(RSS_FEEDS.TITLE, excluded(RSS_FEEDS.TITLE))
+				.returningResult(RSS_FEEDS.ID)
+				.fetchSingle(RSS_FEEDS.ID));
+			int activated = db.insertInto(RSS_SUBSCRIPTIONS, RSS_SUBSCRIPTIONS.USER_ID, RSS_SUBSCRIPTIONS.FEED_ID)
+				.values(user, feed)
+				.onConflict(RSS_SUBSCRIPTIONS.USER_ID, RSS_SUBSCRIPTIONS.FEED_ID)
+				.doUpdate()
+				.setNull(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT)
+				.set(RSS_SUBSCRIPTIONS.SUBSCRIBED_AT, excluded(RSS_SUBSCRIPTIONS.SUBSCRIBED_AT))
+				.where(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNotNull())
+				.execute();
 			if (activated == 0) {
 				checkExpectedCount(request, 0);
 				return;
 			}
 			int maxDays = oldestAge(parsed.articles(), fetchedAt);
-			List<NewArticle> imported = days == 0 ? List.of() : availableArticles(user, feed.id(), parsed.articles())
+			List<NewArticle> imported = days == 0 ? List.of() : availableArticles(user, feed, parsed.articles())
 				.stream()
 				.filter(article -> age(article, fetchedAt, maxDays) <= days)
 				.toList();
 			checkExpectedCount(request, imported.size());
-			UUID snapshot = snapshots.ingest(feed.id(), fetched);
+			UUID snapshot = snapshots.ingest(feed, fetched);
 			articles.deliverRssEntries(user, snapshot, imported.stream().map(NewArticle::key).toList());
 		});
 		return Map.of("url", url, "title", parsed.title());
 	}
 
-	private Optional<Feed> findFeed(UUID user, String url, boolean lock) {
+	private Optional<UUID> findFeed(UUID user, String url, boolean lock) {
 		// Keep an existing private subscription attached to its history if its URL is later added to the catalog.
-		return jdbc.sql("""
-				select id from rss_feeds
-				where feed_url = :url and (owner_id is null or owner_id = :user)
-				order by owner_id nulls last limit 1
-				""" + (lock ? " for update" : ""))
-			.param("url", url)
-			.param("user", user)
-			.query(Feed.class)
-			.optional();
+		var query = db.select(RSS_FEEDS.ID)
+			.from(RSS_FEEDS)
+			.where(RSS_FEEDS.FEED_URL.eq(url))
+			.and(RSS_FEEDS.OWNER_ID.isNull().or(RSS_FEEDS.OWNER_ID.eq(user)))
+			.orderBy(RSS_FEEDS.OWNER_ID.asc().nullsLast())
+			.limit(1);
+		return (lock ? query.forUpdate() : query).fetchOptional(RSS_FEEDS.ID);
 	}
 
 	private static void checkExpectedCount(SubscribeRequest request, int count) {
