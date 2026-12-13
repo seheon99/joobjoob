@@ -45,7 +45,6 @@ jobs:
 
   build:
     needs: changes
-    # Build unless a successful path check proves the PR is unrelated.
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.relevant != 'false') }}
     runs-on: ubuntu-latest
     permissions:
