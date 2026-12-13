@@ -38,7 +38,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - run: ./gradlew build
+      - run: ./gradlew verifyJooq build
         working-directory: apps/api
 
       - uses: seheon99/build-and-deploy/build@v1.5.0

@@ -19,10 +19,22 @@ repositories {
 
 extra["springModulithVersion"] = "2.2.0"
 
+val jooqVersion = "3.21.9"
+val codegenPostgres = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+val migrations = layout.projectDirectory.dir("src/main/resources/db/migration")
+val generatedJooq = layout.projectDirectory.dir("src/generated/jooq")
+val codegen = sourceSets.create("codegen")
+
+sourceSets.main {
+	java.srcDir(generatedJooq)
+}
+
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
+	implementation("org.springframework.boot:spring-boot-starter-jooq")
+	implementation("org.jooq:jooq:$jooqVersion")
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.security:spring-security-oauth2-jose")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
@@ -33,6 +45,10 @@ dependencies {
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	implementation("org.springframework.modulith:spring-modulith-starter-jpa")
 	runtimeOnly("org.postgresql:postgresql")
+	add(codegen.implementationConfigurationName, "org.jooq:jooq-codegen:$jooqVersion")
+	add(codegen.implementationConfigurationName, "org.flywaydb:flyway-database-postgresql")
+	add(codegen.implementationConfigurationName, "org.testcontainers:testcontainers-postgresql")
+	add(codegen.runtimeOnlyConfigurationName, "org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
@@ -42,6 +58,52 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+fun JavaExec.configureJooqGeneration(output: File) {
+	group = "jOOQ"
+	classpath = codegen.runtimeClasspath
+	mainClass = "kr.seheon.joobjoob.codegen.GenerateSchema"
+	javaLauncher = javaToolchains.launcherFor(java.toolchain)
+	inputs.dir(migrations).withPathSensitivity(PathSensitivity.RELATIVE)
+	inputs.property("postgresImage", codegenPostgres)
+	args(codegenPostgres, migrations.asFile.absolutePath, output.absolutePath)
+	doFirst {
+		check(output.deleteRecursively()) { "Could not clean the jOOQ staging directory." }
+	}
+}
+
+tasks.register<JavaExec>("generateJooq") {
+	description = "Generate the tracked Java schema from Flyway migrations."
+	val staging = temporaryDir.resolve("schema")
+	configureJooqGeneration(staging)
+	outputs.dir(generatedJooq)
+	doLast {
+		project.sync {
+			from(staging)
+			into(generatedJooq)
+		}
+	}
+}
+
+tasks.register<JavaExec>("verifyJooq") {
+	description = "Regenerate the Java schema independently and check it against the tracked sources."
+	val staging = temporaryDir.resolve("schema")
+	configureJooqGeneration(staging)
+	doLast {
+		val tracked = generatedJooq.asFile
+		val expected = staging.walkTopDown().filter(File::isFile).associateBy { it.relativeTo(staging).invariantSeparatorsPath }
+		val actual = tracked.walkTopDown().filter(File::isFile).associateBy { it.relativeTo(tracked).invariantSeparatorsPath }
+		val differences = (expected.keys + actual.keys).sorted().filter { path ->
+			val regenerated = expected[path]
+			val checkedIn = actual[path]
+			regenerated == null || checkedIn == null || !regenerated.readBytes().contentEquals(checkedIn.readBytes())
+		}
+		if (differences.isNotEmpty()) {
+			throw GradleException("Generated jOOQ sources differ. Run ./gradlew generateJooq and include the changes:\n" +
+				differences.joinToString("\n"))
+		}
+	}
 }
 
 dependencyManagement {
