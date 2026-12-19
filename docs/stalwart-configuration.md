@@ -19,7 +19,9 @@ The pinned Stalwart CLI container uses the host network to reach this URL.
    `deploy/stalwart/config.ndjson` and commit the reviewed file. Remove its
    `WebHook` entries. Git declares the complete webhook list separately in
    `deploy/stalwart/webhook.ndjson`. Compare the live webhook URLs against that
-   list and review every removed endpoint.
+   list and review every removed endpoint. Give edited collection entries a
+   stable `matchOn` when the snapshot supplies none. For example, a changed
+   tracer without a match key would create a second tracer.
 3. Check for credentials in free-text fields such as URLs, HTTP headers, and
    scripts. The CLI strips schema-defined secret fields, but these free-text
    fields still require review. Keep accounts, account credentials, mailboxes,
@@ -42,7 +44,7 @@ network.
 ## Apply and verify
 
 Deploy the repository Compose layout first so `joobjoob-mail` and
-`joobjoob-api` share the mail network and the API listens on port 8000. Run
+`joobjoob-api` share the mail network. Set `SERVER_PORT=8000` in the API environment. Run
 the playbook from the revision containing the reviewed inventory.
 
 ```sh
@@ -51,9 +53,12 @@ ansible-playbook deploy/stalwart/apply.yaml -e stalwart_mode=apply
 
 For reviewed webhook removals, include
 `-e stalwart_removal_approval=<digest-from-review>`. A change to the live
-webhook inventory invalidates the digest. The playbook validates the plan,
+webhook inventory invalidates the digest. Avoid editing server settings
+through the UI or CLI while the playbook runs. The playbook validates the plan,
 checks that Stalwart can deliver an empty webhook POST directly to the API,
-and reloads settings when the CLI reports changes. Run it again and check for
+and reloads settings when the CLI reports changes. If an apply is interrupted,
+rerun it with the same deployment account and management URL so it can
+complete the pending reload. Run it again and check for
 `changed=0`. The POST checks routing and the backend handler. To verify event
 generation after cutover, send one test message to a designated test mailbox
 and confirm its ingestion in Joobjoob.

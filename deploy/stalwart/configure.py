@@ -1,5 +1,6 @@
 """Inventory and apply the dedicated Stalwart server through its management API."""
 
+import fcntl
 import hashlib
 import json
 import os
@@ -16,7 +17,8 @@ CAPABILITIES = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
 
 def cli(*args, plan=None):
     command = [
-        "docker", "run", "--rm", "-i", "--network", "host",
+        "docker", "run", "--rm", "--network", "host",
+        *(["-i"] if plan is not None else []),
         "-e", "STALWART_URL", "-e", "STALWART_USER", "-e", "STALWART_PASSWORD",
         IMAGE, "--no-color", *args,
     ]
@@ -34,29 +36,30 @@ def ndjson(items):
     return "".join(json.dumps(item, sort_keys=True) + "\n" for item in items)
 
 
-def existing_singletons(names):
+def get_objects(names, **arguments):
     url = os.environ["STALWART_URL"].rstrip("/") + "/jmap/"
     credentials = os.environ["STALWART_USER"] + ":" + os.environ["STALWART_PASSWORD"]
     headers = {
         "Authorization": "Basic " + b64encode(credentials.encode()).decode(),
         "Content-Type": "application/json",
     }
-    present = []
+    objects = {}
     for start in range(0, len(names), 10):
-        methods = [[f"x:{name}/get", {"ids": ["singleton"]}, name] for name in names[start:start + 10]]
+        methods = [[f"x:{name}/get", arguments, name] for name in names[start:start + 10]]
         body = json.dumps({"using": CAPABILITIES, "methodCalls": methods}).encode()
         with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=30) as response:
             results = json.load(response)["methodResponses"]
         if [item[0] for item in results] != [item[0] for item in methods]:
             raise RuntimeError("Stalwart did not return the requested settings")
-        present.extend(name for _, result, name in results if result["list"])
-    return present
+        objects.update((name, result["list"]) for _, result, name in results)
+    return objects
 
 
 def inventory(objects):
     descriptions = [line.split() for line in cli("describe").splitlines() if line.strip()]
     singletons = {fields[0] for fields in descriptions if fields[-1] == "[singleton]"}
-    present = set(existing_singletons(sorted(singletons.intersection(objects))))
+    settings = get_objects(sorted(singletons.intersection(objects)), ids=["singleton"])
+    present = {name for name, items in settings.items() if items}
     selection = [name for name in objects if name not in singletons or name in present]
     return records(cli("snapshot", "--quiet", "--allow-unresolved", "Account,PublicKey,SymmetricKey", *selection))
 
@@ -73,11 +76,8 @@ def probe(container, url):
         raise RuntimeError("Stalwart could not POST to the backend webhook on the shared Docker network")
 
 
-def main():
-    mode, container, approval, *objects = sys.argv[1:]
+def configure(mode, container, approval, objects, reload_pending=None):
     config = HERE / "config.ndjson"
-    if mode not in {"inventory", "review", "apply"}:
-        raise ValueError(f"Unknown Stalwart operation: {mode}")
     if mode != "inventory" and not config.is_file():
         raise RuntimeError("Commit the reviewed inventory as deploy/stalwart/config.ndjson before applying")
 
@@ -97,10 +97,10 @@ def main():
     cli("apply", "--stdin", "--dry-run", plan=ndjson(desired))
 
     live_hooks = [op for op in live if op["object"] == "WebHook"]
-    urls = {item["url"] for op in live_hooks for item in op["value"].values()}
+    urls = [item["url"] for op in live_hooks for item in op["value"].values()]
     url, = (item["url"] for item in webhook["value"].values())
     digest = hashlib.sha256(ndjson(live_hooks + [webhook]).encode()).hexdigest()
-    removals = len(urls - {url})
+    removals = len(urls) - int(url in urls)
     if removals and approval != digest:
         message = f"Review {removals} webhook removal(s) against the inventory. Approval digest: {digest}"
         if mode == "review":
@@ -115,12 +115,35 @@ def main():
     # CLI update operations always write. Keep upserts so their aliases remain
     # available to changed operations, and let the CLI skip equivalent upserts.
     plan = ndjson(op for op in desired if op["@type"] != "update" or op not in live)
+    retry_reload = reload_pending.exists()
+    reload_pending.touch(mode=0o600)
     result = records(cli("apply", "--stdin", "--json", plan=plan))[-1]["done"]
     changed = any(result[key] for key in ("created", "updated", "destroyed"))
-    if changed:
+    if changed or retry_reload:
         cli("create", "Action/ReloadSettings")
+    reload_pending.unlink()
+    webhooks = get_objects(["WebHook"], properties=["url"])["WebHook"]
+    if [item["url"] for item in webhooks] != [url]:
+        raise RuntimeError("Stalwart did not converge to the declared webhook list")
     probe(container, url)
-    print("changed" if changed else "unchanged")
+    print("changed" if changed or retry_reload else "unchanged")
+
+
+def main():
+    mode, container, approval, *objects = sys.argv[1:]
+    if mode in {"inventory", "review"}:
+        configure(mode, container, approval, objects)
+        return
+    if mode != "apply":
+        raise ValueError(f"Unknown Stalwart operation: {mode}")
+
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    target = hashlib.sha256(os.environ["STALWART_URL"].rstrip("/").encode()).hexdigest()
+    state = cache / "joobjoob" / "stalwart" / target
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (state / "apply.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        configure(mode, container, approval, objects, state / "reload-pending")
 
 
 if __name__ == "__main__":
