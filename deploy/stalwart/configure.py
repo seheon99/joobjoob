@@ -4,11 +4,11 @@ import fcntl
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import urllib.request
 from base64 import b64encode
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 IMAGE = "stalwartlabs/cli:1.0.14"
@@ -34,6 +34,33 @@ def records(data):
 
 def ndjson(items):
     return "".join(json.dumps(item, sort_keys=True) + "\n" for item in items)
+
+
+def references(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from references(key)
+            yield from references(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from references(item)
+    elif isinstance(value, str) and value.startswith("#"):
+        yield value[1:]
+
+
+def changed_operations(desired, live):
+    # Stalwart CLI v1.0.14 sends updates for matching upserts, even when unchanged.
+    # Retain unchanged producers only when a changed operation needs their aliases.
+    required = set()
+    changes = []
+    for operation in reversed(desired):
+        if operation in live and (
+            operation["@type"] != "upsert" or required.isdisjoint(operation["value"])
+        ):
+            continue
+        changes.append(operation)
+        required.update(references(operation["value"]))
+    return list(reversed(changes))
 
 
 def get_objects(names, **arguments):
@@ -93,14 +120,14 @@ def configure(mode, container, approval, objects, reload_pending=None):
     ):
         raise RuntimeError("config.ndjson must contain the reviewed server settings from inventory")
     webhook, = records((HERE / "webhook.ndjson").read_text())
-    desired.append(webhook)
-    cli("apply", "--stdin", "--dry-run", plan=ndjson(desired))
+    cli("apply", "--stdin", "--dry-run", plan=ndjson(desired + [webhook]))
 
     live_hooks = [op for op in live if op["object"] == "WebHook"]
-    urls = [item["url"] for op in live_hooks for item in op["value"].values()]
-    url, = (item["url"] for item in webhook["value"].values())
+    current_hooks = [item for op in live_hooks for item in op["value"].values()]
+    target_hook, = webhook["value"].values()
+    url = target_hook["url"]
     digest = hashlib.sha256(ndjson(live_hooks + [webhook]).encode()).hexdigest()
-    removals = len(urls) - int(url in urls)
+    removals = len(current_hooks) - int(any(item["url"] == url for item in current_hooks))
     if removals and approval != digest:
         message = f"Review {removals} webhook removal(s) against the inventory. Approval digest: {digest}"
         if mode == "review":
@@ -112,16 +139,19 @@ def configure(mode, container, approval, objects, reload_pending=None):
         return
 
     probe(container, url)
-    # CLI update operations always write. Keep upserts so their aliases remain
-    # available to changed operations, and let the CLI skip equivalent upserts.
-    plan = ndjson(op for op in desired if op["@type"] != "update" or op not in live)
+    changes = changed_operations(desired, live)
+    if len(current_hooks) != 1 or any(current_hooks[0].get(key) != value for key, value in target_hook.items()):
+        changes.append(webhook)
+
     retry_reload = reload_pending.exists()
-    reload_pending.touch(mode=0o600)
-    result = records(cli("apply", "--stdin", "--json", plan=plan))[-1]["done"]
-    changed = any(result[key] for key in ("created", "updated", "destroyed"))
+    changed = False
+    if changes:
+        reload_pending.touch(mode=0o600)
+        result = records(cli("apply", "--stdin", "--json", plan=ndjson(changes)))[-1]["done"]
+        changed = any(result[key] for key in ("created", "updated", "destroyed"))
     if changed or retry_reload:
-        cli("create", "Action/ReloadSettings")
-    reload_pending.unlink()
+        cli("create", "Action/ReloadSettings", "--json", "{}")
+    reload_pending.unlink(missing_ok=True)
     webhooks = get_objects(["WebHook"], properties=["url"])["WebHook"]
     if [item["url"] for item in webhooks] != [url]:
         raise RuntimeError("Stalwart did not converge to the declared webhook list")
