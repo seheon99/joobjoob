@@ -2,6 +2,23 @@
 
 Only modify a `README.md` file when the user explicitly requests that change.
 
+## Branch names
+
+Enable the versioned pre-push hook in each clone with `git config core.hooksPath .githooks`.
+
+Create the GitHub issue before creating its branch. Name the branch `{prefix}/{issue}/{title}`, for example `feature/141/show-next-feed-card`. Every prefix requires a numeric issue number, including Task prefixes. The `task/` and `design/` prefixes are retired.
+
+| Issue type | Prefix | Use it when |
+| --- | --- | --- |
+| Feature | `feature/` | Something users see or do is added or improved |
+| Bug | `fix/` | Something didn't behave as intended |
+| Task | `refactor/` | Code structure changes and behavior doesn't |
+| Task | `docs/` | Only documentation changes |
+| Task | `ci/` | Workflows or deployment change |
+| Task | `chore/` | Anything else, including dependencies, tooling, and configuration |
+
+The hook checks the push destination. It exempts `main`, `evidence/*`, tags, and branch deletions. Run its tests with `sh .githooks/test-pre-push.sh`.
+
 ## Agent skills
 
 ### Issue tracker
