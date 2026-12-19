@@ -17,7 +17,7 @@ Create the GitHub issue before creating its branch. Name the branch `{prefix}/{i
 | Task | `ci/` | Workflows or deployment change |
 | Task | `chore/` | Anything else, including dependencies, tooling, and configuration |
 
-The hook checks the push destination. It exempts `main`, `evidence/*`, tags, and branch deletions. Run its tests with `sh .githooks/test-pre-push.sh`.
+The hook checks the push destination. It exempts `main`, `evidence/*`, tags, and branch deletions. Run its tests with `sh .githooks/tests/test-pre-push.sh`.
 
 ## Agent skills
 
