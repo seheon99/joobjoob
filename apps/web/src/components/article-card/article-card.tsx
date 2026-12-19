@@ -80,7 +80,11 @@ export function ArticleCard() {
     <div className="relative flex min-h-0 w-full flex-1 flex-col">
       {article ? (
         <div className="flex min-h-0 flex-1 flex-col px-6 pt-2">
-          <SwipeCard key={article.id} article={article} onChoose={act} />
+          <div className="relative isolate mb-3 min-h-0 flex-1">
+            {feed.slice(0, 2).map((a, i) => (
+              <SwipeCard key={a.id} article={a} behind={i > 0} onChoose={act} />
+            ))}
+          </div>
         </div>
       ) : (
         <EmptyState
