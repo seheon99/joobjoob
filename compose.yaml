@@ -10,6 +10,8 @@ services:
     restart: unless-stopped
     env_file:
     - ./api/.env
+    environment:
+      SERVER_PORT: '8000'
     # API logs carry user ids; rotating them bounds how long a withdrawn user's id stays (docs/adr/0003-withdrawal.md).
     logging:
       driver: json-file
@@ -69,28 +71,10 @@ services:
     - joobjoob-mail-etc:/etc/stalwart
     networks:
     - private-joobjoob-mail-net
-  # Applies the private deployment plan to Stalwart, then exits.
-  joobjoob-mail-setup:
-    image: stalwartlabs/cli:1.0.14
-    command: [apply, --file, /plan.ndjson]
-    configs:
-    - source: stalwart-plan
-      target: /plan.ndjson
-    restart: 'no'
-    # STALWART_URL=http://joobjoob-mail:8080, STALWART_USER=admin, STALWART_PASSWORD=<as in mail/.env>
-    env_file:
-    - ./mail-setup/.env
-    depends_on:
-      joobjoob-mail:
-        condition: service_healthy
-    networks:
-    - private-joobjoob-mail-net
 configs:
   # With a config file present Stalwart skips its setup wizard.
   stalwart-config:
     content: '{"@type":"RocksDb","path":"/var/lib/stalwart/"}'
-  stalwart-plan:
-    file: ./mail-setup/plan.ndjson
 networks:
   public-traefik-net:
     external: true
