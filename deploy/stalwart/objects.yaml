@@ -1,0 +1,18 @@
+---
+# Stalwart v1.2.4 server settings. Runtime/account data and managed key material stay on the server.
+# BlockedIp is omitted because automated bans share that collection.
+stalwart_config_objects: >-
+  AccountSettings AcmeProvider AddressBook AiModel Alert AllowedIp Application Asn Authentication
+  BlobStore Branding Cache Calendar CalendarAlarm CalendarScheduling Certificate ClusterRole
+  Coordinator DataRetention DataStore Directory DkimReportSettings DkimSignature DmarcReportSettings
+  DnsResolver DnsServer Domain DsnReportSettings Email Encryption Enterprise EventTracingLevel
+  Exchange FileStorage Http HttpForm HttpLookup Imap InMemoryStore Jmap MessagingGateway Metadata
+  Metrics MetricsStore MtaConnectionStrategy MtaDeliverySchedule MtaExtensions MtaHook
+  MtaInboundSession MtaInboundThrottle MtaMilter MtaOutboundStrategy MtaOutboundThrottle
+  MtaQueueQuota MtaRoute MtaStageAuth MtaStageConnect MtaStageData MtaStageEhlo MtaStageMail
+  MtaStageRcpt MtaSts MtaTlsStrategy MtaVirtualQueue NetworkListener OAuthClient OidcProvider
+  ReportSettings Role Search SearchStore Security SenderAuth Sharing SieveSystemInterpreter
+  SieveSystemScript SieveUserInterpreter SieveUserScript SmimeTrustAnchor SpamAi SpamClassifier
+  SpamDnsblServer SpamDnsblSettings SpamFileExtension SpamPyzor SpamRule SpamSettings SpamTag
+  SpfReportSettings StoreLookup SystemSettings TaskManager Tenant TlsReportSettings Tracer
+  TracingStore WebDav WebHook
