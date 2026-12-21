@@ -27,20 +27,19 @@ jobs:
           config_changes=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- compose.yaml deploy/)
 
           {
-            if [[ -n "$api_changes" ]]; then echo 'build_api=true'; else echo 'build_api=false'; fi
-            if [[ -n "$web_changes" ]]; then echo 'build_web=true'; else echo 'build_web=false'; fi
-            if [[ -n "$api_changes$web_changes$config_changes" ]]; then
-              echo 'deploy=true'
-            else
-              echo 'deploy=false'
-            fi
+            printf 'api_changed=%s\n' "${api_changes:+true}"
+            printf 'web_changed=%s\n' "${web_changes:+true}"
+            printf 'config_changed=%s\n' "${config_changes:+true}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Report deployment plan
         env:
-          BUILD_API: ${{ steps.plan.outputs.build_api }}
-          BUILD_WEB: ${{ steps.plan.outputs.build_web }}
-          DEPLOY: ${{ steps.plan.outputs.deploy }}
+          BUILD_API: ${{ steps.plan.outputs.api_changed == 'true' }}
+          BUILD_WEB: ${{ steps.plan.outputs.web_changed == 'true' }}
+          DEPLOY: >-
+            ${{ steps.plan.outputs.api_changed == 'true' ||
+                steps.plan.outputs.web_changed == 'true' ||
+                steps.plan.outputs.config_changed == 'true' }}
         run: |
           {
             printf '### Production deployment plan\n\n'
