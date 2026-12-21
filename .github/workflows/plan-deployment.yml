@@ -1,0 +1,49 @@
+name: Plan deployment
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Plan changes against the current base
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          api_changes=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- apps/api/)
+          web_changes=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- apps/web/)
+          config_changes=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- compose.yaml deploy/)
+
+          {
+            printf 'api_changed=%s\n' "${api_changes:+true}"
+            printf 'web_changed=%s\n' "${web_changes:+true}"
+            printf 'config_changed=%s\n' "${config_changes:+true}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Report deployment plan
+        env:
+          BUILD_API: ${{ steps.plan.outputs.api_changed == 'true' }}
+          BUILD_WEB: ${{ steps.plan.outputs.web_changed == 'true' }}
+          DEPLOY: >-
+            ${{ steps.plan.outputs.api_changed == 'true' ||
+                steps.plan.outputs.web_changed == 'true' ||
+                steps.plan.outputs.config_changed == 'true' }}
+        run: |
+          {
+            printf '### Production deployment plan\n\n'
+            printf '| API build | Web build | Deploy |\n'
+            printf '| --- | --- | --- |\n'
+            printf '| %s | %s | %s |\n' "$BUILD_API" "$BUILD_WEB" "$DEPLOY"
+          } >> "$GITHUB_STEP_SUMMARY"
