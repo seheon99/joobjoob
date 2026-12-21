@@ -1,6 +1,9 @@
 # Stalwart configuration
 
-Run the playbook on the Docker host with Ansible Core and Python 3. Export
+Compose runs Stalwart with the [RocksDB bootstrap file](bootstrap.json) and
+connects it to the private mail network. The [Ansible playbook](apply.yaml)
+reviews and applies Stalwart settings. Run these commands from the repository
+root on the Docker host with Ansible Core and Python 3. Export
 `STALWART_URL`, `STALWART_USER`, and `STALWART_PASSWORD` through the deployment
 secret store. Use a recovery administrator and a host-reachable management URL
 such as `http://127.0.0.1:8888` after deploying the repository Compose file.
@@ -34,12 +37,11 @@ The pinned Stalwart CLI container uses the host network to reach this URL.
    ansible-playbook deploy/stalwart/apply.yaml
    ```
 
-The inventory covers the settings listed in `deploy/stalwart/objects.yaml`.
+The inventory covers the settings listed in [objects.yaml](objects.yaml).
 It captures existing objects and configured singletons. Non-webhook collections
 use upserts, so removals from those collections require an explicit operational
 change. This keeps domain removal, which can affect runtime accounts, outside
-the apply. The Compose file manages the RocksDB bootstrap config and private
-network.
+the apply.
 
 ## Apply and verify
 

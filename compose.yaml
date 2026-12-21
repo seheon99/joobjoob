@@ -72,7 +72,7 @@ services:
 configs:
   # With a config file present Stalwart skips its setup wizard.
   stalwart-config:
-    content: '{"@type":"RocksDb","path":"/var/lib/stalwart/"}'
+    file: ./deploy/stalwart/bootstrap.json
 networks:
   public-traefik-net:
     external: true
