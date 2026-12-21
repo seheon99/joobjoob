@@ -5,10 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -38,19 +42,32 @@ class OpenApiContractTests {
 	}
 
 	@Test
-	void anyoneCanFetchTheSpecificationWithoutAToken() {
-		RestClient api = RestClient.create("http://localhost:" + port);
+	void theApiServesTheV1SpecificationAsJsonWithoutAToken() {
+		ResponseEntity<String> json = RestClient.create("http://localhost:" + port).get().uri("/v1/openapi.json")
+			.retrieve().toEntity(String.class);
 
-		assertThat(api.get().uri("/v3/api-docs").retrieve().toBodilessEntity().getStatusCode().value()).isEqualTo(200);
-		assertThat(api.get().uri("/v3/api-docs.yaml").retrieve().toBodilessEntity().getStatusCode().value()).isEqualTo(200);
+		assertThat(json.getStatusCode().value()).isEqualTo(200);
+		assertThat(json.getHeaders().getContentType()).isNotNull()
+			.satisfies(type -> assertThat(type.isCompatibleWith(MediaType.APPLICATION_JSON)).isTrue());
+		assertThat(new JsonMapper().readTree(json.getBody()))
+			.as("the JSON endpoint serves the same v1 specification as the committed contract")
+			.isEqualTo(new YAMLMapper().readTree(CONTRACT.toFile()));
+	}
+
+	@Test
+	void theYamlEndpointStaysPublic() {
+		assertThat(status("/v3/api-docs.yaml")).isEqualTo(200);
+	}
+
+	@Test
+	void theOldJsonPathIsGone() {
+		assertThat(status("/v3/api-docs")).isEqualTo(404);
 	}
 
 	@Test
 	void thereIsNoSwaggerUi() {
-		int status = RestClient.create("http://localhost:" + port).get().uri("/swagger-ui/index.html")
-			.exchange((request, response) -> response.getStatusCode().value());
-
-		assertThat(status).isEqualTo(404);
+		assertThat(status("/swagger-ui/index.html")).isEqualTo(404);
+		assertThat(status("/swagger-ui.html")).isEqualTo(404);
 	}
 
 	@Test
@@ -74,6 +91,11 @@ class OpenApiContractTests {
 
 		assertThat(contract).contains("/v1/feed", "/v1/library", "/v1/sessions/{provider}", "bearer");
 		assertThat(contract).doesNotContain("/internal/", "/v1/notifications/apple", "/actuator");
+	}
+
+	private int status(String path) {
+		return RestClient.create("http://localhost:" + port).get().uri(path)
+			.exchange((request, response) -> response.getStatusCode().value());
 	}
 
 }

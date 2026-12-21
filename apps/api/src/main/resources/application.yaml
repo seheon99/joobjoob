@@ -63,9 +63,11 @@ management:
       probes:
         enabled: true
 
-# The API serves its contract at /v3/api-docs (JSON) and /v3/api-docs.yaml, without a token and without Swagger UI.
+# The API serves its contract at /v1/openapi.json and /v3/api-docs.yaml, without a token and without Swagger UI.
 # openapi.yaml is the committed copy; OpenApiContractTests keeps it equal to what is served.
 springdoc:
+  api-docs:
+    path: /v1/openapi.json
   paths-to-match: /v1/**
   # Apple calls this one server to server; no client does.
   paths-to-exclude: /v1/notifications/apple

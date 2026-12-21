@@ -14,15 +14,32 @@ import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * The contract native clients generate from, served at {@code /v3/api-docs} and committed as {@code openapi.yaml},
- * which {@code OpenApiContractTests} keeps equal to what is served. Every operation needs a bearer token except issuing a guest token.
+ * The contract native clients generate from, served as JSON at {@code /v1/openapi.json} and as YAML at
+ * {@code /v3/api-docs.yaml}, and committed as {@code openapi.yaml}, which {@code OpenApiContractTests} keeps equal
+ * to what is served. Every operation needs a bearer token except issuing a guest token.
  */
 @Configuration(proxyBeanMethods = false)
 class OpenApiConfiguration {
 
 	static final String BEARER = "bearer";
+
+	/**
+	 * springdoc serves YAML at the JSON path plus {@code .yaml}, which is {@code /v1/openapi.json.yaml} here. The
+	 * YAML keeps the address it was first published at.
+	 */
+	@Bean
+	WebMvcConfigurer yamlContract() {
+		return new WebMvcConfigurer() {
+			@Override
+			public void addViewControllers(ViewControllerRegistry registry) {
+				registry.addViewController("/v3/api-docs.yaml").setViewName("forward:/v1/openapi.json.yaml");
+			}
+		};
+	}
 
 	@Bean
 	OpenAPI joobjoobApi() {
