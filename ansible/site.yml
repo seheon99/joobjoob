@@ -1,0 +1,11 @@
+---
+- name: Deploy Joobjoob
+  hosts: fedora
+  gather_facts: false
+  roles:
+    - credentials
+    - compose
+    - role: postgresql
+      tags: [postgresql]
+    - role: stalwart
+      tags: [stalwart]

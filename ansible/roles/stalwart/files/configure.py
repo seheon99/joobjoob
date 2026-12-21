@@ -106,7 +106,7 @@ def probe(container, url):
 def configure(mode, container, approval, objects, reload_pending=None):
     config = HERE / "config.ndjson"
     if mode != "inventory" and not config.is_file():
-        raise RuntimeError("Commit the reviewed inventory as deploy/stalwart/config.ndjson before applying")
+        raise RuntimeError("Commit the reviewed inventory as ansible/roles/stalwart/files/config.ndjson before applying")
 
     live = inventory(objects)
     if mode == "inventory":
