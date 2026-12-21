@@ -1,0 +1,60 @@
+---
+- name: Validate required deployment variables
+  ansible.builtin.assert:
+    that:
+      - joobjoob_commit | length > 0
+      - joobjoob_api_digest is match('^sha256:[0-9a-f]{64}$')
+      - joobjoob_web_digest is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: >-
+      joobjoob_commit, joobjoob_api_digest, and joobjoob_web_digest must be
+      set. Digests must be in sha256:<64 hex chars> form.
+
+- name: Set image digests in .env
+  ansible.builtin.lineinfile:
+    path: "{{ joobjoob_working_dir }}/.env"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop:
+    - { key: JOOBJOOB_API_IMAGE_DIGEST, value: "{{ joobjoob_api_digest }}" }
+    - { key: JOOBJOOB_WEB_IMAGE_DIGEST, value: "{{ joobjoob_web_digest }}" }
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Apply Compose stack and wait for healthy services
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --file
+      - compose.yaml
+      - --env-file
+      - .env
+      - up
+      - --detach
+      - --wait
+      - --wait-timeout
+      - "{{ joobjoob_wait_timeout }}"
+    chdir: "{{ joobjoob_working_dir }}"
+  register: _compose_result
+  changed_when: >-
+    (_compose_result.stderr | regex_search('(Started|Created|Recreated)')) or
+    (_compose_result.stdout | regex_search('(Started|Created|Recreated)'))
+
+- name: Write manifest to staging location
+  ansible.builtin.copy:
+    content: "{{ manifest | to_nice_json }}\n"
+    dest: "{{ joobjoob_manifest_path }}.next"
+    mode: '0644'
+  vars:
+    manifest:
+      commit: "{{ joobjoob_commit }}"
+      api_digest: "{{ joobjoob_api_digest }}"
+      web_digest: "{{ joobjoob_web_digest }}"
+
+- name: Promote manifest atomically
+  ansible.builtin.command:
+    argv:
+      - mv
+      - "{{ joobjoob_manifest_path }}.next"
+      - "{{ joobjoob_manifest_path }}"
+  changed_when: true

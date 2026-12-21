@@ -1,0 +1,6 @@
+---
+all:
+  hosts:
+    fedora:
+      ansible_connection: local
+      joobjoob_working_dir: /srv/apps/joobjoob

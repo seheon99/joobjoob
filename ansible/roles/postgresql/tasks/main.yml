@@ -1,0 +1,10 @@
+---
+- name: Verify database is accepting connections
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ joobjoob_database_container }}"
+      - pg_isready
+  register: _pg_ready
+  changed_when: false

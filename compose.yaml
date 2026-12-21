@@ -74,7 +74,7 @@ services:
 configs:
   # With a config file present Stalwart skips its setup wizard.
   stalwart-config:
-    file: ./deploy/stalwart/bootstrap.json
+    file: ./ansible/roles/stalwart/files/bootstrap.json
 networks:
   public-traefik-net:
     external: true
