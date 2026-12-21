@@ -10,8 +10,8 @@ Docker host with Ansible Core and Python 3.
 
 - Ansible Core and Python 3 installed on the host
 - Docker Engine with the Compose plugin available to the running user
-- Working directory at `{{ joobjoob_working_dir }}` (default
-  `/srv/apps/joobjoob`) containing the repository's `compose.yaml`
+- Working directory at `/srv/apps/joobjoob` (override with
+  `-e joobjoob_working_dir=<path>`) containing the repository's `compose.yaml`
 - Secret env files in place: `api/.env`, `database/.env`, and `mail/.env`
 - Outbound access to `ghcr.io` for image pulls
 
@@ -28,27 +28,26 @@ ansible-playbook deploy/joobjoob/apply.yaml \
 
 The playbook:
 
-1. Validates that all three variables are present and that the digests are
-   well-formed.
-2. Checks that the deployment directory and all secret env files exist. It
-   does not create or modify them.
-3. Writes `JOOBJOOB_API_IMAGE_DIGEST` and `JOOBJOOB_WEB_IMAGE_DIGEST` to
-   `.env` in the working directory (creating the file if absent, preserving
+1. Validates that all three variables are present, that the digests are
+   well-formed, and that `compose.yaml` and all secret env files exist in the
+   working directory.
+2. Ensures `.env` has mode `0600`, then writes `JOOBJOOB_API_IMAGE_DIGEST` and
+   `JOOBJOOB_WEB_IMAGE_DIGEST` into it (creating the file if absent, preserving
    any existing lines).
-4. Runs `docker compose up --detach --wait` with a timeout of 300 seconds
+3. Runs `docker compose up --detach --wait` with a timeout of 300 seconds
    (override with `-e joobjoob_wait_timeout=<seconds>`). The `--wait` flag
    blocks until every service with a health check reports healthy. If any
    service fails its health check or the timeout expires, the command fails
    and the manifest is not written.
-5. Writes the release manifest atomically: the new JSON is staged at
+4. Writes the release manifest atomically: the new JSON is staged at
    `release.json.next` and then renamed to `release.json` in a single
    `mv` call. A failure anywhere before this point leaves the previous
    `release.json` intact.
 
 ## Release manifest
 
-The manifest at `{{ joobjoob_manifest_path }}` (default
-`/srv/apps/joobjoob/release.json`) records the last verified deployment:
+The manifest at `/srv/apps/joobjoob/release.json` (override with
+`-e joobjoob_manifest_path=<path>`) records the last verified deployment:
 
 ```json
 {
