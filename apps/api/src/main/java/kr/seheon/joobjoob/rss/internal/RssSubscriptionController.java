@@ -5,12 +5,15 @@ import static kr.seheon.joobjoob.db.Tables.RSS_SUBSCRIPTIONS;
 import static org.jooq.impl.DSL.currentOffsetDateTime;
 import static org.jooq.impl.DSL.excluded;
 
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import kr.seheon.joobjoob.ErrorResponses;
 import kr.seheon.joobjoob.feed.Articles;
 import kr.seheon.joobjoob.feed.NewArticle;
 import org.jooq.DSLContext;
@@ -60,8 +63,8 @@ class RssSubscriptionController {
 
 	/** The RSS feeds the caller is subscribed to, oldest subscription first. */
 	@GetMapping("/v1/rss-subscriptions")
-	Map<String, List<RssSubscription>> subscriptions(@AuthenticationPrincipal UUID user) {
-		return Map.of("subscriptions", db.select(RSS_FEEDS.ID, RSS_FEEDS.FEED_URL, RSS_FEEDS.TITLE)
+	RssSubscriptions subscriptions(@AuthenticationPrincipal UUID user) {
+		return new RssSubscriptions(db.select(RSS_FEEDS.ID, RSS_FEEDS.FEED_URL, RSS_FEEDS.TITLE)
 			.from(RSS_SUBSCRIPTIONS)
 			.join(RSS_FEEDS).on(RSS_FEEDS.ID.eq(RSS_SUBSCRIPTIONS.FEED_ID))
 			.where(RSS_SUBSCRIPTIONS.USER_ID.eq(user))
@@ -71,8 +74,8 @@ class RssSubscriptionController {
 	}
 
 	@GetMapping("/v1/rss-catalog")
-	Map<String, List<CatalogFeed>> catalog() {
-		return Map.of("feeds", db.select(RSS_FEEDS.FEED_URL, RSS_FEEDS.TITLE, RSS_FEEDS.DESCRIPTION)
+	RssCatalog catalog() {
+		return new RssCatalog(db.select(RSS_FEEDS.FEED_URL, RSS_FEEDS.TITLE, RSS_FEEDS.DESCRIPTION)
 			.from(RSS_FEEDS)
 			.where(RSS_FEEDS.RECOMMENDED.isTrue())
 			.and(RSS_FEEDS.OWNER_ID.isNull())
@@ -80,6 +83,7 @@ class RssSubscriptionController {
 			.fetch(row -> new CatalogFeed(row.value1(), row.value2(), row.value3())));
 	}
 
+	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.BAD_GATEWAY })
 	@PostMapping("/v1/rss-subscriptions/preview")
 	Preview preview(@AuthenticationPrincipal UUID user, @RequestBody PreviewRequest request) {
 		String url = normalizedUrl(request == null ? null : request.url());
@@ -116,9 +120,14 @@ class RssSubscriptionController {
 			.execute();
 	}
 
+	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.CONFLICT, HttpStatus.BAD_GATEWAY })
 	@PostMapping("/v1/rss-subscriptions")
 	@ResponseStatus(HttpStatus.CREATED)
-	Map<String, String> subscribe(@AuthenticationPrincipal UUID user, @RequestBody Map<String, Object> request) {
+	SubscribedFeed subscribe(@AuthenticationPrincipal UUID user,
+			// Read as a map to refuse a non-integer importCount and the retired lookbackDays, which a record would
+			// coerce or ignore; the contract still names the fields.
+			@io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
+					schema = @Schema(implementation = RssSubscribeRequest.class))) @RequestBody Map<String, Object> request) {
 		String url = normalizedUrl(request.get("url"));
 		if (!(request.get("importCount") instanceof Integer requestedImportCount)
 				|| requestedImportCount < 0 || request.containsKey("lookbackDays")) {
@@ -158,7 +167,7 @@ class RssSubscriptionController {
 			UUID snapshot = snapshots.ingest(feed, fetched);
 			articles.deliverRssEntries(user, snapshot, imported.stream().map(NewArticle::key).toList());
 		});
-		return Map.of("url", url, "title", parsed.title());
+		return new SubscribedFeed(url, parsed.title());
 	}
 
 	private Optional<UUID> findFeed(UUID user, String url, boolean lock) {
@@ -184,4 +193,18 @@ class RssSubscriptionController {
 		return FeedUrls.normalize(url.strip());
 	}
 
+	record RssSubscriptions(List<RssSubscription> subscriptions) {
+	}
+
+	record RssCatalog(List<CatalogFeed> feeds) {
+	}
+
+	record SubscribedFeed(String url, String title) {
+	}
+
+	/** The body of {@code POST /v1/rss-subscriptions}, for the contract only. */
+	record RssSubscribeRequest(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String url,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0",
+					description = "How many of the feed's latest entries to import") int importCount) {
+	}
 }

@@ -17,6 +17,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/Address"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
       tags:
       - personal-address-controller
     patch:
@@ -34,6 +48,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/Address"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
       tags:
       - personal-address-controller
     post:
@@ -51,6 +85,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/Address"
           description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
       tags:
       - personal-address-controller
   /v1/address/options:
@@ -69,6 +123,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/Options"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
       tags:
       - personal-address-controller
   /v1/articles/{id}/state:
@@ -94,6 +162,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/Stored"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
       tags:
       - article-state-controller
   /v1/feed:
@@ -104,12 +186,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/FeedArticle"
+                $ref: "#/components/schemas/Feed"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - feed-controller
   /v1/guest-tokens:
@@ -120,9 +200,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: "#/components/schemas/Token"
           description: Created
       security: []
       tags:
@@ -137,6 +215,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Library"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - library-controller
   /v1/logout:
@@ -146,6 +226,14 @@ paths:
       responses:
         "204":
           description: No Content
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
       tags:
       - session-controller
   /v1/mail:
@@ -156,12 +244,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/ListedMail"
+                $ref: "#/components/schemas/MailList"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - mail-list-controller
   /v1/mail/{id}:
@@ -181,6 +267,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ReadMail"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
       tags:
       - mail-list-controller
   /v1/me:
@@ -189,6 +289,8 @@ paths:
       responses:
         "204":
           description: No Content
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - session-controller
     get:
@@ -198,9 +300,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: {}
+                $ref: "#/components/schemas/Me"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - session-controller
   /v1/newsletter-requests:
@@ -219,6 +322,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/NewsletterRequestEntry"
           description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
       tags:
       - newsletter-controller
   /v1/newsletter-subscriptions:
@@ -237,6 +354,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/Entry"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
       tags:
       - newsletter-controller
   /v1/newsletter-subscriptions/{newsletterId}/unsubscribed:
@@ -255,6 +398,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/NewsletterSubscriptionEntry"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
       tags:
       - newsletter-controller
   /v1/newsletters:
@@ -265,12 +422,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/Entry"
+                $ref: "#/components/schemas/NewsletterCatalog"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - newsletter-controller
   /v1/rss-catalog:
@@ -281,12 +436,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/CatalogFeed"
+                $ref: "#/components/schemas/RssCatalog"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - rss-subscription-controller
   /v1/rss-subscriptions:
@@ -297,12 +450,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/RssSubscription"
+                $ref: "#/components/schemas/RssSubscriptions"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - rss-subscription-controller
     post:
@@ -311,18 +462,35 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: {}
+              $ref: "#/components/schemas/RssSubscribeRequest"
         required: true
       responses:
         "201":
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: "#/components/schemas/SubscribedFeed"
           description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Gateway
       tags:
       - rss-subscription-controller
   /v1/rss-subscriptions/preview:
@@ -341,6 +509,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/Preview"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Gateway
       tags:
       - rss-subscription-controller
   /v1/rss-subscriptions/{id}:
@@ -356,6 +538,14 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - rss-subscription-controller
   /v1/sessions/{provider}:
@@ -378,10 +568,28 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: "#/components/schemas/Token"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
       tags:
       - session-controller
   /v1/sign-in-nonces:
@@ -392,10 +600,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: string
+                $ref: "#/components/schemas/SignInNonce"
           description: Created
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - session-controller
   /v1/subscriptions:
@@ -406,14 +614,10 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    oneOf:
-                    - $ref: "#/components/schemas/NewsletterRequestEntry"
-                    - $ref: "#/components/schemas/NewsletterSubscriptionEntry"
+                $ref: "#/components/schemas/SubscriptionList"
           description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
       tags:
       - newsletter-controller
 components:
@@ -461,6 +665,13 @@ components:
           - NEEDS_ACTION
           - STALE
           - UNSUBSCRIBED
+    Feed:
+      type: object
+      properties:
+        articles:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedArticle"
     FeedArticle:
       type: object
       properties:
@@ -543,11 +754,37 @@ components:
           format: date-time
         subject:
           type: string
+    MailList:
+      type: object
+      properties:
+        mails:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListedMail"
+    Me:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        linked:
+          type: boolean
+        name:
+          type: string
+        provider:
+          type: string
     NewRequest:
       type: object
       properties:
         nameOrUrl:
           type: string
+    NewsletterCatalog:
+      type: object
+      properties:
+        newsletters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entry"
     NewsletterRequestEntry:
       allOf:
       - $ref: "#/components/schemas/SubscriptionListEntry"
@@ -630,6 +867,23 @@ components:
       properties:
         url:
           type: string
+    ProblemDetail:
+      type: object
+      properties:
+        detail:
+          type: string
+          description: Shown to the user when present
+        instance:
+          type: string
+          format: uri-reference
+        status:
+          type: integer
+          format: int32
+        title:
+          type: string
+        type:
+          type: string
+          format: uri-reference
     ReadMail:
       type: object
       properties:
@@ -652,6 +906,26 @@ components:
       properties:
         displayName:
           type: string
+    RssCatalog:
+      type: object
+      properties:
+        feeds:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogFeed"
+    RssSubscribeRequest:
+      type: object
+      properties:
+        importCount:
+          type: integer
+          format: int32
+          description: How many of the feed's latest entries to import
+          minimum: 0
+        url:
+          type: string
+      required:
+      - importCount
+      - url
     RssSubscription:
       type: object
       properties:
@@ -661,6 +935,18 @@ components:
         title:
           type: string
         url:
+          type: string
+    RssSubscriptions:
+      type: object
+      properties:
+        subscriptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RssSubscription"
+    SignInNonce:
+      type: object
+      properties:
+        nonce:
           type: string
     SignInRequest:
       type: object
@@ -716,6 +1002,22 @@ components:
       properties:
         newsletterId:
           type: string
+    SubscribedFeed:
+      type: object
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+    SubscriptionList:
+      type: object
+      properties:
+        subscriptions:
+          type: array
+          items:
+            oneOf:
+            - $ref: "#/components/schemas/NewsletterRequestEntry"
+            - $ref: "#/components/schemas/NewsletterSubscriptionEntry"
     SubscriptionListEntry:
       discriminator:
         propertyName: kind
@@ -724,6 +1026,11 @@ components:
           type: string
       required:
       - kind
+    Token:
+      type: object
+      properties:
+        token:
+          type: string
   securitySchemes:
     bearer:
       scheme: bearer

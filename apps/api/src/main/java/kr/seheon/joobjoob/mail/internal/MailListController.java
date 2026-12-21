@@ -5,8 +5,8 @@ import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
+import kr.seheon.joobjoob.ErrorResponses;
 import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,8 +40,8 @@ class MailListController {
 	/** Mail sent to the caller's address that didn't become articles, newest first. */
 	// shortcut: no pagination; add a cursor on (received_at, id) once mail lists get long.
 	@GetMapping("/v1/mail")
-	Map<String, List<ListedMail>> mail(@AuthenticationPrincipal UUID user) {
-		return Map.of("mails", db.select(MAILS.ID, MAILS.FROM_ADDRESS, MAILS.SUBJECT, MAILS.RECEIVED_AT)
+	MailList mail(@AuthenticationPrincipal UUID user) {
+		return new MailList(db.select(MAILS.ID, MAILS.FROM_ADDRESS, MAILS.SUBJECT, MAILS.RECEIVED_AT)
 			.from(MAILS)
 			.join(PERSONAL_ADDRESSES).on(PERSONAL_ADDRESSES.ID.eq(MAILS.PERSONAL_ADDRESS_ID))
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user).and(MAILS.IN_MAIL_LIST.isTrue()))
@@ -50,6 +50,7 @@ class MailListController {
 	}
 
 	/** One of the caller's mails with its body; 404 for anyone else's mail, so its existence never leaks. */
+	@ErrorResponses({ HttpStatus.NOT_FOUND })
 	@GetMapping("/v1/mail/{id}")
 	ReadMail read(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
 		Located located = db.select(PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID, MAILS.JMAP_EMAIL_ID,
@@ -66,4 +67,6 @@ class MailListController {
 		return new ReadMail(mail.id(), mail.from(), mail.subject(), mail.receivedAt(), body.html(), body.text());
 	}
 
+	record MailList(List<ListedMail> mails) {
+	}
 }

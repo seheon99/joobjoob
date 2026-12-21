@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,8 @@ import org.springframework.web.client.RestClient;
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class OpenApiContractTests {
+
+	static final Set<String> HTTP_METHODS = Set.of("get", "put", "post", "delete", "patch", "head", "options", "trace");
 
 	static final Path CONTRACT = Path.of(System.getProperty("joobjoob.openapi.contract", "openapi.yaml"));
 
@@ -86,6 +91,62 @@ class OpenApiContractTests {
 	}
 
 	@Test
+	void everyResponseNamesItsFields() {
+		JsonNode contract = contract();
+		List<String> untyped = new ArrayList<>();
+		contract.path("paths").properties().forEach(path -> path.getValue().properties().forEach(operation ->
+				operation.getValue().path("responses").properties().forEach(response ->
+						response.getValue().path("content").forEach(media -> {
+							if (isUntypedMap(contract, media.path("schema"))) {
+								untyped.add(operation.getKey().toUpperCase() + " " + path.getKey() + " " + response.getKey());
+							}
+						}))));
+
+		assertThat(untyped).as("responses published as free-form maps").isEmpty();
+	}
+
+	@Test
+	void everyBearerOperationDocumentsUnauthorized() {
+		List<String> missing = new ArrayList<>();
+		contract().path("paths").properties().forEach(path -> path.getValue().properties().stream()
+			.filter(operation -> HTTP_METHODS.contains(operation.getKey()))
+			.forEach(operation -> {
+				JsonNode security = operation.getValue().path("security");
+				boolean isPublic = security.isArray() && security.isEmpty();
+				if (!isPublic && !operation.getValue().path("responses").has("401")) {
+					missing.add(operation.getKey().toUpperCase() + " " + path.getKey());
+				}
+			}));
+
+		assertThat(missing).isEmpty();
+	}
+
+	@Test
+	void handlersDocumentTheirOwnErrorsAsProblemDetails() {
+		JsonNode paths = contract().path("paths");
+		JsonNode signIn = paths.path("/v1/sessions/{provider}").path("post").path("responses");
+
+		assertThat(signIn.propertyNames()).contains("400", "401", "404", "409");
+		assertThat(signIn.path("404").path("content").has("application/problem+json")).isTrue();
+		assertThat(signIn.path("401").has("content"))
+			.as("the security filter's 401 has no body, so no 401 may promise one")
+			.isFalse();
+		assertThat(paths.path("/v1/mail/{id}").path("get").path("responses").propertyNames()).contains("404");
+		assertThat(paths.path("/v1/rss-subscriptions").path("post").path("responses").propertyNames())
+			.contains("400", "409", "502");
+	}
+
+	@Test
+	void theRssSubscribeRequestNamesItsFields() {
+		JsonNode contract = contract();
+		JsonNode body = contract.path("paths").path("/v1/rss-subscriptions").path("post").path("requestBody")
+			.path("content").path("application/json").path("schema");
+
+		assertThat(isUntypedMap(contract, body)).isFalse();
+		assertThat(resolve(contract, body).path("properties").propertyNames()).contains("url", "importCount");
+	}
+
+	@Test
 	void theContractCoversOnlyThePublicApi() throws Exception {
 		String contract = Files.readString(CONTRACT);
 
@@ -96,6 +157,22 @@ class OpenApiContractTests {
 	private int status(String path) {
 		return RestClient.create("http://localhost:" + port).get().uri(path)
 			.exchange((request, response) -> response.getStatusCode().value());
+	}
+
+	private static JsonNode contract() {
+		return new YAMLMapper().readTree(CONTRACT.toFile());
+	}
+
+	private static JsonNode resolve(JsonNode contract, JsonNode schema) {
+		String ref = schema.path("$ref").asString("");
+		return ref.isEmpty() ? schema
+				: contract.path("components").path("schemas").path(ref.substring(ref.lastIndexOf('/') + 1));
+	}
+
+	/** An object with no named properties, which generated clients can only decode as a dictionary. */
+	private static boolean isUntypedMap(JsonNode contract, JsonNode schema) {
+		JsonNode resolved = resolve(contract, schema);
+		return resolved.has("additionalProperties") && !resolved.has("properties");
 	}
 
 }

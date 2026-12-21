@@ -12,7 +12,6 @@ import static org.jooq.impl.DSL.selectOne;
 import static org.jooq.impl.DSL.when;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import kr.seheon.joobjoob.feed.internal.ArticleRows.FeedArticle;
 import org.jooq.DSLContext;
@@ -32,7 +31,7 @@ class FeedController {
 	/** The caller's Received articles in their feed order, newest first unless they chose oldest first. */
 	// shortcut: no pagination; add a cursor on (sort_at, article_id) once feeds get long.
 	@GetMapping("/v1/feed")
-	Map<String, List<FeedArticle>> feed(@AuthenticationPrincipal UUID user) {
+	Feed feed(@AuthenticationPrincipal UUID user) {
 		var oldestFirst = field(select(USER_PREFERENCES.FEED_ORDER).from(USER_PREFERENCES)
 			.where(USER_PREFERENCES.USER_ID.eq(user))).eq("oldest_first");
 		var subscribed = exists(selectOne().from(RSS_SUBSCRIPTIONS)
@@ -45,7 +44,9 @@ class FeedController {
 			.orderBy(when(oldestFirst, USER_ARTICLE_STATES.SORT_AT).asc(), USER_ARTICLE_STATES.SORT_AT.desc(),
 				USER_ARTICLE_STATES.ARTICLE_ID.asc())
 			.fetch(row -> row.value1());
-		return Map.of("articles", articles);
+		return new Feed(articles);
 	}
 
+	record Feed(List<FeedArticle> articles) {
+	}
 }
