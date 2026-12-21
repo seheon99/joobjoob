@@ -4,6 +4,13 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
@@ -14,6 +21,7 @@ import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -26,6 +34,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 class OpenApiConfiguration {
 
 	static final String BEARER = "bearer";
+
+	static final String PROBLEM_DETAIL = "ProblemDetail";
+
+	static final String PROBLEM_JSON = "application/problem+json";
 
 	/**
 	 * springdoc serves YAML at the JSON path plus {@code .yaml}, which is {@code /v1/openapi.json.yaml} here. The
@@ -47,8 +59,9 @@ class OpenApiConfiguration {
 			.info(new Info().title("joobjoob API").version("v1"))
 			// A fixed relative server keeps the contract identical whatever host or port generated it.
 			.servers(List.of(new Server().url("/")))
-			.components(new Components().addSecuritySchemes(BEARER,
-					new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer")))
+			.components(new Components()
+				.addSecuritySchemes(BEARER, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer"))
+				.addSchemas(PROBLEM_DETAIL, problemDetail()))
 			.addSecurityItem(new SecurityRequirement().addList(BEARER));
 	}
 
@@ -66,6 +79,18 @@ class OpenApiConfiguration {
 				operation.getParameters().removeIf(parameter ->
 						"header".equals(parameter.getIn()) && HttpHeaders.AUTHORIZATION.equalsIgnoreCase(parameter.getName()));
 			}
+			// Spring answers 400 itself for a malformed body or a path, query or header value of the wrong type.
+			boolean takesInput = operation.getRequestBody() != null
+					|| (operation.getParameters() != null && !operation.getParameters().isEmpty());
+			if (takesInput) {
+				operation.getResponses().addApiResponse("400", problem(HttpStatus.BAD_REQUEST));
+			}
+			ErrorResponses errors = handler.getMethodAnnotation(ErrorResponses.class);
+			if (errors != null) {
+				for (HttpStatus status : errors.value()) {
+					operation.getResponses().addApiResponse(String.valueOf(status.value()), problem(status));
+				}
+			}
 			String controller = handler.getBeanType().getSimpleName().replaceFirst("Controller$", "");
 			String method = handler.getMethod().getName();
 			return operation.operationId(Character.toLowerCase(controller.charAt(0)) + controller.substring(1)
@@ -75,10 +100,36 @@ class OpenApiConfiguration {
 
 	@Bean
 	OpenApiCustomizer publicOperations() {
-		// Mirrors the permitAll rules in SecurityConfiguration.
-		return api -> Optional.ofNullable(api.getPaths().get("/v1/guest-tokens"))
-			.map(PathItem::getPost)
-			.ifPresent(operation -> operation.setSecurity(List.of()));
+		return api -> {
+			// Mirrors the permitAll rules in SecurityConfiguration.
+			Optional.ofNullable(api.getPaths().get("/v1/guest-tokens"))
+				.map(PathItem::getPost)
+				.ifPresent(operation -> operation.setSecurity(List.of()));
+			// Every other operation inherits the bearer requirement, so it can be refused without a valid token. The
+			// security filter answers that 401 with no body, so no 401 promises one, even where a handler also refuses
+			// with a problem detail (sign-in, for an ID token).
+			api.getPaths().values().stream()
+				.flatMap(path -> path.readOperations().stream())
+				.filter(operation -> operation.getSecurity() == null)
+				.forEach(operation -> operation.getResponses().addApiResponse("401",
+						new ApiResponse().description("Missing, expired or revoked bearer token")));
+		};
+	}
+
+	private static ApiResponse problem(HttpStatus status) {
+		return new ApiResponse().description(status.getReasonPhrase())
+			.content(new Content().addMediaType(PROBLEM_JSON,
+					new MediaType().schema(new Schema<>().$ref("#/components/schemas/" + PROBLEM_DETAIL))));
+	}
+
+	/** RFC 9457, as Spring MVC writes it with {@code spring.mvc.problemdetails.enabled}. */
+	private static Schema<?> problemDetail() {
+		return new ObjectSchema()
+			.addProperty("type", new StringSchema().format("uri-reference"))
+			.addProperty("title", new StringSchema())
+			.addProperty("status", new IntegerSchema())
+			.addProperty("detail", new StringSchema().description("Shown to the user when present"))
+			.addProperty("instance", new StringSchema().format("uri-reference"));
 	}
 
 }

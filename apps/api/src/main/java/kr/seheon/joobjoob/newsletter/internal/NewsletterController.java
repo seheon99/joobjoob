@@ -1,5 +1,7 @@
 package kr.seheon.joobjoob.newsletter.internal;
 
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -7,8 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.annotation.JsonTypeName;
+import kr.seheon.joobjoob.ErrorResponses;
 import kr.seheon.joobjoob.identity.Users;
 import kr.seheon.joobjoob.mail.Addresses;
 import kr.seheon.joobjoob.newsletter.NewsletterSource;
@@ -96,10 +97,10 @@ class NewsletterController {
 	}
 
 	@GetMapping("/v1/newsletters")
-	Map<String, List<Entry>> catalog(@AuthenticationPrincipal UUID user) {
+	NewsletterCatalog catalog(@AuthenticationPrincipal UUID user) {
 		Map<String, Subscription> subscribed = subscriptions.of(user);
 		var address = addresses.of(user).orElse(null);
-		return Map.of("newsletters", newsletters.all()
+		return new NewsletterCatalog(newsletters.all()
 			.stream()
 			.sorted(Comparator.comparing(NewsletterSource::name))
 			.map(source -> entry(source, subscribed.get(source.id()), address))
@@ -107,6 +108,7 @@ class NewsletterController {
 	}
 
 	/** Subscribes, or retries a subscription that isn't active: the newsletter's signup runs again. */
+	@ErrorResponses({ HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT })
 	@PostMapping("/v1/newsletter-subscriptions")
 	Entry subscribe(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
 		users.requireAccountUser(user, "뉴스레터를 구독하려면 계정을 연결해 주세요.");
@@ -133,7 +135,7 @@ class NewsletterController {
 
 	/** The subscription list. */
 	@GetMapping("/v1/subscriptions")
-	Map<String, List<SubscriptionListEntry>> subscriptions(@AuthenticationPrincipal UUID user) {
+	SubscriptionList subscriptions(@AuthenticationPrincipal UUID user) {
 		var address = addresses.of(user).orElse(null);
 		List<SubscriptionListEntry> entries = new ArrayList<>(subscriptions.of(user)
 			.entrySet()
@@ -144,10 +146,11 @@ class NewsletterController {
 			.sorted(Comparator.comparing(NewsletterSubscriptionEntry::name))
 			.toList());
 		requests.of(user).forEach(r -> entries.add(requestEntry(r)));
-		return Map.of("subscriptions", entries);
+		return new SubscriptionList(entries);
 	}
 
 	/** Asks the operator for a newsletter that isn't in the catalog, by name or URL. */
+	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN })
 	@PostMapping("/v1/newsletter-requests")
 	@ResponseStatus(HttpStatus.CREATED)
 	NewsletterRequestEntry request(@AuthenticationPrincipal UUID user, @RequestBody NewRequest request) {
@@ -160,6 +163,7 @@ class NewsletterController {
 	}
 
 	/** Marks a subscription unsubscribed after the user opened its unsubscribe link. */
+	@ErrorResponses({ HttpStatus.NOT_FOUND })
 	@PostMapping("/v1/newsletter-subscriptions/{newsletterId}/unsubscribed")
 	NewsletterSubscriptionEntry unsubscribed(@AuthenticationPrincipal UUID user, @PathVariable String newsletterId) {
 		NewsletterSource source = newsletters.byId(newsletterId).orElse(null);
@@ -201,4 +205,10 @@ class NewsletterController {
 				? new Signup(source.signupUrl(), address.address(), address.displayName()) : null;
 	}
 
+	record NewsletterCatalog(List<Entry> newsletters) {
+	}
+
+	/** The subscription list: catalog newsletter subscriptions, then newsletter requests. */
+	record SubscriptionList(List<SubscriptionListEntry> subscriptions) {
+	}
 }

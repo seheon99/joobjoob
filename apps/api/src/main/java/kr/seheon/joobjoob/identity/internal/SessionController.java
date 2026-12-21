@@ -1,9 +1,8 @@
 package kr.seheon.joobjoob.identity.internal;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import kr.seheon.joobjoob.ErrorResponses;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,20 +38,16 @@ class SessionController {
 
 	@PostMapping("/v1/guest-tokens")
 	@ResponseStatus(HttpStatus.CREATED)
-	Map<String, String> issueGuestToken() {
-		return Map.of("token", sessions.openGuest());
+	Token issueGuestToken() {
+		return new Token(sessions.openGuest());
 	}
 
 	/** The caller, and for an Account User the provider they signed in with and its profile name (Apple gives none). */
 	@GetMapping("/v1/me")
-	Map<String, Object> me(@AuthenticationPrincipal UUID user) {
+	Me me(@AuthenticationPrincipal UUID user) {
 		Optional<Sessions.Identity> identity = sessions.identity(user);
-		Map<String, Object> me = new LinkedHashMap<>();
-		me.put("id", user);
-		me.put("linked", sessions.linked(user));
-		me.put("provider", identity.map(Sessions.Identity::provider).orElse(null));
-		me.put("name", identity.map(Sessions.Identity::name).orElse(null));
-		return me;
+		return new Me(user, sessions.linked(user), identity.map(Sessions.Identity::provider).orElse(null),
+				identity.map(Sessions.Identity::name).orElse(null));
 	}
 
 	/** Withdraws an Account User, or deletes a Guest User's data: the user and everything they own are deleted. */
@@ -65,12 +60,13 @@ class SessionController {
 	/** A nonce to pass to Google or Apple, which copy it into the ID token that {@code /v1/sessions} then accepts. */
 	@PostMapping("/v1/sign-in-nonces")
 	@ResponseStatus(HttpStatus.CREATED)
-	Map<String, String> issueSignInNonce(@AuthenticationPrincipal UUID user) {
-		return Map.of("nonce", nonces.issue(user));
+	SignInNonce issueSignInNonce(@AuthenticationPrincipal UUID user) {
+		return new SignInNonce(nonces.issue(user));
 	}
 
+	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT })
 	@PostMapping("/v1/sessions/{provider}")
-	Map<String, String> signIn(@AuthenticationPrincipal UUID user,
+	Token signIn(@AuthenticationPrincipal UUID user,
 			@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @PathVariable String provider,
 			@RequestBody SignInRequest request) {
 		if (request.idToken() == null) {
@@ -87,9 +83,10 @@ class SessionController {
 		if (!nonces.consume(user, idToken.getClaimAsString("nonce"))) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "ID token nonce was not issued to this user");
 		}
-		return Map.of("token", sessions.signIn(user, bearer(authorization), provider, idToken));
+		return new Token(sessions.signIn(user, bearer(authorization), provider, idToken));
 	}
 
+	@ErrorResponses({ HttpStatus.CONFLICT })
 	@PostMapping("/v1/logout")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void logout(@AuthenticationPrincipal UUID user, @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
@@ -104,4 +101,14 @@ class SessionController {
 	record SignInRequest(String idToken) {
 	}
 
+	/** A bearer token for the API: a Guest User's, or an Account User's after sign-in. */
+	record Token(String token) {
+	}
+
+	record SignInNonce(String nonce) {
+	}
+
+	/** {@code provider} and {@code name} are null for a Guest User; Apple gives no name. */
+	record Me(UUID id, boolean linked, String provider, String name) {
+	}
 }
