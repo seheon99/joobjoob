@@ -1,0 +1,36 @@
+name: Plan deployment
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Plan changes against the current base
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh .github/scripts/plan-deployment.sh "$BASE_SHA" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Report deployment plan
+        env:
+          BUILD_API: ${{ steps.plan.outputs.build_api }}
+          BUILD_WEB: ${{ steps.plan.outputs.build_web }}
+          DEPLOY: ${{ steps.plan.outputs.deploy }}
+        run: |
+          {
+            printf '### Production deployment plan\n\n'
+            printf '| API build | Web build | Deploy |\n'
+            printf '| --- | --- | --- |\n'
+            printf '| %s | %s | %s |\n' "$BUILD_API" "$BUILD_WEB" "$DEPLOY"
+          } >> "$GITHUB_STEP_SUMMARY"
