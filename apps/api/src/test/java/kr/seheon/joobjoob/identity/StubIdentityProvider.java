@@ -33,7 +33,7 @@ final class StubIdentityProvider {
 	static void register(DynamicPropertyRegistry registry) {
 		String jwks = "http://localhost:" + JWKS.getAddress().getPort() + "/jwks";
 		registry.add("joobjoob.identity.providers.google.jwk-set-uri", () -> jwks);
-		registry.add("joobjoob.identity.providers.google.audiences", () -> "google-client");
+		registry.add("joobjoob.identity.providers.google.audiences", () -> "google-client,google-ios-client");
 		registry.add("joobjoob.identity.providers.apple.jwk-set-uri", () -> jwks);
 		registry.add("joobjoob.identity.providers.apple.audiences", () -> "apple-client");
 	}

@@ -1,0 +1,730 @@
+openapi: 3.1.0
+info:
+  title: joobjoob API
+  version: v1
+servers:
+- url: /
+security:
+- bearer: []
+paths:
+  /v1/address:
+    get:
+      operationId: personalAddressAddress
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+          description: OK
+      tags:
+      - personal-address-controller
+    patch:
+      operationId: personalAddressRename
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+          description: OK
+      tags:
+      - personal-address-controller
+    post:
+      operationId: personalAddressIssue
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+          description: Created
+      tags:
+      - personal-address-controller
+  /v1/address/options:
+    get:
+      operationId: personalAddressOptions
+      parameters:
+      - in: query
+        name: front
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Options"
+          description: OK
+      tags:
+      - personal-address-controller
+  /v1/articles/{id}/state:
+    put:
+      operationId: articleStateWrite
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StateWrite"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stored"
+          description: OK
+      tags:
+      - article-state-controller
+  /v1/feed:
+    get:
+      operationId: feedFeed
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/FeedArticle"
+          description: OK
+      tags:
+      - feed-controller
+  /v1/guest-tokens:
+    post:
+      operationId: sessionIssueGuestToken
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: Created
+      security: []
+      tags:
+      - session-controller
+  /v1/library:
+    get:
+      operationId: libraryLibrary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Library"
+          description: OK
+      tags:
+      - library-controller
+  /v1/logout:
+    post:
+      operationId: sessionLogout
+      parameters: []
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - session-controller
+  /v1/mail:
+    get:
+      operationId: mailListMail
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/ListedMail"
+          description: OK
+      tags:
+      - mail-list-controller
+  /v1/mail/{id}:
+    get:
+      operationId: mailListRead
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadMail"
+          description: OK
+      tags:
+      - mail-list-controller
+  /v1/me:
+    delete:
+      operationId: sessionWithdraw
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - session-controller
+    get:
+      operationId: sessionMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: OK
+      tags:
+      - session-controller
+  /v1/newsletter-requests:
+    post:
+      operationId: newsletterRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterRequestEntry"
+          description: Created
+      tags:
+      - newsletter-controller
+  /v1/newsletter-subscriptions:
+    post:
+      operationId: newsletterSubscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubscribeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+          description: OK
+      tags:
+      - newsletter-controller
+  /v1/newsletter-subscriptions/{newsletterId}/unsubscribed:
+    post:
+      operationId: newsletterUnsubscribed
+      parameters:
+      - in: path
+        name: newsletterId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterSubscriptionEntry"
+          description: OK
+      tags:
+      - newsletter-controller
+  /v1/newsletters:
+    get:
+      operationId: newsletterCatalog
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Entry"
+          description: OK
+      tags:
+      - newsletter-controller
+  /v1/rss-catalog:
+    get:
+      operationId: rssSubscriptionCatalog
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/CatalogFeed"
+          description: OK
+      tags:
+      - rss-subscription-controller
+  /v1/rss-subscriptions:
+    get:
+      operationId: rssSubscriptionSubscriptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/RssSubscription"
+          description: OK
+      tags:
+      - rss-subscription-controller
+    post:
+      operationId: rssSubscriptionSubscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: Created
+      tags:
+      - rss-subscription-controller
+  /v1/rss-subscriptions/preview:
+    post:
+      operationId: rssSubscriptionPreview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preview"
+          description: OK
+      tags:
+      - rss-subscription-controller
+  /v1/rss-subscriptions/{id}:
+    delete:
+      operationId: rssSubscriptionUnsubscribe
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - rss-subscription-controller
+  /v1/sessions/{provider}:
+    post:
+      operationId: sessionSignIn
+      parameters:
+      - in: path
+        name: provider
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: OK
+      tags:
+      - session-controller
+  /v1/sign-in-nonces:
+    post:
+      operationId: sessionIssueSignInNonce
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: Created
+      tags:
+      - session-controller
+  /v1/subscriptions:
+    get:
+      operationId: newsletterSubscriptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    oneOf:
+                    - $ref: "#/components/schemas/NewsletterRequestEntry"
+                    - $ref: "#/components/schemas/NewsletterSubscriptionEntry"
+          description: OK
+      tags:
+      - newsletter-controller
+components:
+  schemas:
+    Address:
+      type: object
+      properties:
+        address:
+          type: string
+        displayName:
+          type: string
+        handle:
+          type: string
+    CatalogFeed:
+      type: object
+      properties:
+        description:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+    Entry:
+      type: object
+      properties:
+        description:
+          type: string
+        id:
+          type: string
+        lastError:
+          type: string
+        name:
+          type: string
+        signup:
+          $ref: "#/components/schemas/Signup"
+        signupUrl:
+          type: string
+          format: uri
+        state:
+          type: string
+          enum:
+          - REQUESTED
+          - CONFIRMING
+          - ACTIVE
+          - NEEDS_ACTION
+          - STALE
+          - UNSUBSCRIBED
+    FeedArticle:
+      type: object
+      properties:
+        ad:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        imageUrl:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        source:
+          $ref: "#/components/schemas/Source"
+        summary:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+    IssueRequest:
+      type: object
+      properties:
+        back:
+          type: string
+        displayName:
+          type: string
+        front:
+          type: string
+    Library:
+      type: object
+      properties:
+        discarded:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibraryArticle"
+        picked:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibraryArticle"
+        read:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibraryArticle"
+    LibraryArticle:
+      type: object
+      properties:
+        ad:
+          type: boolean
+        decidedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        imageUrl:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        source:
+          $ref: "#/components/schemas/Source"
+        summary:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+    ListedMail:
+      type: object
+      properties:
+        from:
+          type: string
+        id:
+          type: string
+          format: uuid
+        receivedAt:
+          type: string
+          format: date-time
+        subject:
+          type: string
+    NewRequest:
+      type: object
+      properties:
+        nameOrUrl:
+          type: string
+    NewsletterRequestEntry:
+      allOf:
+      - $ref: "#/components/schemas/SubscriptionListEntry"
+      - type: object
+        properties:
+          id:
+            type: string
+            format: uuid
+          name:
+            type: string
+          nameOrUrl:
+            type: string
+          newsletterId:
+            type: string
+          reason:
+            type: string
+          status:
+            type: string
+            enum:
+            - REQUESTED
+            - ADDED
+            - DECLINED
+    NewsletterSubscriptionEntry:
+      allOf:
+      - $ref: "#/components/schemas/SubscriptionListEntry"
+      - type: object
+        properties:
+          actions:
+            type: array
+            items:
+              type: string
+              enum:
+              - RETRY
+              - UNSUBSCRIBE
+          lastError:
+            type: string
+          latestLetterAt:
+            type: string
+            format: date-time
+          name:
+            type: string
+          newsletterId:
+            type: string
+          signup:
+            $ref: "#/components/schemas/Signup"
+          state:
+            type: string
+            enum:
+            - REQUESTED
+            - CONFIRMING
+            - ACTIVE
+            - NEEDS_ACTION
+            - STALE
+            - UNSUBSCRIBED
+          unsubscribeUrl:
+            type: string
+    Options:
+      type: object
+      properties:
+        backs:
+          type: array
+          items:
+            type: string
+        displayName:
+          type: string
+    Preview:
+      type: object
+      properties:
+        availableArticleCount:
+          type: integer
+          format: int32
+        subscribed:
+          type: boolean
+        title:
+          type: string
+        url:
+          type: string
+    PreviewRequest:
+      type: object
+      properties:
+        url:
+          type: string
+    ReadMail:
+      type: object
+      properties:
+        from:
+          type: string
+        html:
+          type: string
+        id:
+          type: string
+          format: uuid
+        receivedAt:
+          type: string
+          format: date-time
+        subject:
+          type: string
+        text:
+          type: string
+    RenameRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+    RssSubscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        url:
+          type: string
+    SignInRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+    Signup:
+      type: object
+      properties:
+        address:
+          type: string
+        displayName:
+          type: string
+        url:
+          type: string
+          format: uri
+    Source:
+      type: object
+      properties:
+        feedId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        title:
+          type: string
+    StateWrite:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - RECEIVED
+          - PICKED
+          - DISCARDED
+    Stored:
+      type: object
+      properties:
+        articleId:
+          type: string
+          format: uuid
+        changedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+          - RECEIVED
+          - PICKED
+          - DISCARDED
+    SubscribeRequest:
+      type: object
+      properties:
+        newsletterId:
+          type: string
+    SubscriptionListEntry:
+      discriminator:
+        propertyName: kind
+      properties:
+        kind:
+          type: string
+      required:
+      - kind
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      type: http
