@@ -41,6 +41,7 @@ dependencies {
 	implementation("org.apache.httpcomponents.client5:httpclient5")
 	implementation("org.eclipse.angus:angus-mail")
 	implementation("org.jsoup:jsoup:1.21.2")
+	implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0")
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	implementation("org.springframework.modulith:spring-modulith-starter-jpa")
@@ -114,6 +115,17 @@ dependencyManagement {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// ./gradlew test --tests '*OpenApiContractTests' -Popenapi.update rewrites openapi.yaml from the controllers.
+	val contract = layout.projectDirectory.file("openapi.yaml")
+	val updateContract = providers.gradleProperty("openapi.update").isPresent
+	systemProperty("joobjoob.openapi.contract", contract.asFile.path)
+	systemProperty("openapi.update", updateContract)
+	// The contract check must rerun when openapi.yaml changes, and an update run must never be skipped.
+	inputs.file(contract).withPathSensitivity(PathSensitivity.NONE).optional()
+	if (updateContract) {
+		outputs.upToDateWhen { false }
+		outputs.cacheIf { false }
+	}
 	systemProperty("joobjoob.identity.withdrawal-ledger.path",
 			layout.buildDirectory.file("withdrawals.ledger").get().asFile.path)
 }

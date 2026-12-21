@@ -33,6 +33,7 @@ joobjoob:
     providers:
       google:
         issuers: https://accounts.google.com,accounts.google.com
+        # Comma-separated: the web and the iOS app each have their own client ID.
         # Empty audiences reject every ID token, so sign-in stays off until client IDs are set.
         audiences: ${GOOGLE_CLIENT_IDS:}
         jwk-set-uri: ${GOOGLE_JWK_SET_URI:https://www.googleapis.com/oauth2/v3/certs}
@@ -61,3 +62,15 @@ management:
     health:
       probes:
         enabled: true
+
+# The API serves its contract at /v1/openapi.json and /v3/api-docs.yaml, without a token and without Swagger UI.
+# openapi.yaml is the committed copy; OpenApiContractTests keeps it equal to what is served.
+springdoc:
+  api-docs:
+    path: /v1/openapi.json
+  paths-to-match: /v1/**
+  # Apple calls this one server to server; no client does.
+  paths-to-exclude: /v1/notifications/apple
+  writer-with-order-by-keys: true
+  # Handlers declare no produces, which springdoc would publish as */*; every /v1 response body is JSON.
+  default-produces-media-type: application/json

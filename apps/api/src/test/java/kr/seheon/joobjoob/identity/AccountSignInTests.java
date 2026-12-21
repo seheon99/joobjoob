@@ -91,6 +91,15 @@ class AccountSignInTests {
 	}
 
 	@Test
+	void theIosAppSignsInWithGoogleUnderItsOwnClientId() {
+		String guest = guestToken();
+		String account = signIn(guest, "google", idToken(KEY, "https://accounts.google.com", "google-ios-client",
+				"g-ios", claims -> claims.claim("nonce", nonce(guest))));
+
+		assertThat(me(account)).containsEntry("provider", "google");
+	}
+
+	@Test
 	void logoutRevokesTheSessionButKeepsTheAccount() {
 		String first = googleAccount("g-logout");
 		Object account = me(first).get("id");
