@@ -20,7 +20,21 @@ jobs:
         id: plan
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: sh .github/scripts/plan-deployment.sh "$BASE_SHA" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+        shell: bash
+        run: |
+          api_changes=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- apps/api/)
+          web_changes=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- apps/web/)
+          config_changes=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- compose.yaml deploy/)
+
+          {
+            if [[ -n "$api_changes" ]]; then echo 'build_api=true'; else echo 'build_api=false'; fi
+            if [[ -n "$web_changes" ]]; then echo 'build_web=true'; else echo 'build_web=false'; fi
+            if [[ -n "$api_changes$web_changes$config_changes" ]]; then
+              echo 'deploy=true'
+            else
+              echo 'deploy=false'
+            fi
+          } >> "$GITHUB_OUTPUT"
 
       - name: Report deployment plan
         env:
