@@ -63,10 +63,9 @@ management:
       probes:
         enabled: true
 
-# The contract is the committed openapi.yaml; only OpenApiContractTests serves it, to check it against the controllers.
+# The API serves its contract at /v3/api-docs (JSON) and /v3/api-docs.yaml, without a token and without Swagger UI.
+# openapi.yaml is the committed copy; OpenApiContractTests keeps it equal to what is served.
 springdoc:
-  api-docs:
-    enabled: false
   paths-to-match: /v1/**
   # Apple calls this one server to server; no client does.
   paths-to-exclude: /v1/notifications/apple

@@ -16,7 +16,7 @@ import org.springframework.web.client.RestClient;
  * Run with {@code -Popenapi.update} to rewrite it after changing the API.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "springdoc.api-docs.enabled=true")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class OpenApiContractTests {
 
 	static final Path CONTRACT = Path.of(System.getProperty("joobjoob.openapi.contract", "openapi.yaml"));
@@ -35,6 +35,22 @@ class OpenApiContractTests {
 		assertThat(CONTRACT).as("openapi.yaml is out of date: rerun this test with -Popenapi.update")
 			.exists()
 			.hasContent(served);
+	}
+
+	@Test
+	void anyoneCanFetchTheSpecificationWithoutAToken() {
+		RestClient api = RestClient.create("http://localhost:" + port);
+
+		assertThat(api.get().uri("/v3/api-docs").retrieve().toBodilessEntity().getStatusCode().value()).isEqualTo(200);
+		assertThat(api.get().uri("/v3/api-docs.yaml").retrieve().toBodilessEntity().getStatusCode().value()).isEqualTo(200);
+	}
+
+	@Test
+	void thereIsNoSwaggerUi() {
+		int status = RestClient.create("http://localhost:" + port).get().uri("/swagger-ui/index.html")
+			.exchange((request, response) -> response.getStatusCode().value());
+
+		assertThat(status).isEqualTo(404);
 	}
 
 	@Test

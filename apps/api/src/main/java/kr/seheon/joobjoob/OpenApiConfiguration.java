@@ -16,8 +16,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 
 /**
- * The contract native clients generate from, committed as {@code openapi.yaml} and checked by
- * {@code OpenApiContractTests}. Every operation needs a bearer token except issuing a guest token.
+ * The contract native clients generate from, served at {@code /v3/api-docs} and committed as {@code openapi.yaml},
+ * which {@code OpenApiContractTests} keeps equal to what is served. Every operation needs a bearer token except issuing a guest token.
  */
 @Configuration(proxyBeanMethods = false)
 class OpenApiConfiguration {
