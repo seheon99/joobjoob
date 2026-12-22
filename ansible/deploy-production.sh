@@ -21,13 +21,6 @@ set +a
 approval=${STALWART_REMOVAL_APPROVAL:-}
 [[ -z "$approval" || "$approval" =~ ^[0-9a-f]{64}$ ]]
 
-# Retain the exact inputs used for drift checks, including across failed deployments.
-mkdir -p .releases
-if [[ ! -d ".releases/$commit" ]]; then
-  staged=$(mktemp -d .releases/staged.XXXXXX)
-  cp -r "$source_dir/ansible/." "$staged/"
-  mv "$staged" ".releases/$commit"
-fi
 install -D -m 0644 "$source_dir/ansible/roles/stalwart/files/bootstrap.json" \
   ansible/roles/stalwart/files/bootstrap.json
 install -m 0644 "$source_dir/compose.yaml" compose.yaml

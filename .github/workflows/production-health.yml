@@ -35,7 +35,7 @@ jobs:
             . ./.stalwart-admin.env
             set +a
             exec python3 -B -
-          ' < ansible/production-health.py 2>/dev/null) || status=$?
+          ' < ansible/roles/stalwart/files/production_health.py 2>/dev/null) || status=$?
 
           {
             printf '### Production health\n\n'

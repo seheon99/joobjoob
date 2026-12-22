@@ -6,13 +6,12 @@ import json
 import os
 import subprocess
 import sys
-import urllib.request
-from base64 import b64encode
 from pathlib import Path
+
+from production_health import get_objects
 
 HERE = Path(__file__).resolve().parent
 IMAGE = "stalwartlabs/cli:1.0.14"
-CAPABILITIES = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
 
 
 def cli(*args, plan=None):
@@ -63,32 +62,13 @@ def changed_operations(desired, live):
     return list(reversed(changes))
 
 
-def jmap(methods):
-    url = os.environ["STALWART_URL"].rstrip("/") + "/jmap/"
-    credentials = os.environ["STALWART_USER"] + ":" + os.environ["STALWART_PASSWORD"]
-    headers = {
-        "Authorization": "Basic " + b64encode(credentials.encode()).decode(),
-        "Content-Type": "application/json",
-    }
-    body = json.dumps({"using": CAPABILITIES, "methodCalls": methods}).encode()
-    with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=30) as response:
-        return json.load(response)["methodResponses"]
-
-
-def get_objects(names, **arguments):
-    objects = {}
-    for start in range(0, len(names), 10):
-        methods = [[f"x:{name}/get", arguments, name] for name in names[start:start + 10]]
-        results = jmap(methods)
-        if [item[0] for item in results] != [item[0] for item in methods]:
-            raise RuntimeError("Stalwart did not return the requested settings")
-        objects.update((name, result["list"]) for _, result, name in results)
-    return objects
+def singleton_objects():
+    descriptions = [line.split() for line in cli("describe").splitlines() if line.strip()]
+    return {fields[0] for fields in descriptions if fields[-1] == "[singleton]"}
 
 
 def inventory(objects):
-    descriptions = [line.split() for line in cli("describe").splitlines() if line.strip()]
-    singletons = {fields[0] for fields in descriptions if fields[-1] == "[singleton]"}
+    singletons = singleton_objects()
     settings = get_objects(sorted(singletons.intersection(objects)), ids=["singleton"])
     present = {name for name, items in settings.items() if items}
     selection = [name for name in objects if name not in singletons or name in present]

@@ -17,7 +17,7 @@
     - name: Record verified JMAP configuration
       ansible.builtin.command:
         argv: >-
-          {{ [ansible_playbook_python, playbook_dir ~ '/production-health.py', 'baseline']
+          {{ [ansible_playbook_python, playbook_dir ~ '/roles/stalwart/files/production_health.py', 'baseline']
              + stalwart_config_objects.split() }}
       register: stalwart_baseline
       changed_when: false
@@ -28,7 +28,7 @@
       ansible.builtin.copy:
         content: "{{ manifest | to_nice_json }}\n"
         dest: "{{ joobjoob_manifest_path }}.next"
-        mode: '0644'
+        mode: '0600'
       when: stalwart_mode == "apply"
       vars:
         manifest:
