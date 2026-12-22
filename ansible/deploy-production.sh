@@ -18,6 +18,8 @@ test -s "$source_dir/ansible/roles/stalwart/files/config.ndjson"
 set -a
 source ./.stalwart-admin.env
 set +a
+approval=${STALWART_REMOVAL_APPROVAL:-}
+[[ -z "$approval" || "$approval" =~ ^[0-9a-f]{64}$ ]]
 
 # Retain the exact inputs used for drift checks, including across failed deployments.
 mkdir -p .releases
@@ -31,4 +33,5 @@ install -D -m 0644 "$source_dir/ansible/roles/stalwart/files/bootstrap.json" \
 install -m 0644 "$source_dir/compose.yaml" compose.yaml
 
 ansible-playbook -i "$source_dir/ansible/inventory.yml" "$source_dir/ansible/site.yml" \
-  -e "joobjoob_commit=$commit joobjoob_api_digest=$api_digest joobjoob_web_digest=$web_digest stalwart_mode=apply"
+  -e "joobjoob_commit=$commit joobjoob_api_digest=$api_digest joobjoob_web_digest=$web_digest stalwart_mode=apply" \
+  -e "stalwart_removal_approval=$approval"

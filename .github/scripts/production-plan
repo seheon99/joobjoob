@@ -16,6 +16,8 @@ if [[ -n "$commit" ]]; then
   git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
 fi
 
+printf 'deploy=%s\n' "$([[ "$commit" != "$GITHUB_SHA" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
 for component in api web config; do
   case "$component" in
     api|web) paths=("apps/$component/") ;;

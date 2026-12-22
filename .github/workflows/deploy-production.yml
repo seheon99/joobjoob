@@ -15,7 +15,7 @@ on:
 
 concurrency:
   group: joobjoob-deploy
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
@@ -75,15 +75,15 @@ jobs:
 
       - name: Deploy and verify on Fedora
         id: release
-        if: steps.plan.outputs.api_changed == 'true' || steps.plan.outputs.web_changed == 'true' || steps.plan.outputs.config_changed == 'true'
+        if: steps.plan.outputs.deploy == 'true'
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          API_DIGEST: ${{ steps.api.outputs.digest || steps.plan.outputs.api_digest }}
-          WEB_DIGEST: ${{ steps.web.outputs.digest || steps.plan.outputs.web_digest }}
+          API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.digest }}
+          WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.digest }}
         run: |
           set -o pipefail
           [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -99,8 +99,8 @@ jobs:
         env:
           OUTCOME: ${{ job.status }}
           RELEASE: ${{ steps.release.outcome }}
-          API_DIGEST: ${{ steps.api.outputs.digest || steps.plan.outputs.api_digest }}
-          WEB_DIGEST: ${{ steps.web.outputs.digest || steps.plan.outputs.web_digest }}
+          API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.digest }}
+          WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.digest }}
         run: |
           printf '### Production deployment\n\n- Workflow: %s\n- Deployment: %s\n- Commit: `%s`\n- API: `%s`\n- Web: `%s`\n' \
             "$OUTCOME" "$RELEASE" "$GITHUB_SHA" "${API_DIGEST:-unavailable}" "${WEB_DIGEST:-unavailable}" >> "$GITHUB_STEP_SUMMARY"
