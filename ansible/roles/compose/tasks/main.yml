@@ -30,6 +30,8 @@
       - --env-file
       - .env
       - up
+      - --pull
+      - missing
       - --detach
       - --wait
       - --wait-timeout
@@ -39,22 +41,3 @@
   changed_when: >-
     (_compose_result.stderr | regex_search('(Started|Created|Recreated)')) or
     (_compose_result.stdout | regex_search('(Started|Created|Recreated)'))
-
-- name: Write manifest to staging location
-  ansible.builtin.copy:
-    content: "{{ manifest | to_nice_json }}\n"
-    dest: "{{ joobjoob_manifest_path }}.next"
-    mode: '0644'
-  vars:
-    manifest:
-      commit: "{{ joobjoob_commit }}"
-      api_digest: "{{ joobjoob_api_digest }}"
-      web_digest: "{{ joobjoob_web_digest }}"
-
-- name: Promote manifest atomically
-  ansible.builtin.command:
-    argv:
-      - mv
-      - "{{ joobjoob_manifest_path }}.next"
-      - "{{ joobjoob_manifest_path }}"
-  changed_when: true

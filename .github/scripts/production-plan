@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+manifest=$(cat)
+commit=$(jq -r '.commit // empty' <<< "$manifest")
+for image in api web; do
+  digest=$(jq -r ".${image}_digest // empty" <<< "$manifest")
+  if [[ -n "$commit" && ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    exit 1
+  fi
+  printf '%s_digest=%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
+done
+
+if [[ -n "$commit" ]]; then
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+  git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+fi
+
+for component in api web config; do
+  case "$component" in
+    api|web) paths=("apps/$component/") ;;
+    config) paths=(compose.yaml ansible/ deploy/ .github/workflows/deploy-production.yml .github/scripts/) ;;
+  esac
+  changed=true
+  if [[ -n "$commit" ]]; then
+    changes=$(git diff --name-only --no-renames "$commit" "$GITHUB_SHA" -- "${paths[@]}")
+    if [[ -z "$changes" ]]; then
+      changed=false
+    fi
+  fi
+  printf '%s_changed=%s\n' "$component" "$changed" >> "$GITHUB_OUTPUT"
+done
