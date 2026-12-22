@@ -41,3 +41,41 @@
   changed_when: >-
     (_compose_result.stderr | regex_search('(Started|Created|Recreated)')) or
     (_compose_result.stdout | regex_search('(Started|Created|Recreated)'))
+
+- name: Resolve web and API containers
+  ansible.builtin.command:
+    argv: [docker, compose, ps, --quiet, "{{ item.service }}"]
+    chdir: "{{ joobjoob_working_dir }}"
+  loop:
+    - { service: joobjoob-api, port: 8080, path: /v1/openapi.json }
+    - { service: joobjoob-web, port: 3000, path: /privacy }
+  register: _app_containers
+  changed_when: false
+
+- name: Resolve container addresses on the proxy network
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - !unsafe '{{ (index .NetworkSettings.Networks "public-traefik-net").IPAddress }}'
+      - "{{ item.stdout }}"
+  loop: "{{ _app_containers.results }}"
+  loop_control:
+    label: "{{ item.item.service }}"
+  register: _app_addresses
+  changed_when: false
+
+- name: Verify the API and web serve HTTP
+  ansible.builtin.uri:
+    url: "http://{{ item.stdout }}:{{ item.item.item.port }}{{ item.item.item.path }}"
+    use_proxy: false
+    follow_redirects: none
+    timeout: 5
+  loop: "{{ _app_addresses.results }}"
+  loop_control:
+    label: "{{ item.item.item.service }}"
+  register: _app_http
+  until: _app_http.status | default(0) == 200
+  retries: 12
+  delay: 5
