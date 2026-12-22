@@ -1,0 +1,1 @@
+{"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"joobjoob":{"name":"joobjoob.seheon.kr"}}}
