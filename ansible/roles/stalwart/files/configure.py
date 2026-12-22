@@ -88,21 +88,17 @@ def probe(container, url):
 
 
 def configure(mode, container, approval, objects, reload_pending=None):
-    config = HERE / "config.ndjson"
-    if mode != "inventory" and not config.is_file():
-        raise RuntimeError("Commit the reviewed inventory as ansible/roles/stalwart/files/config.ndjson before applying")
-
     live = inventory(objects)
     if mode == "inventory":
         sys.stdout.write(ndjson(live))
         return
 
-    desired = records(config.read_text())
+    desired = records(sys.stdin.read())
     if not desired or any(
         op["object"] not in objects or op["object"] == "WebHook"
         or op["@type"] not in {"upsert", "update"} for op in desired
     ):
-        raise RuntimeError("config.ndjson must contain the reviewed server settings from inventory")
+        raise RuntimeError("config.ndjson must contain managed server settings as upsert or update operations")
     webhook, = records((HERE / "webhook.ndjson").read_text())
     cli("apply", "--stdin", "--dry-run", plan=ndjson(desired + [webhook]))
 

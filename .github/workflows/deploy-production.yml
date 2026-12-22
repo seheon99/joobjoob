@@ -42,7 +42,6 @@ jobs:
           set -o pipefail
           .github/scripts/production-ssh 'cd /srv/apps/joobjoob && if test -e release.json; then cat release.json; else echo "{}"; fi' |
             .github/scripts/production-plan
-          test -s ansible/roles/stalwart/files/config.ndjson
 
       - uses: actions/setup-java@v6
         if: steps.plan.outputs.api_changed == 'true'
@@ -75,24 +74,30 @@ jobs:
 
       - name: Deploy and verify on Fedora
         id: release
-        if: steps.plan.outputs.deploy == 'true'
+        if: steps.plan.outputs.deploy == 'true' || github.event_name == 'workflow_dispatch'
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          STALWART_MAIL_DOMAIN: ${{ vars.STALWART_MAIL_DOMAIN }}
           API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.digest }}
           WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.digest }}
         run: |
           set -o pipefail
           [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          label='[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+          if [[ ${#STALWART_MAIL_DOMAIN} -gt 253 || ! "$STALWART_MAIL_DOMAIN" =~ ^$label(\.$label)+$ ]]; then
+            echo 'Set the STALWART_MAIL_DOMAIN repository variable to a fully qualified DNS name.' >&2
+            exit 1
+          fi
           git archive "$GITHUB_SHA" compose.yaml ansible |
             .github/scripts/production-ssh "set -eu
               staging=\$(mktemp -d)
               trap 'rm -rf \"\$staging\"' EXIT
               tar -xf - -C \"\$staging\"
-              bash \"\$staging/ansible/deploy-production.sh\" '$GITHUB_SHA' '$API_DIGEST' '$WEB_DIGEST' \"\$staging\""
+              bash \"\$staging/ansible/deploy-production.sh\" '$GITHUB_SHA' '$API_DIGEST' '$WEB_DIGEST' \"\$staging\" '$STALWART_MAIL_DOMAIN'"
 
       - name: Report deployment
         if: always()
