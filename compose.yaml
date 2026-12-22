@@ -13,7 +13,6 @@ services:
     env_file:
     - ./api/.env
     environment:
-      SERVER_PORT: "8000"
       STALWART_DOMAIN: ${STALWART_MAIL_DOMAIN:-joobjoob.seheon.kr}
     # API logs carry user ids; rotating them bounds how long a withdrawn user's id stays (docs/adr/0003-withdrawal.md).
     logging:

@@ -48,7 +48,7 @@
     argv: [docker, compose, ps, --quiet, "{{ item.service }}"]
     chdir: "{{ joobjoob_working_dir }}"
   loop:
-    - { service: joobjoob-api, port: 8000, path: /v1/openapi.json }
+    - { service: joobjoob-api, port: 8080, path: /v1/openapi.json }
     - { service: joobjoob-web, port: 3000, path: /privacy }
   register: _app_containers
   changed_when: false
