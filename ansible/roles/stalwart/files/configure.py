@@ -63,19 +63,23 @@ def changed_operations(desired, live):
     return list(reversed(changes))
 
 
-def get_objects(names, **arguments):
+def jmap(methods):
     url = os.environ["STALWART_URL"].rstrip("/") + "/jmap/"
     credentials = os.environ["STALWART_USER"] + ":" + os.environ["STALWART_PASSWORD"]
     headers = {
         "Authorization": "Basic " + b64encode(credentials.encode()).decode(),
         "Content-Type": "application/json",
     }
+    body = json.dumps({"using": CAPABILITIES, "methodCalls": methods}).encode()
+    with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=30) as response:
+        return json.load(response)["methodResponses"]
+
+
+def get_objects(names, **arguments):
     objects = {}
     for start in range(0, len(names), 10):
         methods = [[f"x:{name}/get", arguments, name] for name in names[start:start + 10]]
-        body = json.dumps({"using": CAPABILITIES, "methodCalls": methods}).encode()
-        with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=30) as response:
-            results = json.load(response)["methodResponses"]
+        results = jmap(methods)
         if [item[0] for item in results] != [item[0] for item in methods]:
             raise RuntimeError("Stalwart did not return the requested settings")
         objects.update((name, result["list"]) for _, result, name in results)

@@ -1,0 +1,53 @@
+name: Production health
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && vars.ANSIBLE_PRODUCTION == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check JMAP health and configuration
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          status=0
+          report=$(timeout 120 .github/scripts/production-ssh '
+            set -eu
+            cd /srv/apps/joobjoob
+            exec 9<.deployment.lock
+            flock -s -w 60 9
+            set -a
+            . ./.stalwart-admin.env
+            set +a
+            exec python3 -B -
+          ' < ansible/production-health.py 2>/dev/null) || status=$?
+
+          {
+            printf '### Production health\n\n'
+            if jq -e '
+              ((.revision == "unavailable") or (.revision | test("^[a-f0-9]{40}$"))) and
+              (.jmap == "unknown" or .jmap == "healthy" or .jmap == "HTTP error" or .jmap == "unreachable") and
+              (.drift == "unknown" or .drift == "none" or .drift == "detected" or .drift == "baseline unavailable")
+            ' <<< "$report" >/dev/null 2>&1; then
+              jq -r '"- Verified revision: \(.revision)\n- JMAP: \(.jmap)\n- Stalwart configuration drift: \(.drift)"' <<< "$report"
+            else
+              printf 'Could not read production health from Fedora.\n'
+              status=1
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
