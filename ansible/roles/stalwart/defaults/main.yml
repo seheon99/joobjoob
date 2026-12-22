@@ -3,3 +3,4 @@ stalwart_container: joobjoob-joobjoob-mail-1
 stalwart_mode: review
 stalwart_removal_approval: ''
 stalwart_inventory_path: /tmp/joobjoob-stalwart-inventory.ndjson
+stalwart_mail_domain: joobjoob.seheon.kr

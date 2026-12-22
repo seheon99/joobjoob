@@ -9,7 +9,7 @@
       joobjoob_commit, joobjoob_api_digest, and joobjoob_web_digest must be
       set. Digests must be in sha256:<64 hex chars> form.
 
-- name: Set image digests in .env
+- name: Set release environment in .env
   ansible.builtin.lineinfile:
     path: "{{ joobjoob_working_dir }}/.env"
     regexp: "^{{ item.key }}="
@@ -17,6 +17,7 @@
   loop:
     - { key: JOOBJOOB_API_IMAGE_DIGEST, value: "{{ joobjoob_api_digest }}" }
     - { key: JOOBJOOB_WEB_IMAGE_DIGEST, value: "{{ joobjoob_web_digest }}" }
+    - { key: STALWART_MAIL_DOMAIN, value: "{{ stalwart_mail_domain }}" }
   loop_control:
     label: "{{ item.key }}"
 
