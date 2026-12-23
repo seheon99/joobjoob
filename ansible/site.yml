@@ -10,17 +10,32 @@
     - role: stalwart
       tags: [stalwart]
   post_tasks:
+    - name: Load the managed Stalwart object list
+      ansible.builtin.include_vars: roles/stalwart/vars/main.yml
+      when: stalwart_mode == "apply"
+
+    - name: Record verified JMAP configuration
+      ansible.builtin.command:
+        argv: >-
+          {{ [ansible_playbook_python, playbook_dir ~ '/roles/stalwart/files/production_health.py', 'baseline']
+             + stalwart_config_objects.split() }}
+      register: stalwart_baseline
+      changed_when: false
+      no_log: true
+      when: stalwart_mode == "apply"
+
     - name: Write manifest to staging location
       ansible.builtin.copy:
         content: "{{ manifest | to_nice_json }}\n"
         dest: "{{ joobjoob_manifest_path }}.next"
-        mode: '0644'
+        mode: '0600'
       when: stalwart_mode == "apply"
       vars:
         manifest:
           commit: "{{ joobjoob_commit }}"
           api_digest: "{{ joobjoob_api_digest }}"
           web_digest: "{{ joobjoob_web_digest }}"
+          stalwart: "{{ stalwart_baseline.stdout | from_json }}"
 
     - name: Promote manifest atomically
       ansible.builtin.command:
