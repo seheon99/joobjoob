@@ -49,7 +49,7 @@ joobjoob:
       # JMAP base URL, e.g. http://joobjoob-mail:8080.
       url: ${STALWART_URL:}
       api-key: ${STALWART_API_KEY:}
-      domain: ${STALWART_DOMAIN:joobjoob.seheon.kr}
+      domain: ${STALWART_DOMAIN:}
     # How often every account is synced, catching mail whose webhook was dropped.
     reconcile-interval: ${MAIL_RECONCILE_INTERVAL:PT15M}
 
