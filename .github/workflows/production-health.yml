@@ -46,7 +46,7 @@ jobs:
             ' <<< "$report" >/dev/null 2>&1; then
               jq -r '"- Verified revision: \(.revision)\n- JMAP: \(.jmap)\n- Stalwart configuration drift: \(.drift)"' <<< "$report"
             else
-              printf 'Could not read production health from Fedora.\n'
+              printf 'Production health report unavailable.\n'
               status=1
             fi
           } >> "$GITHUB_STEP_SUMMARY"
