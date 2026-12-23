@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// A letter or a mail: its HTML where it has one, else its text. No script runs, and nothing but what the reader
+/// A letter or a mail: its HTML where it has one, else its text. No script runs, and nothing but what the user
 /// taps leads anywhere.
 struct LetterContent: View {
     let html: String?

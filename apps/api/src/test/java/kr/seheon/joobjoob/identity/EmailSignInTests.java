@@ -16,6 +16,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.config.ScheduledTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
+import org.springframework.scheduling.config.Task;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -42,6 +45,9 @@ class EmailSignInTests {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	ScheduledTaskHolder scheduled;
 
 	ApiClient api;
 
@@ -335,6 +341,19 @@ class EmailSignInTests {
 		assertThat(api.unlink(account, api.identities(account).getLast().get("id"))).isEqualTo(204);
 	}
 
+	@Test
+	void addressesOfOldSignInMailsArePurgedOnASchedule() {
+		String old = address();
+		mailed(api.guestToken(), old);
+		age("24 hours");
+		String recent = address();
+		mailed(api.guestToken(), recent);
+
+		runScheduledPurge();
+
+		assertThat(jdbc.queryForList("select email from sign_in_emails", String.class)).containsExactly(recent);
+	}
+
 	private static String address() {
 		return "user-" + UUID.randomUUID() + "@mail.test";
 	}
@@ -342,6 +361,18 @@ class EmailSignInTests {
 	private FakeSmtpServer.Mail mailed(String bearer, String email) {
 		assertThat(api.requestMail(bearer, email).status()).isEqualTo(204);
 		return SMTP.to(email).getLast();
+	}
+
+	/** Runs what the scheduler runs to purge old sign-in mails, without waiting an hour for it. */
+	private void runScheduledPurge() {
+		Runnable purge = scheduled.getScheduledTasks()
+			.stream()
+			.map(ScheduledTask::getTask)
+			.filter(task -> task.toString().endsWith("SignInEmails.purge"))
+			.map(Task::getRunnable)
+			.findFirst()
+			.orElseThrow(() -> new AssertionError("The purge of old sign-in mails isn't scheduled"));
+		purge.run();
 	}
 
 	/** Moves every earlier mail into the past, as if the time had gone by. */

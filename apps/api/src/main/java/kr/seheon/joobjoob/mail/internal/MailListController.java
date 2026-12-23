@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
+import kr.seheon.joobjoob.mail.Mails;
 import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -64,7 +65,7 @@ class MailListController {
 			.fetchOptional(r -> new Located(r.value1(), r.value2(),
 					new ListedMail(r.value3(), r.value4(), r.value5(), r.value6().toInstant())))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		Stalwart.Body body = stalwart.body(located.account(), located.email())
+		Mails.Body body = stalwart.body(located.account(), located.email())
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		ListedMail mail = located.mail();
 		return new ReadMail(mail.id(), mail.from(), mail.subject(), mail.receivedAt(), body.html(), body.text());

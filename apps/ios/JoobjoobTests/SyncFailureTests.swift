@@ -43,17 +43,57 @@ struct SyncFailureTests {
         let app = try Harness()
         app.store.mainContext.insert(
             Article(
-                id: articleID(1), title: "Kept", url: "https://a.test", sourceKind: "newsletter",
+                id: articleID(1), title: "Kept", url: "https://a.test", sourceKind: .newsletter,
                 isDiscarded: false, decidedAt: app.clock.now, letterText: nil))
         try app.store.mainContext.save()
         app.server["GET /v1/library"] = library(picked: [article(2, kind: "newsletter")])
-        app.server[letterRoute(2)] = .status(500)
+        app.server[letterRoute(2)] = .status(503)
 
         await app.launch()
 
         #expect(try app.all(Article.self).map(\.title) == ["Kept"])
         #expect(try app.all(SyncRecord.self).allSatisfy { $0.dataset != "library" })
-        #expect(app.coordinator.failure(of: .library) == .updateFailed)
+        #expect(app.coordinator.failure(of: .library) == .serverUnreachable)
+    }
+
+    @Test(arguments: [500, 400])
+    func aLetterTheServerFailsOnLeavesTheArticlesSyncedWithoutIt(status: Int) async throws {
+        let app = try Harness()
+        app.server["GET /v1/library"] = library(picked: [
+            article(1, kind: "newsletter"), article(2, kind: "newsletter"),
+        ])
+        app.server[letterRoute(1)] = .status(status)
+        app.server[letterRoute(2)] = .ok(#"{"text":"Two"}"#)
+
+        await app.launch()
+
+        #expect(app.coordinator.failure(of: .library) == nil)
+        #expect(try app.all(Article.self).count == 2)
+        #expect(try app.all(Article.self).compactMap(\.letterText) == ["Two"])
+        #expect(app.server.count("GET /v1/library") == 1)
+
+        // The next process asks for the one that was missed, and no other.
+        app.server[letterRoute(1)] = .ok(#"{"text":"One"}"#)
+        let next = SyncCoordinator(
+            baseURL: baseURL, token: "secret", store: app.store, transport: app.server,
+            pathMonitor: FakePathMonitor(), clock: app.clock, jitter: { 1 })
+        next.start()
+        await next.settled()
+
+        #expect(try app.all(Article.self).compactMap(\.letterText).sorted() == ["One", "Two"])
+        #expect(app.server.count(letterRoute(2)) == 1)
+    }
+
+    @Test(arguments: [401, 429, 502, 504])
+    func aLetterRefusedForTheWholeSessionStillFailsTheSync(status: Int) async throws {
+        let app = try Harness()
+        app.server["GET /v1/library"] = library(picked: [article(1, kind: "newsletter")])
+        app.server[letterRoute(1)] = .status(status)
+
+        await app.launch()
+
+        #expect(!app.coordinator.hasSynced(.library))
+        #expect(try app.all(Article.self).isEmpty)
     }
 
     @Test func a401SignsOutAndNothingIsAskedAgain() async throws {
@@ -261,7 +301,7 @@ struct SyncFailureTests {
         app.server["GET /v1/library"] = library(
             picked: [article(1, kind: "newsletter"), article(2, kind: "newsletter")])
         app.server[letterRoute(1)] = .ok(#"{"text":"One"}"#)
-        app.server.replies[letterRoute(2)] = [.status(500), .ok(#"{"text":"Two"}"#)]
+        app.server.replies[letterRoute(2)] = [.status(503), .ok(#"{"text":"Two"}"#)]
 
         await app.launch()
 
@@ -269,15 +309,15 @@ struct SyncFailureTests {
         #expect(try app.all(Article.self).compactMap(\.letterText).sorted() == ["One", "Two"])
     }
 
-    /// The Deck isn't stored, but is fetched once per process and retried like the rest.
+    /// The Feed isn't stored, but is fetched once per process and retried like the rest.
     @Test func aRegisteredDatasetSyncsByTheSameRules() async throws {
         let app = try Harness()
         app.server.replies["GET /v1/feed"] = [.status(503), .ok(#"{"articles":[]}"#)]
         var feeds: [Int] = []
         await app.launch()
 
-        let client = app.coordinator.reads
-        app.coordinator.register(.deck) {
+        let client = app.coordinator.client
+        app.coordinator.register(.feed) {
             let count = try await client.feedFeed().ok.body.json.articles.count
             return { _ in feeds.append(count) }
         }
@@ -286,7 +326,7 @@ struct SyncFailureTests {
 
         #expect(feeds == [0])
         #expect(app.server.count("GET /v1/feed") == 2)
-        #expect(app.coordinator.hasSynced(.deck))
+        #expect(app.coordinator.hasSynced(.feed))
     }
 
     @Test func aWriteThatCantReachTheServerStopsWritesUntilTheNextTrigger() async throws {
@@ -294,7 +334,7 @@ struct SyncFailureTests {
         await app.launch()
         app.server["GET /v1/rss-subscriptions"] = .status(503)
 
-        _ = try? await app.coordinator.writes.rssSubscriptionSubscriptions()
+        _ = try? await app.coordinator.client.rssSubscriptionSubscriptions()
 
         #expect(app.coordinator.outage == .serverUnreachable)
         await app.foreground()
@@ -308,9 +348,11 @@ struct SyncFailureTests {
         reply.headers[.contentType] = "application/problem+json"
         app.server["POST /v1/rss-subscriptions/preview"] = reply
 
-        let output = try await app.coordinator.writes.rssSubscriptionPreview(body: .json(.init(url: "u")))
+        let error = await #expect(throws: (any Error).self) {
+            _ = try await app.coordinator.client.rssSubscriptionPreview(body: .json(.init(url: "u")))
+        }
 
-        #expect(try output.badGateway.body.applicationProblemJson.detail == "RSS")
+        #expect((error.map(cause) as? HTTPFailure)?.detail == "RSS")
         #expect(app.coordinator.outage == nil)
     }
 
@@ -328,7 +370,7 @@ struct SyncFailureTests {
         try app.coordinator.update(.library) { context in
             context.insert(
                 Article(
-                    id: articleID(2), title: "Just picked", url: "https://a.test/2", sourceKind: "rss",
+                    id: articleID(2), title: "Just picked", url: "https://a.test/2", sourceKind: .rss,
                     isDiscarded: false, decidedAt: app.clock.now))
         }
         #expect(try app.all(Article.self).map(\.title) == ["Just picked"])

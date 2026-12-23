@@ -73,7 +73,8 @@ jobs:
   # A job's `if` can't read secrets, so this one tells testflight whether they exist.
   testflight-settings:
     needs: build
-    if: ${{ github.event_name == 'push' }}
+    # A status function is needed: on a push `changes` is skipped, which would skip this job too.
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
@@ -86,7 +87,7 @@ jobs:
 
   testflight:
     needs: testflight-settings
-    if: ${{ needs.testflight-settings.outputs.ready == 'true' }}
+    if: ${{ !cancelled() && needs.testflight-settings.result == 'success' && needs.testflight-settings.outputs.ready == 'true' }}
     concurrency:
       group: joobjoob-testflight
       cancel-in-progress: false

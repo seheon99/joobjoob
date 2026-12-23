@@ -30,8 +30,7 @@ struct CatalogScreen: View {
     @State private var query: String
     @State private var sheet: SheetKind?
     @State private var removed: RemovedFeed?
-    @State private var busy: String?
-    @State private var failure: String?
+    @State private var request = UserRequest()
     @State private var copied: String?
 
     init(session: AppSession, user: UserSession, query: String = "") {
@@ -62,9 +61,7 @@ struct CatalogScreen: View {
                 NewsletterRequestSheet(sync: sync)
             }
         }
-        .onChange(of: session.openedLink) {
-            if session.openedLink != nil { sheet = nil }
-        }
+        .closed($sheet, for: session)
     }
 
     private func matches(_ name: String, _ description: String?) -> Bool {
@@ -80,7 +77,7 @@ struct CatalogScreen: View {
             } footer: {
                 VStack(alignment: .leading, spacing: Spacing.space(2)) {
                     Text("운영자가 고른 출처예요. 뉴스레터는 카탈로그에 있는 것만 구독할 수 있어요.")
-                    if let failure {
+                    if let failure = request.failure {
                         Text(failure).foregroundStyle(Color.negative)
                     }
                     if let copied {
@@ -113,7 +110,7 @@ struct CatalogScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .unsubscribeNotice($removed, sync: sync, failure: $failure)
+        .unsubscribeNotice($removed, sync: sync, failure: $request.failure)
     }
 
     private func row(_ feed: CatalogFeed) -> some View {
@@ -122,7 +119,7 @@ struct CatalogScreen: View {
             if let subscription = subscriptions.first(where: { $0.url == feed.url }) {
                 UnsubscribeButton(
                     sync: sync, id: subscription.id, url: feed.url, title: feed.title, removed: $removed,
-                    failure: $failure)
+                    failure: $request.failure)
             } else {
                 Button("구독") { sheet = .feed(feed.url) }
                     .buttonStyle(RowButtonStyle(isPrimary: true))
@@ -148,7 +145,7 @@ struct CatalogScreen: View {
                 } else {
                     Button(state == nil ? "구독" : "다시 시도") { subscribe(newsletter) }
                         .buttonStyle(RowButtonStyle(isPrimary: true))
-                        .disabled(sync.outage != nil || busy != nil)
+                        .disabled(sync.outage != nil || request.isBusy)
                 }
             }
             if let signup = newsletter.signup {
@@ -157,7 +154,7 @@ struct CatalogScreen: View {
         }
     }
 
-    /// What to fill into the newsletter's own form, when signing up takes the reader's hand.
+    /// What to fill into the newsletter's own form, when signing up takes the user's hand.
     private func signupDetails(_ signup: ManualSignup) -> some View {
         let fields: [(String, String?)] = [
             (String(localized: "가입 주소"), signup.url),
@@ -206,17 +203,12 @@ struct CatalogScreen: View {
                 return
             }
         }
-        busy = id
-        failure = nil
-        Task {
+        request.run {
             do {
                 try await sync.subscribeNewsletter(id)
             } catch let error as ActionFailure where error.status == 409 {
                 sheet = .address(newsletter: id)
-            } catch {
-                failure = error.localizedDescription
             }
-            busy = nil
         }
     }
 }
@@ -229,8 +221,7 @@ private struct NewsletterRequestSheet: View {
     @State private var name = ""
     @State private var url = ""
     @State private var sent: String?
-    @State private var isBusy = false
-    @State private var failure: String?
+    @State private var request = UserRequest()
 
     var body: some View {
         NavigationStack {
@@ -272,12 +263,12 @@ private struct NewsletterRequestSheet: View {
             } header: {
                 Text("보고 싶은 뉴스레터를 알려 주세요. 검토한 뒤 빠른 시일 안에 추가할게요.")
             } footer: {
-                if let failure {
+                if let failure = request.failure {
                     Text(failure).foregroundStyle(Color.negative)
                 }
             }
             Button("요청 보내기", action: send)
-                .disabled(isBusy || sync.outage != nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(request.isBusy || sync.outage != nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
 
@@ -285,16 +276,9 @@ private struct NewsletterRequestSheet: View {
         let name = name.trimmingCharacters(in: .whitespaces)
         // The API keeps one free-text field; the address, when given, follows the name.
         let text = [name, url.trimmingCharacters(in: .whitespaces)].filter { !$0.isEmpty }.joined(separator: " ")
-        isBusy = true
-        failure = nil
-        Task {
-            do {
-                try await sync.requestNewsletter(text)
-                sent = name
-            } catch {
-                failure = error.localizedDescription
-            }
-            isBusy = false
+        request.run {
+            try await sync.requestNewsletter(text)
+            sent = name
         }
     }
 }

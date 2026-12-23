@@ -8,7 +8,7 @@ struct SignInView: View {
     enum Purpose {
         case signIn
         /// Adds a method to the Account User's account. Providers already linked are left out.
-        case link(linked: Set<String>)
+        case link(linked: Set<SignInProvider>)
     }
 
     let session: AppSession
@@ -19,10 +19,9 @@ struct SignInView: View {
 
     @Environment(\.authorizationController) private var authorizationController
     @Environment(\.colorScheme) private var colorScheme
-    @State private var isBusy = false
-    @State private var failure: String?
+    @State private var request = UserRequest()
 
-    private var linked: Set<String>? {
+    private var linked: Set<SignInProvider>? {
         if case .link(let linked) = purpose { linked } else { nil }
     }
 
@@ -38,7 +37,7 @@ struct SignInView: View {
                 Text(isLinking ? "로그인 방법 추가" : "줍줍")
                     .textStyle(.uiTitle)
                     .padding(.vertical, Spacing.space(6))
-                if linked?.contains("apple") != true {
+                if linked?.contains(.apple) != true {
                     AppleSignInButton(style: colorScheme == .dark ? .white : .black) {
                         signIn(with: .apple)
                     }
@@ -46,10 +45,10 @@ struct SignInView: View {
                     .id(colorScheme)
                     .frame(height: Spacing.control)
                 }
-                if configuration.googleClientID != nil, linked?.contains("google") != true {
+                if configuration.googleClientID != nil, linked?.contains(.google) != true {
                     googleButton
                 }
-                if let failure {
+                if let failure = request.failure {
                     Text(failure)
                         .textStyle(.uiSmall)
                         .foregroundStyle(Color.negative)
@@ -75,7 +74,7 @@ struct SignInView: View {
             .frame(maxWidth: 448)
             .frame(maxWidth: .infinity)
         }
-        .disabled(isBusy)
+        .disabled(request.isBusy)
         .background(Color.canvas)
         .foregroundStyle(Color.ink)
     }
@@ -117,19 +116,13 @@ struct SignInView: View {
     }
 
     private func run(_ action: @escaping () async throws -> Void) {
-        guard !isBusy else { return }
-        isBusy = true
-        failure = nil
-        Task {
+        request.run {
             do {
                 try await action()
-            } catch let error as SessionFailure {
-                failure = error.message
             } catch {
-                // Apple's or Google's own.
-                failure = SessionFailure(isLinking ? .link : .signIn, because: error).message
+                // Words Apple's or Google's own failure; `AppSession`'s is kept.
+                throw SessionFailure(isLinking ? .link : .signIn, because: error)
             }
-            isBusy = false
         }
     }
 }

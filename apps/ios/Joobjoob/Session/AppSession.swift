@@ -11,13 +11,13 @@ final class UserSession: Identifiable {
     /// For `.modelContainer` and `@Query`.
     let store: ModelContainer
     let sync: SyncCoordinator
-    let deck: Deck
+    let feed: FeedSession
 
     init(userID: UUID, store: ModelContainer, sync: SyncCoordinator) {
         self.userID = userID
         self.store = store
         self.sync = sync
-        deck = Deck(sync: sync)
+        feed = FeedSession(sync: sync)
     }
 }
 
@@ -152,26 +152,14 @@ final class AppSession {
         }
     }
 
-    /// An Account User's sign-in methods, oldest first.
-    func signInMethods() async throws -> [SignInMethod] {
-        guard case .signedIn(let user) = phase else { return [] }
-        do {
-            return try await user.sync.reads.identityList().ok.body.json.identities.compactMap { identity in
-                UUID(uuidString: identity.id).map {
-                    SignInMethod(id: $0, provider: identity.provider, email: identity.email, name: identity.name)
-                }
-            }
-        } catch {
-            throw SessionFailure(.listMethods, because: error)
-        }
-    }
-
     /// Adds a Google or Apple account, with an ID token made for `signInNonce()`'s nonce.
     func link(_ provider: SocialProvider, idToken: String) async throws {
         try await changingMethods(failure: .link) {
             _ = try await $0.identityAdd(
                 path: .init(provider: provider.rawValue), body: .json(.init(idToken: idToken))
             ).noContent
+        } stored: {
+            try await self.listedMethods($0)
         }
     }
 
@@ -179,6 +167,8 @@ final class AppSession {
     func linkEmail(with proof: EmailProof) async throws {
         try await changingMethods(failure: .link) {
             _ = try await $0.identityAddEmail(body: .json(.init(proof))).noContent
+        } stored: {
+            try await self.listedMethods($0)
         }
         openedLink = nil
     }
@@ -186,20 +176,37 @@ final class AppSession {
     func removeSignInMethod(_ id: UUID) async throws {
         try await changingMethods(failure: .unlink) {
             _ = try await $0.identityRemove(path: .init(id: id.uuidString)).noContent
+        } stored: { _ in
+            { context in
+                for method in try context.fetch(FetchDescriptor<SignInMethod>()) where method.id == id {
+                    context.delete(method)
+                }
+            }
         }
     }
 
-    private func changingMethods(failure: SessionFailure.Operation, _ request: (Client) async throws -> Void)
-        async throws
-    {
+    /// The server doesn't answer a link with the method it added, so they are asked for again.
+    private func listedMethods(_ client: Client) async throws -> ApplySnapshot {
+        try storingSignInMethods(try await client.identityList().ok.body.json.identities)
+    }
+
+    /// `stored` is the change to make to the store once `request` has succeeded. Failing that, or the read it takes,
+    /// the next launch's sync shows it.
+    private func changingMethods(
+        failure: SessionFailure.Operation, _ request: (Client) async throws -> Void,
+        stored: (Client) async throws -> ApplySnapshot
+    ) async throws {
         guard case .signedIn(let user) = phase else { throw SessionFailure(failure.message) }
         try await change(failure: failure) {
             try await signing(request)
-            // The stored User names a provider, which this may have changed. Failing that, the next launch's sync does.
-            if let me = try? await user.sync.reads.sessionMe().ok.body.json {
+            if let edit = try? await stored(user.sync.client) {
+                try? user.sync.update(.account, edit)
+            }
+            // The stored User names a provider, which this may have changed.
+            if let me = try? await user.sync.client.sessionMe().ok.body.json {
                 try? user.sync.update(.account) { context in
                     let stored = try context.fetch(FetchDescriptor<User>()).first
-                    stored?.provider = me.provider
+                    stored?.provider = me.provider.map(SignInProvider.init(server:))
                     stored?.name = me.name
                 }
             }
@@ -211,8 +218,8 @@ final class AppSession {
         guard case .signedIn(let user) = phase else { return }
         try await change(failure: .signOut) {
             // A Decision just made reaches the server before the token is revoked.
-            await user.deck.settled()
-            try await endingIfSignedOut { _ = try await user.sync.reads.sessionLogout().noContent }
+            await user.feed.settled()
+            try await endingIfSignedOut { _ = try await user.sync.client.sessionLogout().noContent }
         }
     }
 
@@ -220,7 +227,7 @@ final class AppSession {
     func withdraw() async throws {
         guard case .signedIn(let user) = phase else { return }
         try await change(failure: .withdraw) {
-            try await endingIfSignedOut { _ = try await user.sync.reads.sessionWithdraw().noContent }
+            try await endingIfSignedOut { _ = try await user.sync.client.sessionWithdraw().noContent }
         }
     }
 
@@ -262,8 +269,8 @@ final class AppSession {
     private func signingClient() async throws -> Client {
         guard case .signedIn(let user) = phase else { return client(token: try await pendingGuestToken()) }
         // A sign-in revokes the token, so a Decision just made has to reach the server first.
-        await user.deck.settled()
-        return user.sync.reads
+        await user.feed.settled()
+        return user.sync.client
     }
 
     private func signing<Value>(_ request: (Client) async throws -> Value) async throws -> Value {
@@ -273,7 +280,7 @@ final class AppSession {
         } catch where (cause(of: error) as? HTTPFailure)?.status == 401 {
             // Either the ID token or the bearer. Asking who the bearer is tells: a 401 to that ends the session.
             if case .signedIn(let user) = phase {
-                _ = try? await user.sync.reads.sessionMe()
+                _ = try? await user.sync.client.sessionMe()
             } else {
                 guestToken = nil
             }
@@ -367,7 +374,7 @@ final class AppSession {
         }
     }
 
-    /// For requests no `SyncCoordinator` makes. Anything but success is thrown, as `reads` does.
+    /// For requests no `SyncCoordinator` makes. Anything but success is thrown, as `SyncCoordinator.client` does.
     private func client(token: String? = nil) -> Client {
         APIClient.make(
             baseURL: baseURL, transport: transport,

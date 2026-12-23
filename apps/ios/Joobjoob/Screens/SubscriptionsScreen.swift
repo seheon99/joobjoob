@@ -45,8 +45,7 @@ struct SubscriptionsScreen: View {
     @State private var path: [Destination] = []
     @State private var isImporting = false
     @State private var removed: RemovedFeed?
-    @State private var failure: String?
-    @State private var busyNewsletter: String?
+    @State private var request = UserRequest()
     @Environment(\.openURL) private var openURL
 
     private var sync: SyncCoordinator { user.sync }
@@ -93,7 +92,7 @@ struct SubscriptionsScreen: View {
                 }
                 .disabled(sync.outage != nil)
             } footer: {
-                if let failure {
+                if let failure = request.failure {
                     Text(failure).foregroundStyle(Color.negative)
                 }
             }
@@ -107,7 +106,7 @@ struct SubscriptionsScreen: View {
                     SourceRow(name: feed.title, detail: urlHost(feed.url)) {
                         UnsubscribeButton(
                             sync: sync, id: feed.id, url: feed.url, title: feed.title, removed: $removed,
-                            failure: $failure)
+                            failure: $request.failure)
                     }
                 }
             }
@@ -140,7 +139,7 @@ struct SubscriptionsScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .unsubscribeNotice($removed, sync: sync, failure: $failure)
+        .unsubscribeNotice($removed, sync: sync, failure: $request.failure)
     }
 
     private func entry(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
@@ -163,18 +162,18 @@ struct SubscriptionsScreen: View {
         return SourceRow(name: newsletter.name, detail: detail) {
             if newsletter.actions.contains(.retry) {
                 Button("다시 시도") {
-                    run(newsletter.newsletterID) { try await sync.subscribeNewsletter(newsletter.newsletterID) }
+                    request.run { try await sync.subscribeNewsletter(newsletter.newsletterID) }
                 }
                 .buttonStyle(RowButtonStyle())
-                .disabled(sync.outage != nil || busyNewsletter != nil)
+                .disabled(sync.outage != nil || request.isBusy)
             } else if newsletter.actions.contains(.unsubscribe), let link = unsubscribeLink(newsletter) {
                 Button("구독 해지") {
-                    // The link opens the publisher's page itself; this only records that the user went there.
+                    // The link opens the newsletter's own page; this only records that the user went there.
                     openURL(link)
-                    run(newsletter.newsletterID) { try await sync.markUnsubscribed(newsletter.newsletterID) }
+                    request.run { try await sync.markUnsubscribed(newsletter.newsletterID) }
                 }
                 .buttonStyle(RowButtonStyle())
-                .disabled(sync.outage != nil || busyNewsletter != nil)
+                .disabled(sync.outage != nil || request.isBusy)
             }
         }
     }
@@ -195,19 +194,6 @@ struct SubscriptionsScreen: View {
                 }
                 .buttonStyle(RowButtonStyle())
             }
-        }
-    }
-
-    private func run(_ newsletter: String, _ action: @escaping () async throws -> Void) {
-        busyNewsletter = newsletter
-        failure = nil
-        Task {
-            do {
-                try await action()
-            } catch {
-                failure = error.localizedDescription
-            }
-            busyNewsletter = nil
         }
     }
 }

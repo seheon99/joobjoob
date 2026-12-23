@@ -1,6 +1,31 @@
 import SafariServices
 import SwiftUI
 
+/// What a screen asks on the user's behalf, one at a time: whether it is under way, and why the last one failed.
+@MainActor
+@Observable
+final class UserRequest {
+    private(set) var isBusy = false
+    var failure: String?
+
+    /// `report` is for a screen that shows the failure somewhere else: it gets nil as the request starts.
+    func run(_ work: @escaping () async throws -> Void, report: @escaping (String?) -> Void = { _ in }) {
+        guard !isBusy else { return }
+        isBusy = true
+        failure = nil
+        report(nil)
+        Task {
+            do {
+                try await work()
+            } catch {
+                failure = error.localizedDescription
+                report(failure)
+            }
+            isBusy = false
+        }
+    }
+}
+
 /// A source's first letter on a tile whose tone stays the same for the same name.
 struct SourceMark: View {
     let name: String
@@ -98,6 +123,12 @@ extension View {
     }
 
     /// Only one sheet can be up: one of a screen's gives way to the sign-in link the app was opened with.
+    func closed<Item>(_ item: Binding<Item?>, for session: AppSession) -> some View {
+        onChange(of: session.openedLink) {
+            if session.openedLink != nil { item.wrappedValue = nil }
+        }
+    }
+
     func closed(_ isPresented: Binding<Bool>, for session: AppSession) -> some View {
         onChange(of: session.openedLink) {
             if session.openedLink != nil { isPresented.wrappedValue = false }

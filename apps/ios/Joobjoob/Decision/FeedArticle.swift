@@ -9,8 +9,7 @@ struct FeedArticle: Identifiable, Equatable, Sendable {
     let imageURL: String?
     let publishedAt: Date?
     let isAd: Bool
-    /// `rss` or `newsletter`.
-    let sourceKind: String
+    let sourceKind: SourceKind
     let sourceTitle: String?
     let feedID: UUID?
 }

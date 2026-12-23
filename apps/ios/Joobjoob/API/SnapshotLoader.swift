@@ -34,7 +34,7 @@ final class SnapshotLoader {
         for article in stored where article.letterHTML != nil || article.letterText != nil {
             letters[article.id] = Body(html: article.letterHTML, text: article.letterText)
         }
-        for (article, _, _) in decided where article.source.kind == "newsletter" {
+        for (article, _, _) in decided where SourceKind(server: article.source.kind) == .newsletter {
             let id = try uuid(article.id)
             if letters[id] == nil {
                 letters[id] = try await letter(of: id)
@@ -51,7 +51,7 @@ final class SnapshotLoader {
                     Article(
                         id: id, title: article.title, summary: article.summary, url: article.url,
                         imageURL: article.imageUrl, publishedAt: article.publishedAt, isAd: article.ad,
-                        sourceKind: article.source.kind, sourceTitle: article.source.title,
+                        sourceKind: SourceKind(server: article.source.kind), sourceTitle: article.source.title,
                         feedID: article.source.feedId.flatMap(UUID.init(uuidString:)), isDiscarded: isDiscarded,
                         isRead: isRead, decidedAt: article.decidedAt, letterHTML: letter?.html,
                         letterText: letter?.text)
@@ -60,12 +60,16 @@ final class SnapshotLoader {
         }
     }
 
-    /// Nil when the article has no letter.
+    /// Nil when the article has no letter, and when the server fails on this one: its article is stored without it,
+    /// and as no letter is stored, a later process asks again. What would fail any letter is thrown.
     private func letter(of article: UUID) async throws -> Body? {
         do {
             let letter = try await client.letterRead(path: .init(id: article.uuidString)).ok.body.json
             return Body(html: letter.html, text: letter.text)
-        } catch where (cause(of: error) as? HTTPFailure)?.status == 404 {
+        } catch {
+            // Signed out, told to wait, or unreachable behind its gateway.
+            guard let answer = cause(of: error) as? HTTPFailure, ![401, 429, 502, 503, 504].contains(answer.status)
+            else { throw error }
             return nil
         }
     }
@@ -101,11 +105,10 @@ final class SnapshotLoader {
         return { context in
             try replace(NewsletterSubscription.self, in: context) {
                 subscriptions.map { position, id, name, state, entry in
-                    NewsletterSubscription(
-                        newsletterID: id, name: name, state: state, lastError: entry.lastError,
-                        latestLetterAt: entry.latestLetterAt, unsubscribeURL: entry.unsubscribeUrl,
-                        actions: (entry.actions ?? []).compactMap { .init(rawValue: $0.rawValue) },
-                        signup: entry.signup.map(manualSignup), position: position)
+                    let subscription = NewsletterSubscription(
+                        newsletterID: id, name: name, state: state, position: position)
+                    subscription.take(entry)
+                    return subscription
                 }
             }
             try replace(NewsletterRequest.self, in: context) {
@@ -154,11 +157,14 @@ final class SnapshotLoader {
         let me = try await client.sessionMe().ok.body.json
         let id = try uuid(me.id)
         let address = me.linked ? try await personalAddress() : nil
+        let identities = me.linked ? try await client.identityList().ok.body.json.identities : []
+        let storeMethods = try storingSignInMethods(identities)
 
         return { context in
             try replace(User.self, in: context) {
-                [User(id: id, isLinked: me.linked, provider: me.provider, name: me.name)]
+                [User(id: id, isLinked: me.linked, provider: me.provider.map(SignInProvider.init(server:)), name: me.name)]
             }
+            try storeMethods(context)
             try replace(PersonalAddress.self, in: context) {
                 address.map {
                     [PersonalAddress(handle: $0.handle, address: $0.address, displayName: $0.displayName)]
@@ -177,6 +183,20 @@ final class SnapshotLoader {
     }
 }
 
+/// Puts `identities`, listed oldest first, in the place of the stored sign-in methods.
+func storingSignInMethods(_ identities: [Components.Schemas.Identity]) throws -> ApplySnapshot {
+    let methods = try identities.map { (try uuid($0.id), $0) }
+    return { context in
+        try replace(SignInMethod.self, in: context) {
+            methods.enumerated().map { position, method in
+                SignInMethod(
+                    id: method.0, provider: SignInProvider(server: method.1.provider), email: method.1.email,
+                    name: method.1.name, position: position)
+            }
+        }
+    }
+}
+
 /// Deletes row by row: `ModelContext.delete(model:)` writes straight to the store, outside the transaction.
 @MainActor
 private func replace<Model: PersistentModel>(_: Model.Type, in context: ModelContext, with models: () -> [Model])
@@ -186,6 +206,17 @@ private func replace<Model: PersistentModel>(_: Model.Type, in context: ModelCon
         context.delete(old)
     }
     models().forEach(context.insert)
+}
+
+extension NewsletterSubscription {
+    /// What the server's entry says about the subscription, beside its name and state.
+    func take(_ entry: Components.Schemas.NewsletterSubscriptionEntry.Value2Payload) {
+        lastError = entry.lastError
+        latestLetterAt = entry.latestLetterAt
+        unsubscribeURL = entry.unsubscribeUrl
+        actions = (entry.actions ?? []).compactMap { SubscriptionAction(rawValue: $0.rawValue) }
+        signup = entry.signup.map(manualSignup)
+    }
 }
 
 func manualSignup(_ signup: Components.Schemas.Signup) -> ManualSignup {

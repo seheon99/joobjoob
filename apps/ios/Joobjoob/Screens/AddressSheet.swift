@@ -25,8 +25,7 @@ struct AddressSheet: View {
     @State private var round = 0
     @State private var isConfirming = false
     @State private var isDone = false
-    @State private var isBusy = false
-    @State private var failure: String?
+    @State private var request = UserRequest()
 
     private var address: String? {
         guard front.count >= 3, backs.indices.contains(pick) else { return nil }
@@ -78,12 +77,12 @@ struct AddressSheet: View {
                         .foregroundStyle(Color.inkMuted)
                 }
             } footer: {
-                if let failure {
+                if let failure = request.failure {
                     Text(failure).foregroundStyle(Color.negative)
                 }
             }
             Button(createLabel) { isConfirming = true }
-                .disabled(address == nil || isBusy || sync.outage != nil)
+                .disabled(address == nil || request.isBusy || sync.outage != nil)
         }
         .task(id: "\(front) \(round)") {
             backs = []
@@ -93,9 +92,9 @@ struct AddressSheet: View {
                 let options = try await sync.addressOptions(front: front)
                 backs = options.backs
                 if displayName.isEmpty { displayName = options.displayName ?? "" }
-                failure = nil
+                request.failure = nil
             } catch {
-                if !Task.isCancelled { failure = error.localizedDescription }
+                if !Task.isCancelled { request.failure = error.localizedDescription }
             }
         }
         .alert("메일 주소 확인", isPresented: $isConfirming) {
@@ -115,7 +114,7 @@ struct AddressSheet: View {
                 Text(verbatim: addresses.first?.address ?? "")
                     .textStyle(.uiLabel)
                     .textSelection(.enabled)
-                Text(newsletter == nil ? "이제 카탈로그의 뉴스레터를 구독할 수 있어요." : "새 편지가 이 주소로 오면 받은 항목에 쌓여요.")
+                Text(newsletter == nil ? "이제 카탈로그의 뉴스레터를 구독할 수 있어요." : "새 편지가 이 주소로 오면 피드에 쌓여요.")
                     .textStyle(.uiBody)
             }
         } actions: {
@@ -126,21 +125,13 @@ struct AddressSheet: View {
 
     private func create() {
         guard backs.indices.contains(pick) else { return }
-        isBusy = true
-        failure = nil
         let back = backs[pick]
-        Task {
-            do {
-                try await sync.issueAddress(
-                    front: front, back: back, displayName: String(displayName.prefix(100)))
-                if let newsletter {
-                    try await sync.subscribeNewsletter(newsletter)
-                }
-                isDone = true
-            } catch {
-                failure = error.localizedDescription
+        request.run {
+            try await sync.issueAddress(front: front, back: back, displayName: String(displayName.prefix(100)))
+            if let newsletter {
+                try await sync.subscribeNewsletter(newsletter)
             }
-            isBusy = false
+            isDone = true
         }
     }
 }

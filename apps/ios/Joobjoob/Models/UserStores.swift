@@ -7,7 +7,8 @@ struct UserStores {
 
     static let schema = Schema([
         Article.self, NewsletterSubscription.self, NewsletterRequest.self, RssSubscription.self, Mail.self,
-        CatalogNewsletter.self, CatalogFeed.self, User.self, PersonalAddress.self, SyncRecord.self,
+        CatalogNewsletter.self, CatalogFeed.self, User.self, SignInMethod.self, PersonalAddress.self,
+        SyncRecord.self,
     ])
 
     func container(for user: UUID) throws -> ModelContainer {

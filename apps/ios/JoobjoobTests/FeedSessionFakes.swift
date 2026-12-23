@@ -20,16 +20,16 @@ func stored(_ number: Int, _ state: String, at changedAt: String = "2026-12-20T0
     .ok(#"{"articleId":"\#(articleID(number).uuidString)","state":"\#(state)","changedAt":"\#(changedAt)"}"#)
 }
 
-/// A launched app with its Deck, whose server holds a Feed of articles 1, 2 and 3 and accepts every write.
+/// A launched app with its Feed session, whose server holds a Feed of articles 1, 2 and 3 and accepts every write.
 @MainActor
-struct DeckHarness {
+struct FeedHarness {
     let app: Harness
-    let deck: Deck
+    let session: FeedSession
 
     var server: FakeServer { app.server }
     /// The numbers of the articles on screen.
     var ids: [Int]? {
-        deck.feed?.map { article in (1...9).first { articleID($0) == article.id }! }
+        session.articles?.map { article in (1...9).first { articleID($0) == article.id }! }
     }
 
     /// `launched` says how long the launch lasts: by default until every request is over.
@@ -43,7 +43,7 @@ struct DeckHarness {
             app.server[stateRoute(number)] = stored(number, "PICKED")
         }
         prepare(app.server)
-        deck = Deck(sync: app.coordinator)
+        session = FeedSession(sync: app.coordinator)
         app.coordinator.start()
         await launched(app)
     }
@@ -88,7 +88,7 @@ final class WriteGate {
     }
 }
 
-extension DeckHarness {
+extension FeedHarness {
     /// From now on, state writes wait for the test.
     func holdWrites() -> WriteGate {
         let gate = WriteGate()
@@ -99,7 +99,7 @@ extension DeckHarness {
     }
 }
 
-extension DeckHarness {
+extension FeedHarness {
     /// The 보관함 as stored.
     func library() throws -> [Article] {
         try app.all(Article.self).sorted { $0.url < $1.url }

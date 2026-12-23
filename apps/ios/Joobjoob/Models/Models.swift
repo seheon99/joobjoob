@@ -4,6 +4,15 @@ import SwiftData
 // What a user's store holds: the last snapshot of each dataset, for views to read with `@Query`. `position` is the
 // server's order where it isn't something a view can sort by.
 
+enum SourceKind: String, Codable, Sendable {
+    case rss, newsletter
+
+    /// Only a newsletter's article has anything more to it, so an unknown kind is treated as RSS.
+    init(server value: String) {
+        self = Self(rawValue: value) ?? .rss
+    }
+}
+
 /// An Article in the Library. `isDiscarded` splits 버린 글 from 챙긴 글, which includes the Read ones.
 @Model
 final class Article {
@@ -14,8 +23,7 @@ final class Article {
     var imageURL: String?
     var publishedAt: Date?
     var isAd: Bool
-    /// `rss` or `newsletter`.
-    var sourceKind: String
+    var sourceKind: SourceKind
     var sourceTitle: String?
     var feedID: UUID?
     var isDiscarded: Bool
@@ -27,7 +35,7 @@ final class Article {
 
     init(
         id: UUID, title: String, summary: String? = nil, url: String, imageURL: String? = nil,
-        publishedAt: Date? = nil, isAd: Bool = false, sourceKind: String, sourceTitle: String? = nil,
+        publishedAt: Date? = nil, isAd: Bool = false, sourceKind: SourceKind, sourceTitle: String? = nil,
         feedID: UUID? = nil, isDiscarded: Bool, isRead: Bool = false, decidedAt: Date, letterHTML: String? = nil,
         letterText: String? = nil
     ) {
@@ -204,16 +212,44 @@ final class CatalogFeed {
     }
 }
 
+/// How an Account User signs in.
+enum SignInProvider: String, Codable {
+    case google, apple, email
+
+    /// One this build doesn't know is shown as the email one is.
+    init(server value: String) {
+        self = Self(rawValue: value) ?? .email
+    }
+}
+
+/// One way into an Account User's account; a Guest User has none.
+@Model
+final class SignInMethod {
+    @Attribute(.unique) var id: UUID
+    var provider: SignInProvider
+    var email: String?
+    var name: String?
+    var position: Int
+
+    init(id: UUID, provider: SignInProvider, email: String? = nil, name: String? = nil, position: Int) {
+        self.id = id
+        self.provider = provider
+        self.email = email
+        self.name = name
+        self.position = position
+    }
+}
+
 /// The user themself: at most one is stored.
 @Model
 final class User {
     @Attribute(.unique) var id: UUID
     /// An Account User, not a Guest User.
     var isLinked: Bool
-    var provider: String?
+    var provider: SignInProvider?
     var name: String?
 
-    init(id: UUID, isLinked: Bool, provider: String? = nil, name: String? = nil) {
+    init(id: UUID, isLinked: Bool, provider: SignInProvider? = nil, name: String? = nil) {
         self.id = id
         self.isLinked = isLinked
         self.provider = provider

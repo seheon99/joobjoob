@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 받은 항목: the Feed as a stack of cards, decided by swiping or with the buttons.
+/// 피드: the Feed as a stack of cards, decided by swiping or with the buttons.
 struct DeckScreen: View {
     let user: UserSession
 
@@ -10,7 +10,7 @@ struct DeckScreen: View {
     @State private var page: OpenedPage?
     @State private var toast: Int?
 
-    private var deck: Deck { user.deck }
+    private var session: FeedSession { user.feed }
     private var sync: SyncCoordinator { user.sync }
 
     var body: some View {
@@ -18,10 +18,10 @@ struct DeckScreen: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.canvas)
-                .navigationTitle("받은 항목")
+                .navigationTitle("피드")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if let count = deck.feed?.count, count > 0 {
+                    if let count = session.articles?.count, count > 0 {
                         ToolbarItem(placement: .topBarTrailing) {
                             Text("\(count)개")
                                 .textStyle(.uiSmall)
@@ -36,8 +36,8 @@ struct DeckScreen: View {
                 Toast(message: String(localized: "저장하지 못해 되돌렸어요."))
             }
         }
-        .onChange(of: deck.saveFailures) {
-            toast = deck.saveFailures
+        .onChange(of: session.saveFailures) {
+            toast = session.saveFailures
             AccessibilityNotification.Announcement(String(localized: "저장하지 못해 되돌렸어요.")).post()
         }
         .task(id: toast) {
@@ -48,33 +48,33 @@ struct DeckScreen: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch sync.status(of: .deck, hasSnapshot: deck.feed != nil) {
+        switch sync.status(of: .feed, hasSnapshot: session.articles != nil) {
         case .loading:
             LoadingView(label: "새 소식을 불러오는 중이에요.")
         case .failed(let failure):
-            FailureView(failure: failure, sync: sync, dataset: .deck)
+            FailureView(failure: failure, sync: sync, dataset: .feed)
         case .ready(let failure):
-            let feed = deck.feed ?? []
+            let articles = session.articles ?? []
             VStack(spacing: Spacing.space(3)) {
                 if let failure {
-                    FailureBanner(failure: failure, sync: sync, dataset: .deck)
+                    FailureBanner(failure: failure, sync: sync, dataset: .feed)
                 }
-                if feed.isEmpty {
+                if articles.isEmpty {
                     empty
                 } else {
-                    cards(feed)
+                    cards(articles)
                 }
-                actions(first: feed.first)
+                actions(first: articles.first)
             }
             .padding(.bottom, Spacing.space(3))
         }
     }
 
-    private func cards(_ feed: [FeedArticle]) -> some View {
+    private func cards(_ articles: [FeedArticle]) -> some View {
         ZStack {
             // The next card peeks out below the current one.
-            ForEach(Array(feed.prefix(2).enumerated().reversed()), id: \.element.id) { index, article in
-                DeckCard(article: article, canDecide: deck.canDecide && index == 0) { decision in
+            ForEach(Array(articles.prefix(2).enumerated().reversed()), id: \.element.id) { index, article in
+                DeckCard(article: article, canDecide: session.canDecide && index == 0) { decision in
                     decide(decision, article)
                 } open: {
                     page = OpenedPage(article.url)
@@ -124,29 +124,29 @@ struct DeckScreen: View {
     }
 
     @ViewBuilder private func actions(first: FeedArticle?) -> some View {
-        if first != nil || deck.canUndo {
+        if first != nil || session.canUndo {
             HStack(alignment: .top, spacing: Spacing.space(6)) {
                 if let first {
                     DecisionButton(label: "버리기", symbol: "trash") { decide(.discard, first) }
-                        .disabled(!deck.canDecide)
+                        .disabled(!session.canDecide)
                 }
                 DecisionButton(label: "되돌리기", symbol: "arrow.uturn.backward") {
-                    if deck.undo() {
+                    if session.undo() {
                         AccessibilityNotification.Announcement(String(localized: "직전 선택을 되돌렸어요.")).post()
                     }
                 }
-                .disabled(!deck.canUndo)
+                .disabled(!session.canUndo)
                 .accessibilityLabel("직전 선택 되돌리기")
                 if let first {
                     DecisionButton(label: "챙기기", symbol: "archivebox") { decide(.pick, first) }
-                        .disabled(!deck.canDecide)
+                        .disabled(!session.canDecide)
                 }
             }
         }
     }
 
     private func decide(_ decision: Decision, _ article: FeedArticle) {
-        guard deck.decide(decision, about: article.id) else { return }
+        guard session.decide(decision, about: article.id) else { return }
         let done = decision == .pick ? String(localized: "챙겼어요.") : String(localized: "버렸어요.")
         AccessibilityNotification.Announcement("\(done) \(article.title)").post()
     }

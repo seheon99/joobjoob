@@ -48,7 +48,7 @@ public class Mails {
 	/** The mail's decoded bodies; empty when Stalwart no longer has the mail. */
 	public Optional<Body> body(UUID mail) {
 		Located located = locate(mail);
-		return stalwart.body(located.account(), located.email()).map(body -> new Body(body.html(), body.text()));
+		return stalwart.body(located.account(), located.email());
 	}
 
 	/** The mail's raw RFC 5322 bytes, kept in Stalwart. */

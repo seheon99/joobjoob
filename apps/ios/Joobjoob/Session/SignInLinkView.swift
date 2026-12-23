@@ -6,8 +6,7 @@ struct SignInLinkView: View {
     let linkToken: String
 
     @State private var preview: SignInLinkPreview?
-    @State private var isBusy = false
-    @State private var failure: String?
+    @State private var request = UserRequest()
 
     var body: some View {
         VStack(spacing: Spacing.space(4)) {
@@ -23,11 +22,11 @@ struct SignInLinkView: View {
                     confirm(preview)
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(isBusy)
-            } else if failure == nil {
+                .disabled(request.isBusy)
+            } else if request.failure == nil {
                 ProgressView()
             }
-            if let failure {
+            if let failure = request.failure {
                 Text(failure)
                     .textStyle(.uiBody)
                     .foregroundStyle(Color.negative)
@@ -49,26 +48,19 @@ struct SignInLinkView: View {
             do {
                 preview = try await session.preview(linkToken: linkToken)
             } catch {
-                failure = error.localizedDescription
+                request.failure = error.localizedDescription
             }
         }
     }
 
     private func confirm(_ preview: SignInLinkPreview) {
-        isBusy = true
-        failure = nil
-        Task {
-            do {
-                // Each closes this on success, by taking the link.
-                if preview.isForLinking {
-                    try await session.linkEmail(with: .link(linkToken))
-                } else {
-                    try await session.signIn(with: .link(linkToken))
-                }
-            } catch {
-                failure = error.localizedDescription
+        request.run {
+            // Each closes this on success, by taking the link.
+            if preview.isForLinking {
+                try await session.linkEmail(with: .link(linkToken))
+            } else {
+                try await session.signIn(with: .link(linkToken))
             }
-            isBusy = false
         }
     }
 }
