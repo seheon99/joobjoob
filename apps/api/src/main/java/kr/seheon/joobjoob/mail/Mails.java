@@ -41,6 +41,16 @@ public class Mails {
 					r.get(MAILS.JMAP_EMAIL_ID), r.get(MAILS.BLOB_ID)));
 	}
 
+	/** A mail's bodies as Stalwart decoded them; either is null when the mail has no part of that type. */
+	public record Body(String html, String text) {
+	}
+
+	/** The mail's decoded bodies; empty when Stalwart no longer has the mail. */
+	public Optional<Body> body(UUID mail) {
+		Located located = locate(mail);
+		return stalwart.body(located.account(), located.email()).map(body -> new Body(body.html(), body.text()));
+	}
+
 	/** The mail's raw RFC 5322 bytes, kept in Stalwart. */
 	public byte[] raw(UUID mail) {
 		Located located = locate(mail);

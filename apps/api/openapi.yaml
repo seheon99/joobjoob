@@ -139,6 +139,39 @@ paths:
           description: Forbidden
       tags:
       - personal-address-controller
+  /v1/articles/{id}/letter:
+    get:
+      operationId: letterRead
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Letter"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
+      tags:
+      - letter-controller
   /v1/articles/{id}/state:
     put:
       operationId: articleStateWrite
@@ -701,6 +734,13 @@ components:
         displayName:
           type: string
         front:
+          type: string
+    Letter:
+      type: object
+      properties:
+        html:
+          type: string
+        text:
           type: string
     Library:
       type: object

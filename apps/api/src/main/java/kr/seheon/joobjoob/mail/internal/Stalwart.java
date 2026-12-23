@@ -186,7 +186,7 @@ public class Stalwart {
 	}
 
 	/** The mail's first HTML and plain-text bodies, each null when absent; empty when Stalwart no longer has it. */
-	Optional<Body> body(String accountId, String emailId) {
+	public Optional<Body> body(String accountId, String emailId) {
 		JsonNode response = call(List.of(List.of("Email/get",
 				Map.of("accountId", accountId, "ids", List.of(emailId), "properties",
 						List.of("htmlBody", "textBody", "bodyValues"), "fetchHTMLBodyValues", true,
@@ -211,7 +211,7 @@ public class Stalwart {
 		return null;
 	}
 
-	record Body(String html, String text) {
+	public record Body(String html, String text) {
 	}
 
 	/** The mail's raw RFC 5322 bytes. */
