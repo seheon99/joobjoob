@@ -56,7 +56,6 @@ struct SourceRow<Trailing: View>: View {
                     Text(detail)
                         .textStyle(.uiSmall)
                         .foregroundStyle(Color.inkMuted)
-                        .lineLimit(3)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,6 +143,7 @@ struct Toast: View {
             }
         }
         .padding(.horizontal, Spacing.space(4))
+        .padding(.vertical, Spacing.space(2))
         .frame(minHeight: Spacing.control)
         .background(Color.ink, in: RoundedRectangle(cornerRadius: Radius.small))
         .padding(Spacing.space(4))

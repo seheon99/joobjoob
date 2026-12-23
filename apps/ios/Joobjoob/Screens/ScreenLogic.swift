@@ -90,7 +90,7 @@ func letterDocument(_ html: String) -> String {
     style-src 'unsafe-inline' https:; font-src https: data:; base-uri 'none'; form-action 'none'">\
     <meta name="referrer" content="no-referrer">\
     <meta name="viewport" content="width=device-width, initial-scale=1">\
-    <style>body{margin:16px;font:-apple-system-body;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>
+    <style>body{margin:16px;font:-apple-system-body;overflow-wrap:anywhere}img{max-width:100%;height:auto}iframe{display:none}</style>
     """ + html
 }
 
