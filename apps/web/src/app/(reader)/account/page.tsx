@@ -1,5 +1,6 @@
 "use client";
 import { AccountActions } from "@/components/account/account-actions";
+import { IdentitySection } from "@/components/account/identity-section";
 import { NewsletterAddressSection } from "@/components/account/newsletter-address-section";
 import { ProfileHeader } from "@/components/account/profile-header";
 import { LegalLinks } from "@/components/legal-links";
@@ -18,6 +19,7 @@ export default function Account() {
         <>
           {me.linked && <ProfileHeader me={me} />}
           {me.linked && <NewsletterAddressSection />}
+          {me.linked && <IdentitySection />}
           <AccountActions linked={me.linked} />
         </>
       )}

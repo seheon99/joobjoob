@@ -21,7 +21,7 @@ public class Users {
 		this.sql = sql;
 	}
 
-	/** True for an Account User (signed in with Google or Apple), false for a Guest User. */
+	/** True for an Account User (signed in with Google, Apple or a sign-in link), false for a Guest User. */
 	public boolean isAccountUser(UUID user) {
 		return sql.select(field(USERS.LINKED_AT.isNotNull()))
 			.from(USERS)

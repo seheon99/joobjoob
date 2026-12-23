@@ -7,9 +7,25 @@ export type ArticleState = "RECEIVED" | "PICKED" | "DISCARDED";
 /** The caller: an Account User names the provider they signed in with and its profile name (Apple gives none). */
 export type Me = {
   linked: boolean;
-  provider: "google" | "apple" | null;
+  provider: "google" | "apple" | "email" | null;
   name: string | null;
 };
+
+/** One way into an account; `email` is set only for the sign-in link. */
+export type Identity = {
+  id: string;
+  provider: "google" | "apple" | "email";
+  email: string | null;
+  name: string | null;
+};
+
+/** Proof of reading a sign-in mail: its link, or the address it went to and its code. */
+export type EmailProof =
+  | { linkToken: string }
+  | { email: string; code: string };
+
+/** What a mailed link is for: signing in, or adding its address to the account. */
+export type SignInLink = { email: string; purpose: "SIGN_IN" | "LINK" };
 
 export type PersonalAddress = {
   handle: string;

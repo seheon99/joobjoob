@@ -19,6 +19,7 @@ import kr.seheon.joobjoob.db.tables.PersonalAddresses.PersonalAddressesPath;
 import kr.seheon.joobjoob.db.tables.RssFeeds.RssFeedsPath;
 import kr.seheon.joobjoob.db.tables.RssSubscriptions.RssSubscriptionsPath;
 import kr.seheon.joobjoob.db.tables.Sessions.SessionsPath;
+import kr.seheon.joobjoob.db.tables.SignInEmails.SignInEmailsPath;
 import kr.seheon.joobjoob.db.tables.SignInNonces.SignInNoncesPath;
 import kr.seheon.joobjoob.db.tables.UserArticleStates.UserArticleStatesPath;
 import kr.seheon.joobjoob.db.tables.UserIdentities.UserIdentitiesPath;
@@ -256,6 +257,19 @@ public class Users extends TableImpl<UsersRecord> {
             _sessions = new SessionsPath(this, null, Keys.SESSIONS__SESSIONS_USER_ID_FKEY.getInverseKey());
 
         return _sessions;
+    }
+
+    private transient SignInEmailsPath _signInEmails;
+
+    /**
+     * Get the implicit to-many join path to the <code>sign_in_emails</code>
+     * table
+     */
+    public SignInEmailsPath signInEmails() {
+        if (_signInEmails == null)
+            _signInEmails = new SignInEmailsPath(this, null, Keys.SIGN_IN_EMAILS__SIGN_IN_EMAILS_REQUESTER_ID_FKEY.getInverseKey());
+
+        return _signInEmails;
     }
 
     private transient SignInNoncesPath _signInNonces;

@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
-import { SignInButtons } from "@/components/account/sign-in-buttons";
+import { SignInOptions } from "@/components/account/sign-in-options";
 import { switchAccount } from "@/lib/account/switch-account";
 import { logOut } from "@/lib/api/log-out";
 import { withdraw } from "@/lib/api/withdraw";
 
 /**
- * The 계정 section: a guest signs in with Google or Apple, an Account User logs out.
+ * The 계정 section: a guest signs in with Google, Apple or a sign-in link, an Account User logs out.
  * Both can delete everything they have on the server.
  */
 export function AccountActions({ linked }: { linked: boolean }) {
@@ -57,7 +57,7 @@ export function AccountActions({ linked }: { linked: boolean }) {
               뉴스레터를 받아보려면 로그인을 해야합니다.
             </p>
           </div>
-          <SignInButtons />
+          <SignInOptions />
         </>
       )}
       <button

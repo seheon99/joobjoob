@@ -1,11 +1,12 @@
-import { UserIcon } from "@heroicons/react/24/outline";
+import { EnvelopeIcon, UserIcon } from "@heroicons/react/24/outline";
 import { AppleMark } from "@/components/account/apple-mark";
 import { GoogleMark } from "@/components/account/google-mark";
 import type { Me } from "@/lib/api/types";
 
 const PROVIDER = {
-  google: { label: "Google", Mark: GoogleMark },
-  apple: { label: "Apple", Mark: AppleMark },
+  google: { label: "Google 계정으로", Mark: GoogleMark },
+  apple: { label: "Apple 계정으로", Mark: AppleMark },
+  email: { label: "이메일로", Mark: EnvelopeIcon },
 } as const;
 
 /** An Account User's initial, profile name and the provider they signed in with. */
@@ -27,7 +28,7 @@ export function ProfileHeader({ me }: { me: Me }) {
         {provider && (
           <span className="flex items-center gap-1 text-u-small text-ink-secondary">
             <provider.Mark className="size-3.5" />
-            {provider.label} 계정으로 로그인함
+            {provider.label} 로그인함
           </span>
         )}
       </span>
