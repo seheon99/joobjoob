@@ -152,6 +152,71 @@ class LetterProcessingTests {
 		assertThat(feed(user)).isEmpty();
 	}
 
+	@Test
+	void anArticleFromALetterReturnsTheLettersBodies() {
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+		stalwart.deliverRaw(user.address(), SENDER, letter("weekly-301@news.hada.io"));
+		await().atMost(WAIT).until(() -> feed(user).size() == 4);
+
+		Map<String, String> letter = client().get()
+			.uri("/v1/articles/{id}/letter", feed(user).get(1).get("id"))
+			.header("Authorization", "Bearer " + user.token())
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+
+		assertThat(letter.get("html")).contains("<h1 style=\"font-size:20px\">GeekNews Weekly #301</h1>");
+		assertThat(letter.get("text")).contains("이 메일은 HTML로 보시는 것이 좋습니다.");
+	}
+
+	@Test
+	void anArticleTheCallerDoesNotHoldHasNoLetter() {
+		stalwart.spamScore(100);
+		var owner = userWithAddress();
+		var other = userWithAddress();
+		stalwart.deliverRaw(owner.address(), SENDER, letter("weekly-301@news.hada.io"));
+		await().atMost(WAIT).until(() -> feed(owner).size() == 4);
+
+		assertThat(letterStatus(other, feed(owner).getFirst().get("id"))).isEqualTo(404);
+		assertThat(letterStatus(owner, UUID.randomUUID())).isEqualTo(404);
+	}
+
+	@Test
+	void anRssArticleHasNoLetter() {
+		var user = userWithAddress();
+
+		assertThat(letterStatus(user, rssArticle(user))).isEqualTo(404);
+	}
+
+	private int letterStatus(User user, Object article) {
+		return client().get()
+			.uri("/v1/articles/{id}/letter", article)
+			.header("Authorization", "Bearer " + user.token())
+			.exchange((request, response) -> response.getStatusCode().value());
+	}
+
+	/** Puts an article from an RSS feed in the user's feed, the way a snapshot delivers it. */
+	private UUID rssArticle(User user) {
+		UUID owner = jdbc.queryForObject("select user_id from personal_addresses where handle = ?", UUID.class,
+				user.handle());
+		UUID feed = jdbc.queryForObject("""
+				insert into rss_feeds (owner_id, title, feed_url) values (?, 'Example', 'https://example.org/feed')
+				returning id""", UUID.class, owner);
+		UUID snapshot = jdbc.queryForObject("""
+				insert into rss_snapshots (feed_id, captured_at, content_hash, content_size)
+				values (?, now(), decode(repeat('00', 32), 'hex'), 0) returning id""", UUID.class, feed);
+		UUID article = jdbc.queryForObject("""
+				insert into articles (owner_id, title, url, url_hash)
+				values (?, 'RSS entry', 'https://example.org/1', decode(repeat('00', 32), 'hex'))
+				returning id""", UUID.class, owner);
+		jdbc.update("insert into article_occurrences (article_id, snapshot_id, article_key) values (?, ?, '1')",
+				article, snapshot);
+		jdbc.update("""
+				insert into user_article_states (user_id, article_id, url_hash, sort_at)
+				values (?, ?, decode(repeat('00', 32), 'hex'), now())""", owner, article);
+		return article;
+	}
+
 	private static String letter(String messageId) {
 		return fixture("letter.eml").replace("<weekly-301@news.hada.io>", "<" + messageId + ">");
 	}
