@@ -24,20 +24,9 @@
 
 - name: Apply Compose stack and wait for healthy services
   ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - --file
-      - compose.yaml
-      - --env-file
-      - .env
-      - up
-      - --pull
-      - missing
-      - --detach
-      - --wait
-      - --wait-timeout
-      - "{{ joobjoob_wait_timeout }}"
+    argv: >-
+      {{ joobjoob_compose_command + ['up', '--pull', 'missing', '--detach',
+          '--wait', '--wait-timeout', joobjoob_wait_timeout | string] }}
     chdir: "{{ joobjoob_working_dir }}"
   register: _compose_result
   changed_when: >-
@@ -46,7 +35,7 @@
 
 - name: Resolve web and API containers
   ansible.builtin.command:
-    argv: [docker, compose, ps, --quiet, "{{ item.service }}"]
+    argv: "{{ joobjoob_compose_command + ['ps', '--quiet', item.service] }}"
     chdir: "{{ joobjoob_working_dir }}"
   loop:
     - { service: joobjoob-api, port: 8080, path: /v1/openapi.json }

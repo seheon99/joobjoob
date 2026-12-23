@@ -5,3 +5,16 @@ joobjoob_commit: ''
 joobjoob_api_digest: ''
 joobjoob_web_digest: ''
 joobjoob_wait_timeout: 300
+joobjoob_compose_command:
+  - docker
+  - compose
+  - --file
+  - compose.yaml
+  - --env-file
+  - .api.env
+  - --env-file
+  - .database.env
+  - --env-file
+  - .mail.env
+  - --env-file
+  - .env
