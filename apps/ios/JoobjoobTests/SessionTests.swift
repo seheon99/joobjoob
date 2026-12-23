@@ -231,30 +231,38 @@ struct SessionTests {
         #expect(app.session.openedLink == nil)
     }
 
-    @Test func anAccountUserListsAddsAndRemovesSignInMethods() async throws {
+    @Test func linkingAndUnlinkingChangeTheStoredSignInMethods() async throws {
         let app = SessionHarness(signedIn: Credential(token: "account-token", userID: accountID))
+        let email = #"{"id":"\#(guestID.uuidString)","provider":"email","email":"me@example.com"}"#
+        let google = #"{"id":"\#(articleID(3).uuidString)","provider":"google","name":"Seo"}"#
         app.server["GET /v1/me"] = me(accountID, linked: true)
         app.server["GET /v1/address"] = .status(404)
-        app.server["GET /v1/identities"] = .ok(
-            #"{"identities":[{"id":"\#(guestID.uuidString)","provider":"email","email":"me@example.com"}]}"#)
+        app.server["GET /v1/identities"] = .ok(#"{"identities":[\#(email)]}"#)
         app.server["POST /v1/identities/social/google"] = .status(204)
-        app.server["POST /v1/identities/email"] = .status(204)
         app.server["DELETE /v1/identities/\(guestID.uuidString)"] = .status(204)
         await app.session.start()
         await app.settle()
+        func stored() throws -> [SignInProvider] {
+            let context = try #require(app.user?.store.mainContext)
+            return try context.fetch(FetchDescriptor<SignInMethod>(sortBy: [SortDescriptor(\.position)])).map(\.provider)
+        }
+        #expect(try stored() == [.email])
 
-        let methods = try await app.session.signInMethods()
+        // The server doesn't answer a link with what it added.
+        app.server["GET /v1/identities"] = .ok(#"{"identities":[\#(email),\#(google)]}"#)
         try await app.session.link(.google, idToken: "id-token")
-        try await app.session.linkEmail(with: .code(email: "b@example.com", code: "123456"))
+        #expect(try stored() == [.email, .google])
+
         app.server["GET /v1/me"] = .ok(#"{"id":"\#(accountID.uuidString)","linked":true,"provider":"google"}"#)
         try await app.session.removeSignInMethod(guestID)
+        await app.user?.sync.foreground()
+        await app.settle()
 
-        #expect(methods == [SignInMethod(id: guestID, provider: "email", email: "me@example.com")])
-        #expect(app.server.count("POST /v1/identities/social/google") == 1)
-        #expect(app.server.count("POST /v1/identities/email") == 1)
-        // 내 정보 shows the change without another sync.
-        let stored = try app.user?.store.mainContext.fetch(FetchDescriptor<User>())
-        #expect(stored?.map(\.provider) == ["google"])
+        // 내 정보 shows the changes without another sync.
+        #expect(try stored() == [.google])
+        #expect(app.server.count("GET /v1/identities") == 2)
+        let user = try app.user?.store.mainContext.fetch(FetchDescriptor<User>())
+        #expect(user?.map(\.provider) == [.google])
     }
 
     @Test func aLinkRefusedForItsIDTokenKeepsTheSession() async throws {

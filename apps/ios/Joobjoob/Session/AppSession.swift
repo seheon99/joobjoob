@@ -152,26 +152,14 @@ final class AppSession {
         }
     }
 
-    /// An Account User's sign-in methods, oldest first.
-    func signInMethods() async throws -> [SignInMethod] {
-        guard case .signedIn(let user) = phase else { return [] }
-        do {
-            return try await user.sync.reads.identityList().ok.body.json.identities.compactMap { identity in
-                UUID(uuidString: identity.id).map {
-                    SignInMethod(id: $0, provider: identity.provider, email: identity.email, name: identity.name)
-                }
-            }
-        } catch {
-            throw SessionFailure(.listMethods, because: error)
-        }
-    }
-
     /// Adds a Google or Apple account, with an ID token made for `signInNonce()`'s nonce.
     func link(_ provider: SocialProvider, idToken: String) async throws {
         try await changingMethods(failure: .link) {
             _ = try await $0.identityAdd(
                 path: .init(provider: provider.rawValue), body: .json(.init(idToken: idToken))
             ).noContent
+        } stored: {
+            try await self.listedMethods($0)
         }
     }
 
@@ -179,6 +167,8 @@ final class AppSession {
     func linkEmail(with proof: EmailProof) async throws {
         try await changingMethods(failure: .link) {
             _ = try await $0.identityAddEmail(body: .json(.init(proof))).noContent
+        } stored: {
+            try await self.listedMethods($0)
         }
         openedLink = nil
     }
@@ -186,20 +176,37 @@ final class AppSession {
     func removeSignInMethod(_ id: UUID) async throws {
         try await changingMethods(failure: .unlink) {
             _ = try await $0.identityRemove(path: .init(id: id.uuidString)).noContent
+        } stored: { _ in
+            { context in
+                for method in try context.fetch(FetchDescriptor<SignInMethod>()) where method.id == id {
+                    context.delete(method)
+                }
+            }
         }
     }
 
-    private func changingMethods(failure: SessionFailure.Operation, _ request: (Client) async throws -> Void)
-        async throws
-    {
+    /// The server doesn't answer a link with the method it added, so they are asked for again.
+    private func listedMethods(_ client: Client) async throws -> ApplySnapshot {
+        try storingSignInMethods(try await client.identityList().ok.body.json.identities)
+    }
+
+    /// `stored` is the change to make to the store once `request` has succeeded. Failing that, or the read it takes,
+    /// the next launch's sync shows it.
+    private func changingMethods(
+        failure: SessionFailure.Operation, _ request: (Client) async throws -> Void,
+        stored: (Client) async throws -> ApplySnapshot
+    ) async throws {
         guard case .signedIn(let user) = phase else { throw SessionFailure(failure.message) }
         try await change(failure: failure) {
             try await signing(request)
-            // The stored User names a provider, which this may have changed. Failing that, the next launch's sync does.
+            if let edit = try? await stored(user.sync.reads) {
+                try? user.sync.update(.account, edit)
+            }
+            // The stored User names a provider, which this may have changed.
             if let me = try? await user.sync.reads.sessionMe().ok.body.json {
                 try? user.sync.update(.account) { context in
                     let stored = try context.fetch(FetchDescriptor<User>()).first
-                    stored?.provider = me.provider
+                    stored?.provider = me.provider.map(SignInProvider.init(server:))
                     stored?.name = me.name
                 }
             }

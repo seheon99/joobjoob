@@ -158,11 +158,14 @@ final class SnapshotLoader {
         let me = try await client.sessionMe().ok.body.json
         let id = try uuid(me.id)
         let address = me.linked ? try await personalAddress() : nil
+        let identities = me.linked ? try await client.identityList().ok.body.json.identities : []
+        let storeMethods = try storingSignInMethods(identities)
 
         return { context in
             try replace(User.self, in: context) {
-                [User(id: id, isLinked: me.linked, provider: me.provider, name: me.name)]
+                [User(id: id, isLinked: me.linked, provider: me.provider.map(SignInProvider.init(server:)), name: me.name)]
             }
+            try storeMethods(context)
             try replace(PersonalAddress.self, in: context) {
                 address.map {
                     [PersonalAddress(handle: $0.handle, address: $0.address, displayName: $0.displayName)]
@@ -177,6 +180,20 @@ final class SnapshotLoader {
             return try await client.personalAddressAddress().ok.body.json
         } catch where (cause(of: error) as? HTTPFailure)?.status == 404 {
             return nil
+        }
+    }
+}
+
+/// Puts `identities`, listed oldest first, in the place of the stored sign-in methods.
+func storingSignInMethods(_ identities: [Components.Schemas.Identity]) throws -> ApplySnapshot {
+    let methods = try identities.map { (try uuid($0.id), $0) }
+    return { context in
+        try replace(SignInMethod.self, in: context) {
+            methods.enumerated().map { position, method in
+                SignInMethod(
+                    id: method.0, provider: SignInProvider(server: method.1.provider), email: method.1.email,
+                    name: method.1.name, position: position)
+            }
         }
     }
 }

@@ -1,12 +1,12 @@
 import SwiftData
 import SwiftUI
 
-extension String {
-    fileprivate var providerName: String {
+extension SignInProvider {
+    fileprivate var label: String {
         switch self {
-        case "google": "Google"
-        case "apple": "Apple"
-        default: String(localized: "이메일")
+        case .google: "Google"
+        case .apple: "Apple"
+        case .email: String(localized: "이메일")
         }
     }
 }
@@ -37,8 +37,7 @@ private struct AccountList: View {
 
     @Query private var users: [User]
     @Query private var addresses: [PersonalAddress]
-    @State private var methods: [SignInMethod]?
-    @State private var methodsFailure: String?
+    @Query(sort: \SignInMethod.position) private var methods: [SignInMethod]
     @State private var sheet: SheetKind?
     @State private var isRenaming = false
     @State private var displayName = ""
@@ -95,17 +94,12 @@ private struct AccountList: View {
             }
         }
         .scrollContentBackground(.hidden)
-        // Again after anything that changed the stored User, and once the server is back.
-        .task(id: "\(isLinked) \(sync.revision) \(sync.outage == nil)") {
-            await loadMethods()
-        }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .signIn:
                 SignInSheet(session: session)
             case .addMethod:
-                SignInSheet(session: session, purpose: .link(linked: Set((methods ?? []).map(\.provider))))
-                    .onDisappear { Task { await loadMethods() } }
+                SignInSheet(session: session, purpose: .link(linked: Set(methods.map(\.provider))))
             case .address:
                 AddressSheet(sync: sync)
             }
@@ -132,11 +126,10 @@ private struct AccountList: View {
             Button("해제", role: .destructive) {
                 run {
                     try await session.removeSignInMethod(method.id)
-                    await loadMethods()
                 }
             }
         } message: { method in
-            Text("\(method.email ?? method.provider.providerName) 로그인을 해제할까요?")
+            Text("\(method.email ?? method.provider.label) 로그인을 해제할까요?")
         }
         .alert(isLinked ? "계정 삭제" : "내 데이터 삭제", isPresented: $isWithdrawing) {
             Button("취소", role: .cancel) {}
@@ -170,7 +163,7 @@ private struct AccountList: View {
                     Text(verbatim: me.name ?? String(localized: "내 계정"))
                         .textStyle(.uiHeading)
                     if let provider = me.provider {
-                        Text(provider == "email" ? "이메일로 로그인함" : "\(provider.providerName) 계정으로 로그인함")
+                        Text(provider == .email ? "이메일로 로그인함" : "\(provider.label) 계정으로 로그인함")
                             .textStyle(.uiSmall)
                             .foregroundStyle(Color.inkSecondary)
                     }
@@ -222,38 +215,21 @@ private struct AccountList: View {
 
     private var methodsSection: some View {
         Section("로그인 방법") {
-            ForEach(methods ?? []) { method in
+            ForEach(methods) { method in
                 HStack {
-                    Text(verbatim: method.email ?? String(localized: "\(method.provider.providerName) 계정"))
+                    Text(verbatim: method.email ?? String(localized: "\(method.provider.label) 계정"))
                         .textStyle(.uiBody)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if (methods?.count ?? 0) > 1 {
+                    if methods.count > 1 {
                         Button("해제") { removing = method }
                             .buttonStyle(RowButtonStyle())
                             .disabled(isDisabled)
                     }
                 }
             }
-            if let methodsFailure {
-                Text(methodsFailure)
-                    .textStyle(.uiSmall)
-                    .foregroundStyle(Color.negative)
-            }
-            if methods != nil {
-                Button("로그인 방법 추가") { sheet = .addMethod }
-                    .textStyle(.uiLabel)
-                    .disabled(isDisabled)
-            }
-        }
-    }
-
-    private func loadMethods() async {
-        guard isLinked else { return }
-        do {
-            methods = try await session.signInMethods()
-            methodsFailure = nil
-        } catch {
-            methodsFailure = error.localizedDescription
+            Button("로그인 방법 추가") { sheet = .addMethod }
+                .textStyle(.uiLabel)
+                .disabled(isDisabled)
         }
     }
 

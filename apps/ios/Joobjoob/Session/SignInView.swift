@@ -8,7 +8,7 @@ struct SignInView: View {
     enum Purpose {
         case signIn
         /// Adds a method to the Account User's account. Providers already linked are left out.
-        case link(linked: Set<String>)
+        case link(linked: Set<SignInProvider>)
     }
 
     let session: AppSession
@@ -22,7 +22,7 @@ struct SignInView: View {
     @State private var isBusy = false
     @State private var failure: String?
 
-    private var linked: Set<String>? {
+    private var linked: Set<SignInProvider>? {
         if case .link(let linked) = purpose { linked } else { nil }
     }
 
@@ -38,7 +38,7 @@ struct SignInView: View {
                 Text(isLinking ? "로그인 방법 추가" : "줍줍")
                     .textStyle(.uiTitle)
                     .padding(.vertical, Spacing.space(6))
-                if linked?.contains("apple") != true {
+                if linked?.contains(.apple) != true {
                     AppleSignInButton(style: colorScheme == .dark ? .white : .black) {
                         signIn(with: .apple)
                     }
@@ -46,7 +46,7 @@ struct SignInView: View {
                     .id(colorScheme)
                     .frame(height: Spacing.control)
                 }
-                if configuration.googleClientID != nil, linked?.contains("google") != true {
+                if configuration.googleClientID != nil, linked?.contains(.google) != true {
                     googleButton
                 }
                 if let failure {

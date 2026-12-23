@@ -52,6 +52,9 @@ struct SyncDatasetTests {
             {"id":"\(articleID(6).uuidString)","linked":true,"provider":"google","name":"Seo"}
             """)
         app.server["GET /v1/address"] = .ok(#"{"address":"abc.xy@j.test","handle":"abc.xy"}"#)
+        app.server["GET /v1/identities"] = .ok("""
+            {"identities":[{"id":"\(articleID(5).uuidString)","provider":"google","name":"Seo"}]}
+            """)
 
         await app.launch()
 
@@ -68,7 +71,8 @@ struct SyncDatasetTests {
         #expect(try app.all(CatalogFeed.self).count == 1)
         let user = try #require(try app.all(User.self).first)
         #expect(user.isLinked)
-        #expect(user.provider == "google")
+        #expect(user.provider == .google)
+        #expect(try app.all(SignInMethod.self).map(\.name) == ["Seo"])
         #expect(try app.all(PersonalAddress.self).map(\.handle) == ["abc.xy"])
         #expect(Set(try app.all(SyncRecord.self).map(\.dataset)) == ["library", "subscriptions", "catalogs", "account"])
         #expect(try app.all(SyncRecord.self).allSatisfy { $0.syncedAt == app.clock.now })
@@ -81,6 +85,7 @@ struct SyncDatasetTests {
 
         #expect(try app.all(User.self).map(\.isLinked) == [false])
         #expect(app.server.count("GET /v1/address") == 0)
+        #expect(app.server.count("GET /v1/identities") == 0)
     }
 
     @Test func aDatasetIsSyncedOncePerProcess() async throws {

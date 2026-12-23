@@ -17,20 +17,11 @@ struct SignInLinkPreview: Equatable {
     var isForLinking: Bool
 }
 
-/// One way into an Account User's account.
-struct SignInMethod: Identifiable, Equatable {
-    var id: UUID
-    /// `google`, `apple` or `email`.
-    var provider: String
-    var email: String?
-    var name: String?
-}
-
 /// Why something the user asked of `AppSession` didn't happen, worded for them.
 struct SessionFailure: LocalizedError, Equatable {
     /// What was being done, for when the API says nothing better.
     enum Operation {
-        case signIn, signOut, withdraw, sendMail, preview, link, listMethods, unlink
+        case signIn, signOut, withdraw, sendMail, preview, link, unlink
 
         var message: String {
             switch self {
@@ -40,7 +31,6 @@ struct SessionFailure: LocalizedError, Equatable {
             case .sendMail: String(localized: "로그인 메일을 보내지 못했어요.")
             case .preview: String(localized: "로그인 링크를 확인하지 못했어요.")
             case .link: String(localized: "연결하지 못했어요.")
-            case .listMethods: String(localized: "로그인 방법을 불러오지 못했어요.")
             case .unlink: String(localized: "해제하지 못했어요.")
             }
         }
@@ -67,7 +57,7 @@ struct SessionFailure: LocalizedError, Equatable {
             case .signIn where answer?.status == 409:
                 String(localized: "이미 로그인되어 있어요. 로그아웃한 뒤 다시 시도해 주세요.")
             case .signIn where answer?.status == 400 || answer?.status == 410: answer?.detail
-            case .signIn, .signOut, .withdraw, .listMethods: nil
+            case .signIn, .signOut, .withdraw: nil
             }
         self.init(detail ?? operation.message)
     }
