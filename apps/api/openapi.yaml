@@ -664,6 +664,9 @@ components:
           type: string
         handle:
           type: string
+      required:
+      - address
+      - handle
     CatalogFeed:
       type: object
       properties:
@@ -673,6 +676,9 @@ components:
           type: string
         url:
           type: string
+      required:
+      - title
+      - url
     Entry:
       type: object
       properties:
@@ -698,6 +704,11 @@ components:
           - NEEDS_ACTION
           - STALE
           - UNSUBSCRIBED
+      required:
+      - description
+      - id
+      - name
+      - signupUrl
     Feed:
       type: object
       properties:
@@ -705,6 +716,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FeedArticle"
+      required:
+      - articles
     FeedArticle:
       type: object
       properties:
@@ -726,6 +739,12 @@ components:
           type: string
         url:
           type: string
+      required:
+      - ad
+      - id
+      - source
+      - title
+      - url
     IssueRequest:
       type: object
       properties:
@@ -757,6 +776,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LibraryArticle"
+      required:
+      - discarded
+      - picked
+      - read
     LibraryArticle:
       type: object
       properties:
@@ -781,6 +804,13 @@ components:
           type: string
         url:
           type: string
+      required:
+      - ad
+      - decidedAt
+      - id
+      - source
+      - title
+      - url
     ListedMail:
       type: object
       properties:
@@ -794,6 +824,10 @@ components:
           format: date-time
         subject:
           type: string
+      required:
+      - from
+      - id
+      - receivedAt
     MailList:
       type: object
       properties:
@@ -801,6 +835,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ListedMail"
+      required:
+      - mails
     Me:
       type: object
       properties:
@@ -813,6 +849,9 @@ components:
           type: string
         provider:
           type: string
+      required:
+      - id
+      - linked
     NewRequest:
       type: object
       properties:
@@ -825,6 +864,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Entry"
+      required:
+      - newsletters
     NewsletterRequestEntry:
       allOf:
       - $ref: "#/components/schemas/SubscriptionListEntry"
@@ -847,6 +888,10 @@ components:
             - REQUESTED
             - ADDED
             - DECLINED
+      required:
+      - id
+      - nameOrUrl
+      - status
     NewsletterSubscriptionEntry:
       allOf:
       - $ref: "#/components/schemas/SubscriptionListEntry"
@@ -881,6 +926,11 @@ components:
             - UNSUBSCRIBED
           unsubscribeUrl:
             type: string
+      required:
+      - actions
+      - name
+      - newsletterId
+      - state
     Options:
       type: object
       properties:
@@ -890,6 +940,8 @@ components:
             type: string
         displayName:
           type: string
+      required:
+      - backs
     Preview:
       type: object
       properties:
@@ -902,6 +954,11 @@ components:
           type: string
         url:
           type: string
+      required:
+      - availableArticleCount
+      - subscribed
+      - title
+      - url
     PreviewRequest:
       type: object
       properties:
@@ -941,6 +998,10 @@ components:
           type: string
         text:
           type: string
+      required:
+      - from
+      - id
+      - receivedAt
     RenameRequest:
       type: object
       properties:
@@ -953,6 +1014,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CatalogFeed"
+      required:
+      - feeds
     RssSubscribeRequest:
       type: object
       properties:
@@ -976,6 +1039,10 @@ components:
           type: string
         url:
           type: string
+      required:
+      - id
+      - title
+      - url
     RssSubscriptions:
       type: object
       properties:
@@ -983,11 +1050,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RssSubscription"
+      required:
+      - subscriptions
     SignInNonce:
       type: object
       properties:
         nonce:
           type: string
+      required:
+      - nonce
     SignInRequest:
       type: object
       properties:
@@ -1003,6 +1074,9 @@ components:
         url:
           type: string
           format: uri
+      required:
+      - address
+      - url
     Source:
       type: object
       properties:
@@ -1013,6 +1087,8 @@ components:
           type: string
         title:
           type: string
+      required:
+      - kind
     StateWrite:
       type: object
       properties:
@@ -1037,6 +1113,10 @@ components:
           - RECEIVED
           - PICKED
           - DISCARDED
+      required:
+      - articleId
+      - changedAt
+      - state
     SubscribeRequest:
       type: object
       properties:
@@ -1045,19 +1125,33 @@ components:
     SubscribedFeed:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
         title:
           type: string
         url:
           type: string
+      required:
+      - id
+      - title
+      - url
     SubscriptionList:
       type: object
       properties:
         subscriptions:
           type: array
           items:
+            discriminator:
+              mapping:
+                NEWSLETTER: "#/components/schemas/NewsletterSubscriptionEntry"
+                REQUEST: "#/components/schemas/NewsletterRequestEntry"
+              propertyName: kind
             oneOf:
             - $ref: "#/components/schemas/NewsletterRequestEntry"
             - $ref: "#/components/schemas/NewsletterSubscriptionEntry"
+      required:
+      - subscriptions
     SubscriptionListEntry:
       discriminator:
         propertyName: kind
@@ -1071,6 +1165,8 @@ components:
       properties:
         token:
           type: string
+      required:
+      - token
   securitySchemes:
     bearer:
       scheme: bearer

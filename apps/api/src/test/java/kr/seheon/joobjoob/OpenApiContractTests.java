@@ -147,6 +147,31 @@ class OpenApiContractTests {
 	}
 
 	@Test
+	void theSubscriptionListNamesEachItemByKind() {
+		JsonNode items = contract().path("components").path("schemas").path("SubscriptionList").path("properties")
+			.path("subscriptions").path("items");
+
+		assertThat(items.path("discriminator").path("propertyName").asString("")).isEqualTo("kind");
+		assertThat(items.path("discriminator").path("mapping").path("NEWSLETTER").asString(""))
+			.isEqualTo("#/components/schemas/NewsletterSubscriptionEntry");
+		assertThat(items.path("discriminator").path("mapping").path("REQUEST").asString(""))
+			.isEqualTo("#/components/schemas/NewsletterRequestEntry");
+	}
+
+	@Test
+	void responsesRequireTheFieldsTheyAlwaysCarry() {
+		assertThat(required("FeedArticle")).contains("id", "title", "url", "ad", "source")
+			.doesNotContain("summary", "imageUrl", "publishedAt");
+		assertThat(required("LibraryArticle")).contains("id", "title", "url", "ad", "source", "decidedAt");
+		assertThat(required("Me")).contains("id", "linked").doesNotContain("provider", "name");
+		assertThat(required("Entry")).contains("id", "name", "description", "signupUrl").doesNotContain("state");
+		assertThat(required("SubscribedFeed")).contains("id", "url", "title");
+		assertThat(required("NewsletterSubscriptionEntry")).contains("newsletterId", "name", "state", "actions");
+		assertThat(required("NewsletterRequestEntry")).contains("id", "nameOrUrl", "status");
+		assertThat(required("Address")).contains("address", "handle").doesNotContain("displayName");
+	}
+
+	@Test
 	void theContractCoversOnlyThePublicApi() throws Exception {
 		String contract = Files.readString(CONTRACT);
 
@@ -161,6 +186,16 @@ class OpenApiContractTests {
 
 	private static JsonNode contract() {
 		return new YAMLMapper().readTree(CONTRACT.toFile());
+	}
+
+	/** Every property a schema requires, including those of the schemas it composes. */
+	private static List<String> required(String name) {
+		JsonNode schema = contract().path("components").path("schemas").path(name);
+		List<String> required = new ArrayList<>();
+		schema.path("required").forEach(property -> required.add(property.asString()));
+		schema.path("allOf").forEach(part -> part.path("required")
+			.forEach(property -> required.add(property.asString())));
+		return required;
 	}
 
 	private static JsonNode resolve(JsonNode contract, JsonNode schema) {

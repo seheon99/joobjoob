@@ -12,6 +12,7 @@ import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.trueCondition;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -30,10 +31,12 @@ import org.jooq.Table;
 final class ArticleRows {
 
 	/** Where an article came from: kind is {@code rss} or {@code newsletter}. */
+	@Schema(requiredProperties = { "kind" })
 	record Source(String kind, String title, @JsonInclude(JsonInclude.Include.NON_NULL) UUID feedId) {
 	}
 
 	/** {@code ad} marks an Ad, shown with the 광고 label. */
+	@Schema(requiredProperties = { "id", "title", "url", "ad", "source" })
 	record FeedArticle(UUID id, String title, String summary, String url, String imageUrl, Instant publishedAt,
 			boolean ad, Source source) {
 	}

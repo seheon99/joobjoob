@@ -2,6 +2,7 @@ package kr.seheon.joobjoob.newsletter.internal;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,10 +38,12 @@ class NewsletterController {
 	 * A catalog newsletter with the caller's subscription state (null when never subscribed). {@code signup} holds
 	 * the details for signing up by hand while the subscription needs action.
 	 */
+	@Schema(requiredProperties = { "id", "name", "description", "signupUrl" })
 	record Entry(String id, String name, String description, URI signupUrl, State state, String lastError,
 			Signup signup) {
 	}
 
+	@Schema(requiredProperties = { "url", "address" })
 	record Signup(URI url, String address, String displayName) {
 	}
 
@@ -54,6 +57,7 @@ class NewsletterController {
 
 	/** A newsletter subscription; {@code actions} are what the user can do with it now. */
 	@JsonTypeName("NEWSLETTER")
+	@Schema(requiredProperties = { "newsletterId", "name", "state", "actions" })
 	record NewsletterSubscriptionEntry(String newsletterId, String name, State state, String lastError,
 			Instant latestLetterAt, String unsubscribeUrl, List<Action> actions, Signup signup)
 			implements SubscriptionListEntry {
@@ -64,6 +68,7 @@ class NewsletterController {
 	 * {@code reason} is the operator's optional note on DECLINED.
 	 */
 	@JsonTypeName("REQUEST")
+	@Schema(requiredProperties = { "id", "nameOrUrl", "status" })
 	record NewsletterRequestEntry(UUID id, String nameOrUrl, Requests.Status status, String newsletterId, String name,
 			String reason) implements SubscriptionListEntry {
 	}
@@ -205,10 +210,12 @@ class NewsletterController {
 				? new Signup(source.signupUrl(), address.address(), address.displayName()) : null;
 	}
 
+	@Schema(requiredProperties = { "newsletters" })
 	record NewsletterCatalog(List<Entry> newsletters) {
 	}
 
 	/** The subscription list: catalog newsletter subscriptions, then newsletter requests. */
+	@Schema(requiredProperties = { "subscriptions" })
 	record SubscriptionList(List<SubscriptionListEntry> subscriptions) {
 	}
 }

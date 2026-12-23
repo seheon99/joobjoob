@@ -3,6 +3,7 @@ package kr.seheon.joobjoob.mail.internal;
 import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
 import static kr.seheon.joobjoob.db.Tables.USERS;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -142,9 +143,11 @@ class PersonalAddresses {
 		return new Address(handle, handle + "@" + stalwart.domain(), displayName);
 	}
 
+	@Schema(requiredProperties = { "handle", "address" })
 	record Address(String handle, String address, String displayName) {
 	}
 
+	@Schema(requiredProperties = { "backs" })
 	record Options(List<String> backs, String displayName) {
 	}
 

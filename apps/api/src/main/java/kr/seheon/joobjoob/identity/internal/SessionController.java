@@ -1,5 +1,6 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Optional;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
@@ -102,13 +103,16 @@ class SessionController {
 	}
 
 	/** A bearer token for the API: a Guest User's, or an Account User's after sign-in. */
+	@Schema(requiredProperties = { "token" })
 	record Token(String token) {
 	}
 
+	@Schema(requiredProperties = { "nonce" })
 	record SignInNonce(String nonce) {
 	}
 
 	/** {@code provider} and {@code name} are null for a Guest User; Apple gives no name. */
+	@Schema(requiredProperties = { "id", "linked" })
 	record Me(UUID id, boolean linked, String provider, String name) {
 	}
 }

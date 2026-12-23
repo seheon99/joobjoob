@@ -35,13 +35,16 @@ class RssSubscriptionController {
 	record PreviewRequest(String url) {
 	}
 
+	@Schema(requiredProperties = { "url", "title" })
 	record CatalogFeed(String url, String title, String description) {
 	}
 
+	@Schema(requiredProperties = { "url", "title", "availableArticleCount", "subscribed" })
 	record Preview(String url, String title, int availableArticleCount, boolean subscribed) {
 	}
 
 	/** One of the caller's RSS subscriptions; {@code id} is the feed's. */
+	@Schema(requiredProperties = { "id", "url", "title" })
 	record RssSubscription(UUID id, String url, String title) {
 	}
 
@@ -135,7 +138,7 @@ class RssSubscriptionController {
 		}
 		var fetched = snapshots.fetch(url);
 		FeedParser.ParsedFeed parsed = fetched.parsed();
-		transaction.executeWithoutResult(status -> {
+		UUID subscription = transaction.execute(status -> {
 			UUID feed = findFeed(user, url, true).orElseGet(() -> db.insertInto(RSS_FEEDS, RSS_FEEDS.OWNER_ID,
 					RSS_FEEDS.TITLE, RSS_FEEDS.SITE_URL, RSS_FEEDS.FEED_URL)
 				.values(user, parsed.title(), parsed.siteUrl(), url)
@@ -162,12 +165,13 @@ class RssSubscriptionController {
 				throw new ResponseStatusException(HttpStatus.CONFLICT, "피드가 변경됐어요. 가져올 소식을 다시 선택해 주세요.");
 			}
 			if (activated == 0) {
-				return;
+				return feed;
 			}
 			UUID snapshot = snapshots.ingest(feed, fetched);
 			articles.deliverRssEntries(user, snapshot, imported.stream().map(NewArticle::key).toList());
+			return feed;
 		});
-		return new SubscribedFeed(url, parsed.title());
+		return new SubscribedFeed(subscription, url, parsed.title());
 	}
 
 	private Optional<UUID> findFeed(UUID user, String url, boolean lock) {
@@ -193,13 +197,16 @@ class RssSubscriptionController {
 		return FeedUrls.normalize(url.strip());
 	}
 
+	@Schema(requiredProperties = { "subscriptions" })
 	record RssSubscriptions(List<RssSubscription> subscriptions) {
 	}
 
+	@Schema(requiredProperties = { "feeds" })
 	record RssCatalog(List<CatalogFeed> feeds) {
 	}
 
-	record SubscribedFeed(String url, String title) {
+	@Schema(requiredProperties = { "id", "url", "title" })
+	record SubscribedFeed(UUID id, String url, String title) {
 	}
 
 	/** The body of {@code POST /v1/rss-subscriptions}, for the contract only. */
