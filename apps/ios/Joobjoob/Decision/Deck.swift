@@ -15,6 +15,7 @@ final class Deck {
     private struct Step: Equatable {
         let id = UUID()
         let article: FeedArticle
+        let decision: Decision
     }
 
     /// The server's Feed, never changed after it arrives: it isn't fetched again.
@@ -26,8 +27,12 @@ final class Deck {
     private(set) var saveFailures = 0
 
     @ObservationIgnored private let sync: SyncCoordinator
-    /// Each article's latest write, which its next one waits for. False when it failed.
-    @ObservationIgnored private var writes: [UUID: Task<Bool, Never>] = [:]
+    /// Each article's latest write, which its next one waits for.
+    @ObservationIgnored private var writes: [UUID: Task<Void, Never>] = [:]
+    /// Counts each article's writes, to tell whether one is still the latest.
+    @ObservationIgnored private var writeCounts: [UUID: Int] = [:]
+    /// The Decision the server holds about each article; none while it is Received.
+    @ObservationIgnored private var held: [UUID: Step] = [:]
     @ObservationIgnored private var letterReads: [Task<Void, Never>] = []
 
     init(sync: SyncCoordinator) {
@@ -64,14 +69,10 @@ final class Deck {
     @discardableResult
     func decide(_ decision: Decision, about id: UUID) -> Bool {
         guard canDecide, let article = feed?.first, article.id == id else { return false }
-        let step = Step(article: article)
+        let step = Step(article: article, decision: decision)
         decided[id] = step
         history.append(step)
-        write(decision == .pick ? .picked : .discarded, about: article) {
-            // Only this Decision goes; a later one about the same article stays.
-            if self.decided[id] == step { self.decided[id] = nil }
-            self.history.removeAll { $0 == step }
-        }
+        write(step, about: article)
         return true
     }
 
@@ -80,53 +81,72 @@ final class Deck {
     @discardableResult
     func undo() -> Bool {
         guard canUndo, let step = history.popLast() else { return false }
-        let id = step.article.id
-        decided[id] = nil
-        write(.received, about: step.article) {
-            // Unless the article was decided again meanwhile, it goes back to being decided.
-            guard self.decided[id] == nil else { return }
-            self.decided[id] = step
-            self.history.append(step)
-        }
+        decided[step.article.id] = nil
+        write(nil, about: step.article)
         return true
     }
 
     /// Returns once no write, nor the letter read that follows one, is under way.
     func settled() async {
         for write in writes.values {
-            _ = await write.value
+            await write.value
         }
         for read in letterReads {
             await read.value
         }
     }
 
-    /// Sends the state once the article's previous write has been answered; it is dropped if that one failed, since
-    /// the server never changed.
-    private func write(
-        _ state: Components.Schemas.StateWrite.StatePayload, about article: FeedArticle,
-        failed takeBack: @escaping () -> Void
-    ) {
-        let previous = writes[article.id]
-        writes[article.id] = Task {
-            // A dropped write didn't fail: the one after it is sent.
-            guard await previous?.value ?? true else { return true }
-            do {
-                let written = try await sync.writes.articleStateWrite(
-                    path: .init(id: article.id.uuidString), body: .json(.init(state: state))
-                ).ok.body.json
-                store(article, state, changedAt: written.changedAt)
-                if state != .received, article.sourceKind == "newsletter" {
-                    // Beside the write chain, so that an Undo doesn't wait for it.
-                    letterReads.append(Task { await readLetter(of: article.id) })
-                }
-                return true
-            } catch {
-                takeBack()
-                saveFailures += 1
-                return false
+    /// Writes a Decision, or for nil an Undo, once the article's previous write has been answered. Nothing is sent
+    /// when the server already holds that state, as after a failed Pick that was undone. A Decision made over one
+    /// the server still holds, because its Undo failed, is taken back rather than sent.
+    private func write(_ step: Step?, about article: FeedArticle) {
+        let id = article.id
+        let previous = writes[id]
+        let number = writeCounts[id, default: 0] + 1
+        writeCounts[id] = number
+        writes[id] = Task {
+            await previous?.value
+            let holds = held[id]
+            if step?.decision == holds?.decision {
+                held[id] = step
+            } else if step != nil, holds != nil {
+                takeBack(step, number, about: id)
+            } else {
+                await send(step, number, about: article)
             }
         }
+    }
+
+    private func send(_ step: Step?, _ number: Int, about article: FeedArticle) async {
+        let state: Components.Schemas.StateWrite.StatePayload =
+            switch step?.decision {
+            case .pick: .picked
+            case .discard: .discarded
+            case nil: .received
+            }
+        do {
+            let written = try await sync.writes.articleStateWrite(
+                path: .init(id: article.id.uuidString), body: .json(.init(state: state))
+            ).ok.body.json
+            held[article.id] = step
+            store(article, state, changedAt: written.changedAt)
+            if state != .received, article.sourceKind == "newsletter" {
+                // Beside the write chain, so that an Undo doesn't wait for it.
+                letterReads.append(Task { await readLetter(of: article.id) })
+            }
+        } catch {
+            saveFailures += 1
+            takeBack(step, number, about: article.id)
+        }
+    }
+
+    /// Puts the screen back to what the server holds, unless the user has done something else with the article
+    /// since: then the write for that settles it.
+    private func takeBack(_ step: Step?, _ number: Int, about id: UUID) {
+        if let step { history.removeAll { $0 == step } }
+        guard writeCounts[id] == number else { return }
+        decided[id] = held[id]
+        if let holds = held[id], !history.contains(holds) { history.append(holds) }
     }
 
     /// Makes the stored Library match what the server has just accepted. A Received article isn't in it.

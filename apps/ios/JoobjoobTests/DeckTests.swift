@@ -153,6 +153,57 @@ struct DeckTests {
         #expect(app.deck.canUndo)
     }
 
+    @Test func aDiscardWaitingOnAnUndoThatFailsIsTakenBackToThePickTheServerHolds() async throws {
+        let app = try await DeckHarness()
+        app.deck.decide(.pick, about: articleID(1))
+        await app.deck.settled()
+        let writes = app.holdWrites()
+
+        app.deck.undo()
+        app.deck.decide(.discard, about: articleID(1))
+        await writes.arrivals(1)
+        writes.drop()
+        await app.deck.settled()
+
+        // The server still holds the Pick, and so do the screen and the 보관함. The user is told.
+        #expect(app.states(of: 1) == ["PICKED", "RECEIVED"])
+        #expect(app.ids == [2, 3])
+        #expect(try app.library().map(\.isDiscarded) == [false])
+        #expect(app.deck.saveFailures == 1)
+
+        // What can be undone is that Pick, once the outage the lost connection started is over.
+        app.server.before = { _ in }
+        await app.foreground()
+        app.server[stateRoute(1)] = stored(1, "RECEIVED")
+        app.deck.undo()
+        await app.deck.settled()
+        #expect(app.states(of: 1) == ["PICKED", "RECEIVED", "RECEIVED"])
+        #expect(app.ids == [1, 2, 3])
+        #expect(!app.deck.canUndo)
+    }
+
+    @Test func anUndoAfterThatDiscardStillGoesThrough() async throws {
+        let app = try await DeckHarness()
+        app.deck.decide(.pick, about: articleID(1))
+        await app.deck.settled()
+        app.server.replies[stateRoute(1)] = [stored(1, "RECEIVED")]
+        let writes = app.holdWrites()
+
+        app.deck.undo()
+        app.deck.decide(.discard, about: articleID(1))
+        app.deck.undo()
+        await writes.arrivals(1)
+        writes.drop()
+        await writes.arrivals(1)
+        writes.answer()
+        await app.deck.settled()
+
+        #expect(app.states(of: 1) == ["PICKED", "RECEIVED", "RECEIVED"])
+        #expect(app.ids == [1, 2, 3])
+        #expect(try app.library().isEmpty)
+        #expect(!app.deck.canUndo)
+    }
+
     @Test func aFailedUndoTakesTheArticleOutAgainAndCanBeRunAgain() async throws {
         let app = try await DeckHarness()
         app.server.replies[stateRoute(1)] = [stored(1, "PICKED"), .status(500), stored(1, "RECEIVED")]
