@@ -66,6 +66,8 @@ services:
     restart: unless-stopped
     environment:
       STALWART_RECOVERY_ADMIN:
+      STALWART_RECOVERY_MODE:
+      STALWART_PUBLIC_URL:
     configs:
     - source: stalwart-config
       target: /etc/stalwart/config.json
