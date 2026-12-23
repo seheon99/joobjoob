@@ -26,6 +26,8 @@ final class FakeServer: ClientTransport {
     var before: (String) async throws -> Void = { _ in }
     private(set) var requests: [String] = []
     private(set) var tokens: Set<String> = []
+    /// What each request with a body sent, by route.
+    private(set) var bodies: [String: [String]] = [:]
 
     subscript(route: String) -> Reply {
         get { replies[route]![0] }
@@ -40,6 +42,9 @@ final class FakeServer: ClientTransport {
         let route = "\(request.method.rawValue) \(request.path ?? "")"
         requests.append(route)
         tokens.insert(request.headerFields[.authorization] ?? "")
+        if let body {
+            bodies[route, default: []].append(try await String(collecting: body, upTo: 10_000))
+        }
         try await before(route)
         guard var queue = replies[route] else { throw URLError(.unsupportedURL) }
         let reply = queue.count > 1 ? queue.removeFirst() : queue[0]

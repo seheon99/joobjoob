@@ -28,6 +28,8 @@ final class SyncCoordinator {
     /// Set by a 429 asking for more than a minute: until then no trigger syncs, the manual one included. It stays set,
     /// in the past, until a trigger after it.
     private(set) var blockedUntil: Date?
+    /// Counts the changes to the store, for what reads it outside a `@Query`.
+    private(set) var revision = 0
     private var isOnline = true
     private var isServerUnreachable = false
     private var synced: Set<SyncDataset> = []
@@ -41,7 +43,7 @@ final class SyncCoordinator {
 
     // Set in `init`, after what they report to.
     @ObservationIgnored private var clients: (writes: Client, reads: Client)!
-    @ObservationIgnored private let store: ModelContainer
+    @ObservationIgnored let store: ModelContainer
     @ObservationIgnored private let pathMonitor: any PathMonitor
     @ObservationIgnored private let clock: any SyncClock
     @ObservationIgnored private let jitter: () -> Double
@@ -125,8 +127,9 @@ final class SyncCoordinator {
     }
 
     /// Writes to the store what the server has just accepted, so that nothing is refetched. `edit` may run a second
-    /// time, over a sync that was under way, so it makes its models itself.
+    /// time, over a sync that was under way, so it makes its models itself. Does nothing once stopped.
     func update(_ dataset: SyncDataset, _ edit: @escaping ApplySnapshot) throws {
+        guard !isStopped else { return }
         if flights[dataset] != nil { edits[dataset, default: []].append(edit) }
         try save(edit)
     }
@@ -239,6 +242,7 @@ final class SyncCoordinator {
         let context = store.mainContext
         do {
             try context.transaction { try write(context) }
+            revision += 1
         } catch {
             context.rollback()
             throw error
