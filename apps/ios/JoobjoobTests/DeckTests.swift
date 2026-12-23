@@ -73,6 +73,10 @@ struct DeckTests {
             await writes.arrivals(number)
         }
         writes.drop(1)
+        // Handled before the others are answered, so that their answers end the outage it starts.
+        while app.deck.saveFailures == 0 {
+            await Task.yield()
+        }
         writes.answer(1)
         writes.answer(0)
         await app.deck.settled()
@@ -246,6 +250,18 @@ struct DeckTests {
         #expect(try app.library().map(\.letterHTML) == ["<p>Hello</p>", nil])
         #expect(try app.library().map(\.letterText) == ["Hello", nil])
         #expect(app.server.count(letterRoute(2)) == 0)
+    }
+
+    @Test func aDiscardedNewsletterArticleGetsItsLetter() async throws {
+        let app = try await DeckHarness([feedArticle(1, kind: "newsletter")])
+        app.server[stateRoute(1)] = stored(1, "DISCARDED")
+        app.server[letterRoute(1)] = .ok(#"{"html":"<p>Hello</p>","text":"Hello"}"#)
+
+        app.deck.decide(.discard, about: articleID(1))
+        await app.deck.settled()
+
+        #expect(try app.library().map(\.letterHTML) == ["<p>Hello</p>"])
+        #expect(try app.library().map(\.letterText) == ["Hello"])
     }
 
     @Test(arguments: [Reply.status(404), Reply.status(500)])

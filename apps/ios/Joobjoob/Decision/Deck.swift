@@ -116,7 +116,7 @@ final class Deck {
                     path: .init(id: article.id.uuidString), body: .json(.init(state: state))
                 ).ok.body.json
                 store(article, state, changedAt: written.changedAt)
-                if state == .picked, article.sourceKind == "newsletter" {
+                if state != .received, article.sourceKind == "newsletter" {
                     // Beside the write chain, so that an Undo doesn't wait for it.
                     letterReads.append(Task { await readLetter(of: article.id) })
                 }
@@ -147,7 +147,8 @@ final class Deck {
         }
     }
 
-    /// Keeps a picked article's letter for reading offline. When this fails, the next process's Library sync gets it.
+    /// Keeps the letter of an article in the 보관함 for reading offline. When this fails, the next process's
+    /// Library sync gets it.
     private func readLetter(of id: UUID) async {
         guard let letter = try? await sync.reads.letterRead(path: .init(id: id.uuidString)).ok.body.json else { return }
         try? sync.update(.library) { context in
