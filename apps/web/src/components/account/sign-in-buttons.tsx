@@ -5,6 +5,7 @@ import { AppleMark } from "@/components/account/apple-mark";
 import { GoogleMark } from "@/components/account/google-mark";
 import { requestGoogleIdToken } from "@/lib/account/request-google-id-token";
 import { switchAccount } from "@/lib/account/switch-account";
+import { addSocialIdentity } from "@/lib/api/add-social-identity";
 import { getSignInNonce } from "@/lib/api/get-sign-in-nonce";
 import { signIn } from "@/lib/api/sign-in";
 
@@ -34,13 +35,24 @@ declare global {
  */
 export function SignInButtons({
   onSignedIn,
+  link = false,
+  linked = [],
 }: {
   /** Called once the guest is an Account User; cached responses are already refetching. */
   onSignedIn?: () => void;
+  /** Adds the account to the signed-in one instead of signing in. */
+  link?: boolean;
+  /** Providers already linked, whose buttons are left out. */
+  linked?: string[];
 }) {
   const [feedback, setFeedback] = useState("");
   const googleAttempt = useRef<AbortController>(null);
   const [finishingGoogle, setFinishingGoogle] = useState(false);
+
+  const showGoogle = GOOGLE_CLIENT_ID && !linked.includes("google");
+  const showApple = APPLE_CLIENT_ID && !linked.includes("apple");
+  const action = link ? addSocialIdentity : signIn;
+  const failure = link ? "연결하지 못했어요." : "로그인하지 못했어요.";
 
   useEffect(() => () => googleAttempt.current?.abort(), []);
 
@@ -58,9 +70,9 @@ export function SignInButtons({
       );
       if (attempt.signal.aborted) return;
       setFinishingGoogle(true);
-      await run(() => signIn("google", idToken, window.localStorage));
+      await run(() => action("google", idToken, window.localStorage));
     } catch {
-      if (!attempt.signal.aborted) setFeedback("로그인하지 못했어요.");
+      if (!attempt.signal.aborted) setFeedback(failure);
     } finally {
       if (googleAttempt.current === attempt) {
         googleAttempt.current = null;
@@ -86,15 +98,16 @@ export function SignInButtons({
   }
 
   /** Resolves to whether signing in worked. */
-  async function run(action: () => Promise<void>): Promise<boolean> {
+  async function run(perform: () => Promise<void>): Promise<boolean> {
     try {
-      await action();
-      switchAccount();
+      await perform();
+      // Linking keeps the same user, so nothing cached is another's.
+      if (!link) switchAccount();
       setFeedback("");
       onSignedIn?.();
       return true;
-    } catch {
-      setFeedback("로그인하지 못했어요.");
+    } catch (error) {
+      setFeedback(link && error instanceof Error ? error.message : failure);
       return false;
     }
   }
@@ -103,7 +116,7 @@ export function SignInButtons({
     <div
       className={`flex w-full flex-col gap-2 ${GOOGLE_CLIENT_ID ? "mx-auto max-w-[400px]" : ""}`}
     >
-      {GOOGLE_CLIENT_ID && (
+      {showGoogle && (
         <button
           type="button"
           disabled={finishingGoogle}
@@ -114,7 +127,7 @@ export function SignInButtons({
           Google 계정으로 계속하기
         </button>
       )}
-      {APPLE_CLIENT_ID && (
+      {showApple && (
         <>
           <Script
             src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/ko_KR/appleid.auth.js"
@@ -126,7 +139,7 @@ export function SignInButtons({
               void run(async () => {
                 const response = await window.AppleID?.auth.signIn();
                 if (!response) throw new Error("Apple JS not loaded");
-                await signIn(
+                await action(
                   "apple",
                   response.authorization.id_token,
                   window.localStorage,
