@@ -47,13 +47,53 @@ struct SyncFailureTests {
                 isDiscarded: false, decidedAt: app.clock.now, letterText: nil))
         try app.store.mainContext.save()
         app.server["GET /v1/library"] = library(picked: [article(2, kind: "newsletter")])
-        app.server[letterRoute(2)] = .status(500)
+        app.server[letterRoute(2)] = .status(503)
 
         await app.launch()
 
         #expect(try app.all(Article.self).map(\.title) == ["Kept"])
         #expect(try app.all(SyncRecord.self).allSatisfy { $0.dataset != "library" })
-        #expect(app.coordinator.failure(of: .library) == .updateFailed)
+        #expect(app.coordinator.failure(of: .library) == .serverUnreachable)
+    }
+
+    @Test(arguments: [500, 400])
+    func aLetterTheServerFailsOnLeavesTheArticlesSyncedWithoutIt(status: Int) async throws {
+        let app = try Harness()
+        app.server["GET /v1/library"] = library(picked: [
+            article(1, kind: "newsletter"), article(2, kind: "newsletter"),
+        ])
+        app.server[letterRoute(1)] = .status(status)
+        app.server[letterRoute(2)] = .ok(#"{"text":"Two"}"#)
+
+        await app.launch()
+
+        #expect(app.coordinator.failure(of: .library) == nil)
+        #expect(try app.all(Article.self).count == 2)
+        #expect(try app.all(Article.self).compactMap(\.letterText) == ["Two"])
+        #expect(app.server.count("GET /v1/library") == 1)
+
+        // The next process asks for the one that was missed, and no other.
+        app.server[letterRoute(1)] = .ok(#"{"text":"One"}"#)
+        let next = SyncCoordinator(
+            baseURL: baseURL, token: "secret", store: app.store, transport: app.server,
+            pathMonitor: FakePathMonitor(), clock: app.clock, jitter: { 1 })
+        next.start()
+        await next.settled()
+
+        #expect(try app.all(Article.self).compactMap(\.letterText).sorted() == ["One", "Two"])
+        #expect(app.server.count(letterRoute(2)) == 1)
+    }
+
+    @Test(arguments: [401, 429, 502, 504])
+    func aLetterRefusedForTheWholeSessionStillFailsTheSync(status: Int) async throws {
+        let app = try Harness()
+        app.server["GET /v1/library"] = library(picked: [article(1, kind: "newsletter")])
+        app.server[letterRoute(1)] = .status(status)
+
+        await app.launch()
+
+        #expect(!app.coordinator.hasSynced(.library))
+        #expect(try app.all(Article.self).isEmpty)
     }
 
     @Test func a401SignsOutAndNothingIsAskedAgain() async throws {
@@ -261,7 +301,7 @@ struct SyncFailureTests {
         app.server["GET /v1/library"] = library(
             picked: [article(1, kind: "newsletter"), article(2, kind: "newsletter")])
         app.server[letterRoute(1)] = .ok(#"{"text":"One"}"#)
-        app.server.replies[letterRoute(2)] = [.status(500), .ok(#"{"text":"Two"}"#)]
+        app.server.replies[letterRoute(2)] = [.status(503), .ok(#"{"text":"Two"}"#)]
 
         await app.launch()
 

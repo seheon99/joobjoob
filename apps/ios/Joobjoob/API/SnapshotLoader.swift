@@ -60,12 +60,16 @@ final class SnapshotLoader {
         }
     }
 
-    /// Nil when the article has no letter.
+    /// Nil when the article has no letter, and when the server fails on this one: its article is stored without it,
+    /// and as no letter is stored, a later process asks again. What would fail any letter is thrown.
     private func letter(of article: UUID) async throws -> Body? {
         do {
             let letter = try await client.letterRead(path: .init(id: article.uuidString)).ok.body.json
             return Body(html: letter.html, text: letter.text)
-        } catch where (cause(of: error) as? HTTPFailure)?.status == 404 {
+        } catch {
+            // Signed out, told to wait, or unreachable behind its gateway.
+            guard let answer = cause(of: error) as? HTTPFailure, ![401, 429, 502, 503, 504].contains(answer.status)
+            else { throw error }
             return nil
         }
     }
