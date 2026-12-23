@@ -17,8 +17,10 @@ import kr.seheon.joobjoob.db.tables.RssFeeds;
 import kr.seheon.joobjoob.db.tables.RssSnapshots;
 import kr.seheon.joobjoob.db.tables.RssSubscriptions;
 import kr.seheon.joobjoob.db.tables.Sessions;
+import kr.seheon.joobjoob.db.tables.SignInEmails;
 import kr.seheon.joobjoob.db.tables.SignInNonces;
 import kr.seheon.joobjoob.db.tables.UserArticleStates;
+import kr.seheon.joobjoob.db.tables.UserIdentities;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -60,9 +62,14 @@ public class Indexes {
     public static final Index RSS_SNAPSHOTS_FEED_HASH_IDX = Internal.createIndex(DSL.name("rss_snapshots_feed_hash_idx"), RssSnapshots.RSS_SNAPSHOTS, new OrderField[] { RssSnapshots.RSS_SNAPSHOTS.FEED_ID, RssSnapshots.RSS_SNAPSHOTS.CONTENT_HASH }, false);
     public static final Index RSS_SUBSCRIPTIONS_FEED_ID_IDX = Internal.createIndex(DSL.name("rss_subscriptions_feed_id_idx"), RssSubscriptions.RSS_SUBSCRIPTIONS, new OrderField[] { RssSubscriptions.RSS_SUBSCRIPTIONS.FEED_ID }, false);
     public static final Index SESSIONS_USER_ID_IDX = Internal.createIndex(DSL.name("sessions_user_id_idx"), Sessions.SESSIONS, new OrderField[] { Sessions.SESSIONS.USER_ID }, false);
+    public static final Index SIGN_IN_EMAILS_CREATED_AT_IDX = Internal.createIndex(DSL.name("sign_in_emails_created_at_idx"), SignInEmails.SIGN_IN_EMAILS, new OrderField[] { SignInEmails.SIGN_IN_EMAILS.CREATED_AT }, false);
+    public static final Index SIGN_IN_EMAILS_EMAIL_IDX = Internal.createIndex(DSL.name("sign_in_emails_email_idx"), SignInEmails.SIGN_IN_EMAILS, new OrderField[] { SignInEmails.SIGN_IN_EMAILS.EMAIL, SignInEmails.SIGN_IN_EMAILS.CREATED_AT }, false);
+    public static final Index SIGN_IN_EMAILS_REQUESTER_ID_IDX = Internal.createIndex(DSL.name("sign_in_emails_requester_id_idx"), SignInEmails.SIGN_IN_EMAILS, new OrderField[] { SignInEmails.SIGN_IN_EMAILS.REQUESTER_ID }, false);
     public static final Index SIGN_IN_NONCES_USER_ID_IDX = Internal.createIndex(DSL.name("sign_in_nonces_user_id_idx"), SignInNonces.SIGN_IN_NONCES, new OrderField[] { SignInNonces.SIGN_IN_NONCES.USER_ID }, false);
     public static final Index USER_ARTICLE_STATES_ARTICLE_ID_IDX = Internal.createIndex(DSL.name("user_article_states_article_id_idx"), UserArticleStates.USER_ARTICLE_STATES, new OrderField[] { UserArticleStates.USER_ARTICLE_STATES.ARTICLE_ID }, false);
     public static final Index USER_ARTICLE_STATES_USER_STATE_DECIDED_IDX = Internal.createIndex(DSL.name("user_article_states_user_state_decided_idx"), UserArticleStates.USER_ARTICLE_STATES, new OrderField[] { UserArticleStates.USER_ARTICLE_STATES.USER_ID, UserArticleStates.USER_ARTICLE_STATES.STATE, UserArticleStates.USER_ARTICLE_STATES.DECIDED_AT, UserArticleStates.USER_ARTICLE_STATES.ARTICLE_ID }, false);
     public static final Index USER_ARTICLE_STATES_USER_STATE_SORT_IDX = Internal.createIndex(DSL.name("user_article_states_user_state_sort_idx"), UserArticleStates.USER_ARTICLE_STATES, new OrderField[] { UserArticleStates.USER_ARTICLE_STATES.USER_ID, UserArticleStates.USER_ARTICLE_STATES.STATE, UserArticleStates.USER_ARTICLE_STATES.SORT_AT, UserArticleStates.USER_ARTICLE_STATES.ARTICLE_ID }, false);
     public static final Index USER_ARTICLE_STATES_USER_URL_HASH_IDX = Internal.createIndex(DSL.name("user_article_states_user_url_hash_idx"), UserArticleStates.USER_ARTICLE_STATES, new OrderField[] { UserArticleStates.USER_ARTICLE_STATES.USER_ID, UserArticleStates.USER_ARTICLE_STATES.URL_HASH }, false);
+    public static final Index USER_IDENTITIES_USER_ID_IDX = Internal.createIndex(DSL.name("user_identities_user_id_idx"), UserIdentities.USER_IDENTITIES, new OrderField[] { UserIdentities.USER_IDENTITIES.USER_ID }, false);
+    public static final Index USER_IDENTITIES_USER_ID_SOCIAL_PROVIDER_KEY = Internal.createIndex(DSL.name("user_identities_user_id_social_provider_key"), UserIdentities.USER_IDENTITIES, new OrderField[] { UserIdentities.USER_IDENTITIES.USER_ID, UserIdentities.USER_IDENTITIES.PROVIDER }, true);
 }

@@ -37,9 +37,12 @@ class Sessions {
 
 	private final Users users;
 
-	Sessions(DSLContext sql, Users users) {
+	private final SignInEmails emails;
+
+	Sessions(DSLContext sql, Users users, SignInEmails emails) {
 		this.sql = sql;
 		this.users = users;
+		this.emails = emails;
 	}
 
 	@Transactional
@@ -59,11 +62,25 @@ class Sessions {
 	 */
 	@Transactional
 	String signIn(UUID user, String token, String provider, Jwt idToken) {
+		return signIn(user, token, provider, idToken.getSubject(), idToken.getClaimAsString("name"));
+	}
+
+	/** {@link #signIn(UUID, String, String, Jwt)} for the address of a sign-in link or code, which is spent. */
+	@Transactional
+	String signInByEmail(UUID user, String token, SignInEmails.Proof proof) {
+		if (!emails.consume(proof.id())) {
+			throw new ResponseStatusException(HttpStatus.GONE);
+		}
+		// A refusal from here on rolls the spending back.
+		return signIn(user, token, "email", proof.email(), null);
+	}
+
+	private String signIn(UUID user, String token, String provider, String subject, String name) {
 		UUID owner = sql.select(USER_IDENTITIES.USER_ID)
 			.from(USER_IDENTITIES)
-			.where(USER_IDENTITIES.PROVIDER.eq(provider).and(USER_IDENTITIES.SUBJECT.eq(idToken.getSubject())))
+			.where(USER_IDENTITIES.PROVIDER.eq(provider).and(USER_IDENTITIES.SUBJECT.eq(subject)))
 			.fetchOptional(USER_IDENTITIES.USER_ID)
-			.orElseGet(() -> link(user, provider, idToken));
+			.orElseGet(() -> link(user, provider, subject, name));
 		revoke(token);
 		return open(owner);
 	}
@@ -113,13 +130,13 @@ class Sessions {
 			.fetchOptional(SESSIONS.USER_ID);
 	}
 
-	private UUID link(UUID user, String provider, Jwt idToken) {
+	private UUID link(UUID user, String provider, String subject, String name) {
 		if (linked(user)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Already signed in to another account");
 		}
 		sql.insertInto(USER_IDENTITIES, USER_IDENTITIES.USER_ID, USER_IDENTITIES.PROVIDER,
 				USER_IDENTITIES.SUBJECT, USER_IDENTITIES.NAME)
-			.values(user, provider, idToken.getSubject(), idToken.getClaimAsString("name"))
+			.values(user, provider, subject, name)
 			.execute();
 		sql.update(USERS)
 			.set(USERS.LINKED_AT, currentOffsetDateTime())

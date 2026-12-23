@@ -205,6 +205,141 @@ paths:
       security: []
       tags:
       - session-controller
+  /v1/identities:
+    get:
+      operationId: identityList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityList"
+          description: OK
+        "401":
+          description: "Missing, expired or revoked bearer token"
+      tags:
+      - identity-controller
+  /v1/identities/email:
+    post:
+      operationId: identityAddEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailProofRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
+        "410":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Gone
+      tags:
+      - identity-controller
+  /v1/identities/social/{provider}:
+    post:
+      operationId: identityAdd
+      parameters:
+      - in: path
+        name: provider
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
+      tags:
+      - identity-controller
+  /v1/identities/{id}:
+    delete:
+      operationId: identityRemove
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
+      tags:
+      - identity-controller
   /v1/library:
     get:
       operationId: libraryLibrary
@@ -548,6 +683,45 @@ paths:
           description: "Missing, expired or revoked bearer token"
       tags:
       - rss-subscription-controller
+  /v1/sessions/email:
+    post:
+      operationId: emailSignInSignIn
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailProofRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Token"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Conflict
+        "410":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Gone
+      tags:
+      - email-sign-in-controller
   /v1/sessions/{provider}:
     post:
       operationId: sessionSignIn
@@ -592,6 +766,72 @@ paths:
           description: Conflict
       tags:
       - session-controller
+  /v1/sign-in-emails:
+    post:
+      operationId: emailSignInSend
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInEmailRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Too Many Requests
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Service Unavailable
+      tags:
+      - email-sign-in-controller
+  /v1/sign-in-emails/preview:
+    post:
+      operationId: emailSignInPreview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInLink"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bad Request
+        "401":
+          description: "Missing, expired or revoked bearer token"
+        "410":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Gone
+      tags:
+      - email-sign-in-controller
   /v1/sign-in-nonces:
     post:
       operationId: sessionIssueSignInNonce
@@ -639,6 +879,15 @@ components:
         title:
           type: string
         url:
+          type: string
+    EmailProofRequest:
+      type: object
+      properties:
+        code:
+          type: string
+        email:
+          type: string
+        linkToken:
           type: string
     Entry:
       type: object
@@ -693,6 +942,25 @@ components:
           type: string
         url:
           type: string
+    Identity:
+      type: object
+      properties:
+        email:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        provider:
+          type: string
+    IdentityList:
+      type: object
+      properties:
+        identities:
+          type: array
+          items:
+            $ref: "#/components/schemas/Identity"
     IssueRequest:
       type: object
       properties:
@@ -943,6 +1211,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RssSubscription"
+    SignInEmailRequest:
+      type: object
+      properties:
+        email:
+          type: string
+    SignInLink:
+      type: object
+      properties:
+        email:
+          type: string
+        purpose:
+          type: string
+          enum:
+          - SIGN_IN
+          - LINK
+    SignInLinkRequest:
+      type: object
+      properties:
+        linkToken:
+          type: string
     SignInNonce:
       type: object
       properties:
