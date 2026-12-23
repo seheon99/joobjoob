@@ -67,7 +67,7 @@ struct SignInView: View {
                     .frame(minHeight: Spacing.targetMin)
                 }
                 if !isLinking {
-                    legalLinks
+                    LegalLinks(configuration: configuration)
                 }
             }
             .multilineTextAlignment(.center)
@@ -95,19 +95,6 @@ struct SignInView: View {
             .frame(maxWidth: .infinity, minHeight: Spacing.control)
             .background(Color.surface, in: Capsule())
             .overlay(Capsule().stroke(Color.hairline))
-        }
-    }
-
-    @ViewBuilder private var legalLinks: some View {
-        if let domain = configuration.webDomain, let web = URL(string: "https://\(domain)") {
-            HStack(spacing: Spacing.space(4)) {
-                Link("이용약관", destination: web.appending(path: "terms"))
-                Link("개인정보 처리방침", destination: web.appending(path: "privacy"))
-                    .bold()
-            }
-            .textStyle(.uiSmall)
-            .tint(Color.inkMuted)
-            .frame(minHeight: Spacing.targetMin)
         }
     }
 

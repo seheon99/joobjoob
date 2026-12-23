@@ -8,6 +8,10 @@ struct JoobjoobApp: App {
     /// Nil in a build without `API_BASE_URL`.
     @State private var session = AppConfiguration().apiBaseURL.map { AppSession(baseURL: $0) }
 
+    init() {
+        styleBars()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -17,6 +21,9 @@ struct JoobjoobApp: App {
                     PlaceholderView()
                 }
             }
+            // Interface text with no style of its own.
+            .font(.custom(TextStyle.uiBody.fontName, size: TextStyle.uiBody.size, relativeTo: .body))
+            .tint(Color.primaryBrand)
             // Universal Links arrive here too.
             .onOpenURL { url in
                 if session?.open(url, webDomain: configuration.webDomain) != true {
@@ -49,7 +56,7 @@ private struct RootView: View {
             case .signedOut:
                 SignInView(session: session)
             case .signedIn(let user):
-                PlaceholderView()
+                MainView(session: session, user: user)
                     .modelContainer(user.store)
                     .id(user.id)
             }
@@ -82,7 +89,7 @@ private struct OpenedLink: Identifiable {
     let id: String
 }
 
-/// Stands where the screens will be.
+/// Stands in for a build that wasn't given `API_BASE_URL`.
 private struct PlaceholderView: View {
     var body: some View {
         Text("줍줍")
@@ -91,4 +98,18 @@ private struct PlaceholderView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.canvas)
     }
+}
+
+/// Navigation titles and tab labels in the interface typeface, still following Dynamic Type.
+@MainActor
+private func styleBars() {
+    func scaled(_ style: TextStyle, _ size: CGFloat, _ relativeTo: UIFont.TextStyle) -> [NSAttributedString.Key: Any] {
+        [.font: UIFontMetrics(forTextStyle: relativeTo).scaledFont(for: style.uiFont(size: size))]
+    }
+    let bar = UINavigationBar.appearance()
+    bar.titleTextAttributes = scaled(.uiHeading, 17, .headline)
+    bar.largeTitleTextAttributes = scaled(.uiTitle, 32, .largeTitle)
+    UITabBarItem.appearance().setTitleTextAttributes(
+        [.font: TextStyle.uiLabel.uiFont(size: 10)], for: .normal)
+    UISegmentedControl.appearance().setTitleTextAttributes(scaled(.uiSmall, 13, .footnote), for: .normal)
 }

@@ -46,6 +46,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # ADR 0004's typefaces, converted from apps/web/public/fonts, where their OFL texts also come from.
+        UIAppFonts:
+          - SpoqaHanSansNeo-Regular.otf
+          - SpoqaHanSansNeo-Medium.otf
+          - SpoqaHanSansNeo-Bold.otf
+          - MaruBuri-Regular.ttf
+          - MaruBuri-Bold.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

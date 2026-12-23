@@ -53,6 +53,12 @@ struct TextStyle: Equatable {
     /// The Dynamic Type style the size scales with.
     let relativeTo: Font.TextStyle
 
+    /// The bundled font's PostScript name. Maru Buri has no medium.
+    var fontName: String {
+        let face = weight == .bold ? "Bold" : weight == .medium && family == .ui ? "Medium" : "Regular"
+        return (family == .ui ? "SpoqaHanSansNeo-" : "MaruBuri-") + face
+    }
+
     static let contentTitle = TextStyle(
         family: .content, size: 21, lineHeight: 1.4, weight: .bold, tracking: -0.01, relativeTo: .title2)
     static let contentBody = TextStyle(
@@ -81,12 +87,19 @@ private struct TextStyleModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let lineHeight = UIFont(name: style.fontName, size: size)?.lineHeight ?? size * 1.2
         content
-            // The font files aren't in the app yet (the repository only has the web's woff2), so both families
-            // are drawn with the system font.
-            .font(.system(size: size, weight: style.weight, design: style.family == .content ? .serif : .default))
+            .font(.custom(style.fontName, fixedSize: size))
             .tracking(style.tracking * size)
-            .lineSpacing((style.lineHeight - 1.2) * size)
+            .lineSpacing(max(0, style.lineHeight * size - lineHeight))
+    }
+}
+
+extension TextStyle {
+    /// For UIKit's bars, which SwiftUI's fonts don't reach.
+    func uiFont(size: CGFloat? = nil) -> UIFont {
+        let size = size ?? self.size
+        return UIFont(name: fontName, size: size) ?? .systemFont(ofSize: size)
     }
 }
 

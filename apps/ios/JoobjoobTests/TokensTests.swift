@@ -16,6 +16,13 @@ struct TokensTests {
         #expect(hex(color, .dark) == dark)
     }
 
+    @Test(arguments: [
+        TextStyle.contentTitle, .contentBody, .uiTitle, .uiHeading, .uiBody, .uiLabel, .uiSmall,
+    ])
+    func everyTypeStepHasItsFontInTheApp(style: TextStyle) {
+        #expect(UIFont(name: style.fontName, size: style.size)?.fontName == style.fontName)
+    }
+
     private func hex(_ color: Color, _ style: UIUserInterfaceStyle) -> String {
         var red: CGFloat = 0
         var green: CGFloat = 0
