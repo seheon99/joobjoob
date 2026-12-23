@@ -41,8 +41,8 @@
     chdir: "{{ joobjoob_working_dir }}"
   register: _compose_result
   changed_when: >-
-    (_compose_result.stderr | regex_search('(Started|Created|Recreated)')) or
-    (_compose_result.stdout | regex_search('(Started|Created|Recreated)'))
+    (_compose_result.stderr is search('(Started|Created|Recreated)')) or
+    (_compose_result.stdout is search('(Started|Created|Recreated)'))
 
 - name: Resolve web and API containers
   ansible.builtin.command:
