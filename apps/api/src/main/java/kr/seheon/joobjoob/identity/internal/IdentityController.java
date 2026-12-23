@@ -1,5 +1,6 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
@@ -69,6 +70,7 @@ class IdentityController {
 		identities.remove(user, id);
 	}
 
+	@Schema(requiredProperties = { "identities" })
 	record IdentityList(List<Identities.Identity> identities) {
 	}
 

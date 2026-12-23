@@ -5,6 +5,7 @@ import static kr.seheon.joobjoob.feed.internal.ArticleStates.State.DISCARDED;
 import static kr.seheon.joobjoob.feed.internal.ArticleStates.State.RECEIVED;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,10 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 class LibraryController {
 
 	/** A Feed article card plus when the user decided it. */
+	@Schema(requiredProperties = { "id", "title", "url", "ad", "source", "decidedAt" })
 	record LibraryArticle(@JsonUnwrapped FeedArticle article, Instant decidedAt) {
 	}
 
 	/** 챙긴 소식 (Picked, not Read), 읽은 소식 (Picked and Read) and 버린 소식 (Discarded). */
+	@Schema(requiredProperties = { "picked", "read", "discarded" })
 	record Library(List<LibraryArticle> picked, List<LibraryArticle> read, List<LibraryArticle> discarded) {
 	}
 

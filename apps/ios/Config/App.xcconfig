@@ -1,0 +1,10 @@
+// Per-environment values. None are committed: set them in Config/Local.xcconfig (git-ignored) or pass them to
+// xcodebuild as NAME=value, as CI does.
+//
+// "//" starts a comment here, so write a URL as https:/$()/host.
+
+API_BASE_URL =
+GOOGLE_IOS_CLIENT_ID =
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

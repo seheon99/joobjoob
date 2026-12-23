@@ -1,5 +1,6 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
 import kr.seheon.joobjoob.identity.Users;
@@ -94,6 +95,7 @@ class EmailSignInController {
 	record SignInLinkRequest(String linkToken) {
 	}
 
+	@Schema(requiredProperties = { "email", "purpose" })
 	record SignInLink(String email, SignInPurpose purpose) {
 	}
 

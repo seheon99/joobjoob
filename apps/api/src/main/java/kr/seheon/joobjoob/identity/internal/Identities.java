@@ -1,5 +1,6 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import static kr.seheon.joobjoob.db.Tables.USERS;
 import static kr.seheon.joobjoob.db.Tables.USER_IDENTITIES;
 import static org.jooq.impl.DSL.when;
@@ -31,6 +32,7 @@ class Identities {
 	}
 
 	/** {@code email} is set only for the email provider; Apple gives no {@code name}, and nor does a link. */
+	@Schema(requiredProperties = { "id", "provider" })
 	record Identity(UUID id, String provider, String email, String name) {
 	}
 

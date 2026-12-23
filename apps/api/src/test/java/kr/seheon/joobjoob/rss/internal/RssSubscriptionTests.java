@@ -452,6 +452,19 @@ class RssSubscriptionTests {
 		assertThat(rssSubscriptions(other)).isEmpty();
 	}
 
+	@Test
+	void subscribingAnswersWithTheNewSubscriptionsId() {
+		String reader = issueToken();
+
+		var subscribed = subscribe(reader, "http://feed.test/feed.xml");
+
+		assertThat(rssSubscriptions(reader)).singleElement()
+			.satisfies(s -> assertThat(subscribed).containsEntry("id", s.get("id")));
+		assertThat(subscribe(reader, "http://feed.test/feed.xml", 0))
+			.as("an already subscribed feed answers with the same id")
+			.containsEntry("id", subscribed.get("id"));
+	}
+
 	private List<Map<String, Object>> rssSubscriptions(String token) {
 		Map<String, List<Map<String, Object>>> body = client().get()
 			.uri("/v1/rss-subscriptions")

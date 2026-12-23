@@ -11,6 +11,7 @@ import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.selectOne;
 import static org.jooq.impl.DSL.when;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
 import kr.seheon.joobjoob.feed.internal.ArticleRows.FeedArticle;
@@ -47,6 +48,7 @@ class FeedController {
 		return new Feed(articles);
 	}
 
+	@Schema(requiredProperties = { "articles" })
 	record Feed(List<FeedArticle> articles) {
 	}
 }
