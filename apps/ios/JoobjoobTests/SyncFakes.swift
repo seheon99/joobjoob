@@ -26,6 +26,8 @@ final class FakeServer: ClientTransport {
     var before: (String) async throws -> Void = { _ in }
     private(set) var requests: [String] = []
     private(set) var tokens: Set<String> = []
+    /// The latest request's authorization, by route.
+    private(set) var authorization: [String: String] = [:]
     /// What each request with a body sent, by route.
     private(set) var bodies: [String: [String]] = [:]
 
@@ -42,6 +44,7 @@ final class FakeServer: ClientTransport {
         let route = "\(request.method.rawValue) \(request.path ?? "")"
         requests.append(route)
         tokens.insert(request.headerFields[.authorization] ?? "")
+        authorization[route] = request.headerFields[.authorization]
         if let body {
             bodies[route, default: []].append(try await String(collecting: body, upTo: 10_000))
         }

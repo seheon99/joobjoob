@@ -18,12 +18,20 @@ struct UserStores {
             configurations: ModelConfiguration(schema: Self.schema, url: home.appending(path: "store.sqlite")))
     }
 
-    /// Removes the user's snapshot: on sign-out, account switch and withdrawal. Let go of their container, and stop
-    /// their `SyncCoordinator`, first.
+    /// Removes the user's snapshot. Let go of their container, and stop their `SyncCoordinator`, first.
     func delete(_ user: UUID) throws {
         let home = home(of: user)
         if FileManager.default.fileExists(atPath: home.path) {
             try FileManager.default.removeItem(at: home)
+        }
+    }
+
+    /// Removes every user's snapshot but `user`'s: on sign-out, account switch and withdrawal. Let go of their
+    /// containers, and stop their `SyncCoordinator`s, first.
+    func deleteAll(except user: UUID? = nil) throws {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        for name in try FileManager.default.contentsOfDirectory(atPath: directory.path) where name != user?.uuidString {
+            try FileManager.default.removeItem(at: directory.appending(path: name))
         }
     }
 
