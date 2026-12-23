@@ -26,16 +26,19 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
           status=0
-          report=$(timeout 120 .github/scripts/production-ssh '
-            set -eu
-            cd /srv/apps/joobjoob
-            exec 9<.deployment.lock
-            flock -s -w 60 9
-            set -a
-            . ./.stalwart-admin.env
-            set +a
-            exec python3 -B -
-          ' < ansible/roles/stalwart/files/production_health.py 2>/dev/null) || status=$?
+          set -o pipefail
+          report=$(git archive "$GITHUB_SHA" ansible/with-production-env.py ansible/roles/stalwart/files/production_health.py |
+            timeout 120 .github/scripts/production-ssh '
+              set -eu
+              cd /srv/apps/joobjoob
+              exec 9<.deployment.lock
+              flock -s -w 60 9
+              staging=$(mktemp -d)
+              trap "rm -rf \"$staging\"" EXIT
+              tar -xf - -C "$staging"
+              python3 -B "$staging/ansible/with-production-env.py" \
+                python3 -B "$staging/ansible/roles/stalwart/files/production_health.py"
+            ' 2>/dev/null) || status=$?
 
           {
             printf '### Production health\n\n'

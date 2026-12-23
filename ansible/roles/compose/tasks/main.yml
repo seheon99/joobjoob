@@ -2,7 +2,8 @@
 - name: Validate required deployment variables
   ansible.builtin.assert:
     that:
-      - stalwart_mail_domain | length > 0
+      - stalwart_mail_domain | length <= 253
+      - stalwart_mail_domain is match('^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+\Z')
       - joobjoob_commit | length > 0
       - joobjoob_api_digest is match('^sha256:[0-9a-f]{64}$')
       - joobjoob_web_digest is match('^sha256:[0-9a-f]{64}$')
@@ -18,7 +19,6 @@
   loop:
     - { key: JOOBJOOB_API_IMAGE_DIGEST, value: "{{ joobjoob_api_digest }}" }
     - { key: JOOBJOOB_WEB_IMAGE_DIGEST, value: "{{ joobjoob_web_digest }}" }
-    - { key: STALWART_MAIL_DOMAIN, value: "{{ stalwart_mail_domain }}" }
   loop_control:
     label: "{{ item.key }}"
 

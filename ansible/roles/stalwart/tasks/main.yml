@@ -4,6 +4,7 @@
     that:
       - stalwart_mode in ['inventory', 'review', 'apply']
       - not ansible_check_mode or stalwart_mode != 'apply'
+      - not stalwart_removal_approval or stalwart_removal_approval is match('^[0-9a-f]{64}\Z')
 
 - name: Validate the managed mail domain
   ansible.builtin.assert:
