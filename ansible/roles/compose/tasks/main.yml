@@ -2,14 +2,15 @@
 - name: Validate required deployment variables
   ansible.builtin.assert:
     that:
+      - stalwart_mail_domain | length > 0
       - joobjoob_commit | length > 0
       - joobjoob_api_digest is match('^sha256:[0-9a-f]{64}$')
       - joobjoob_web_digest is match('^sha256:[0-9a-f]{64}$')
     fail_msg: >-
-      joobjoob_commit, joobjoob_api_digest, and joobjoob_web_digest must be
-      set. Digests must be in sha256:<64 hex chars> form.
+      Set stalwart_mail_domain, joobjoob_commit, joobjoob_api_digest, and
+      joobjoob_web_digest. Digests must be in sha256:<64 hex chars> form.
 
-- name: Set image digests in .env
+- name: Set release environment in .env
   ansible.builtin.lineinfile:
     path: "{{ joobjoob_working_dir }}/.env"
     regexp: "^{{ item.key }}="
@@ -17,6 +18,7 @@
   loop:
     - { key: JOOBJOOB_API_IMAGE_DIGEST, value: "{{ joobjoob_api_digest }}" }
     - { key: JOOBJOOB_WEB_IMAGE_DIGEST, value: "{{ joobjoob_web_digest }}" }
+    - { key: STALWART_MAIL_DOMAIN, value: "{{ stalwart_mail_domain }}" }
   loop_control:
     label: "{{ item.key }}"
 
@@ -30,6 +32,8 @@
       - --env-file
       - .env
       - up
+      - --pull
+      - missing
       - --detach
       - --wait
       - --wait-timeout
@@ -40,21 +44,40 @@
     (_compose_result.stderr | regex_search('(Started|Created|Recreated)')) or
     (_compose_result.stdout | regex_search('(Started|Created|Recreated)'))
 
-- name: Write manifest to staging location
-  ansible.builtin.copy:
-    content: "{{ manifest | to_nice_json }}\n"
-    dest: "{{ joobjoob_manifest_path }}.next"
-    mode: '0644'
-  vars:
-    manifest:
-      commit: "{{ joobjoob_commit }}"
-      api_digest: "{{ joobjoob_api_digest }}"
-      web_digest: "{{ joobjoob_web_digest }}"
+- name: Resolve web and API containers
+  ansible.builtin.command:
+    argv: [docker, compose, ps, --quiet, "{{ item.service }}"]
+    chdir: "{{ joobjoob_working_dir }}"
+  loop:
+    - { service: joobjoob-api, port: 8080, path: /v1/openapi.json }
+    - { service: joobjoob-web, port: 3000, path: /privacy }
+  register: _app_containers
+  changed_when: false
 
-- name: Promote manifest atomically
+- name: Resolve container addresses on the proxy network
   ansible.builtin.command:
     argv:
-      - mv
-      - "{{ joobjoob_manifest_path }}.next"
-      - "{{ joobjoob_manifest_path }}"
-  changed_when: true
+      - docker
+      - inspect
+      - --format
+      - !unsafe '{{ (index .NetworkSettings.Networks "public-traefik-net").IPAddress }}'
+      - "{{ item.stdout }}"
+  loop: "{{ _app_containers.results }}"
+  loop_control:
+    label: "{{ item.item.service }}"
+  register: _app_addresses
+  changed_when: false
+
+- name: Verify the API and web serve HTTP
+  ansible.builtin.uri:
+    url: "http://{{ item.stdout }}:{{ item.item.item.port }}{{ item.item.item.path }}"
+    use_proxy: false
+    follow_redirects: none
+    timeout: 5
+  loop: "{{ _app_addresses.results }}"
+  loop_control:
+    label: "{{ item.item.item.service }}"
+  register: _app_http
+  until: _app_http.status | default(0) == 200
+  retries: 12
+  delay: 5

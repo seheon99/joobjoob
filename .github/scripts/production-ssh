@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+credentials=$(mktemp -d)
+trap 'rm -rf "$credentials"' EXIT
+printf '%s\n' "$SSH_KEY" > "$credentials/key"
+printf '%s\n' "$SSH_KNOWN_HOSTS" > "$credentials/known_hosts"
+ssh -T -i "$credentials/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$credentials/known_hosts" \
+  -p "${SSH_PORT:-22}" -- "$SSH_USER@$SSH_HOST" "$@"

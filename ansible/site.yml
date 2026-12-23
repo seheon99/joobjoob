@@ -9,3 +9,24 @@
       tags: [postgresql]
     - role: stalwart
       tags: [stalwart]
+  post_tasks:
+    - name: Write manifest to staging location
+      ansible.builtin.copy:
+        content: "{{ manifest | to_nice_json }}\n"
+        dest: "{{ joobjoob_manifest_path }}.next"
+        mode: '0644'
+      when: stalwart_mode == "apply"
+      vars:
+        manifest:
+          commit: "{{ joobjoob_commit }}"
+          api_digest: "{{ joobjoob_api_digest }}"
+          web_digest: "{{ joobjoob_web_digest }}"
+
+    - name: Promote manifest atomically
+      ansible.builtin.command:
+        argv:
+          - mv
+          - "{{ joobjoob_manifest_path }}.next"
+          - "{{ joobjoob_manifest_path }}"
+      changed_when: true
+      when: stalwart_mode == "apply"

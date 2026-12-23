@@ -12,6 +12,8 @@ services:
     restart: unless-stopped
     env_file:
     - ./api/.env
+    environment:
+      STALWART_DOMAIN: ${STALWART_MAIL_DOMAIN:?Set STALWART_MAIL_DOMAIN}
     # API logs carry user ids; rotating them bounds how long a withdrawn user's id stays (docs/adr/0003-withdrawal.md).
     logging:
       driver: json-file

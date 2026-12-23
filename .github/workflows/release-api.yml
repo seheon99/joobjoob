@@ -11,10 +11,6 @@ on:
   pull_request:
     branches: ["main"]
 
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.run_id || 'joobjoob-deploy' }}
-  cancel-in-progress: false
-
 jobs:
   changes:
     if: github.event_name == 'pull_request'
@@ -45,7 +41,7 @@ jobs:
 
   build:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.relevant != 'false') }}
+    if: ${{ !cancelled() && ((github.event_name != 'pull_request' && vars.ANSIBLE_PRODUCTION != 'true') || (github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.relevant != 'false'))) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -75,8 +71,11 @@ jobs:
           skip-checkout: true
 
   deploy:
+    concurrency:
+      group: joobjoob-deploy
+      cancel-in-progress: false
     needs: build
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && vars.ANSIBLE_PRODUCTION != 'true' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:

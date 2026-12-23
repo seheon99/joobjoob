@@ -5,12 +5,21 @@
       - stalwart_mode in ['inventory', 'review', 'apply']
       - not ansible_check_mode or stalwart_mode != 'apply'
 
+- name: Validate the managed mail domain
+  ansible.builtin.assert:
+    that:
+      - stalwart_mail_domain | length <= 253
+      - stalwart_mail_domain is match('^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+\Z')
+    fail_msg: stalwart_mail_domain must be a fully qualified DNS name.
+  when: stalwart_mode != 'inventory'
+
 - name: Run Stalwart configuration operation
   ansible.builtin.command:
     argv: >-
       {{ [ansible_playbook_python, role_path ~ '/files/configure.py',
           stalwart_mode, stalwart_container, stalwart_removal_approval]
          + stalwart_config_objects.split() }}
+    stdin: "{{ lookup('ansible.builtin.template', 'config.ndjson.j2') if stalwart_mode != 'inventory' else omit }}"
   check_mode: false
   register: stalwart_result
   changed_when: stalwart_mode == 'apply' and stalwart_result.stdout == 'changed'
