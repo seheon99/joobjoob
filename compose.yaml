@@ -11,7 +11,8 @@ services:
     image: ghcr.io/seheon99/joobjoob-api@${JOOBJOOB_API_IMAGE_DIGEST}
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://joobjoob-database:5432/${POSTGRES_DB:-${POSTGRES_USER:-postgres}}}
+      DATABASE_HOST: ${DATABASE_HOST:-joobjoob-database}
+      DATABASE_DBNAME: ${DATABASE_DBNAME:-${POSTGRES_DB:-${POSTGRES_USER:-postgres}}}
       DATABASE_USERNAME:
       DATABASE_PASSWORD:
       GOOGLE_CLIENT_IDS:
