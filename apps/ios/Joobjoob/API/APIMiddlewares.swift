@@ -53,19 +53,19 @@ struct ObservingMiddleware: ClientMiddleware {
 
     private func answer(_ response: HTTPResponse, operationID: String) -> ServerAnswer {
         switch response.status.code {
-        // A sign-in's 401 can mean a bad ID token or nonce, with the session still good.
-        case 401 where operationID != "sessionSignIn":
+        // A sign-in's 401, or a link's, can mean a bad ID token or nonce, with the session still good.
+        case 401 where !["sessionSignIn", "identityAdd"].contains(operationID):
             .signedOut
         case 502, 503, 504:
-            isFeedError(response, operationID: operationID) ? .answered : .unreachable
+            isOwnAnswer(response, operationID: operationID) ? .answered : .unreachable
         default:
             .answered
         }
     }
 
-    /// The API answers 502 itself when the RSS feed, not the API, can't be read.
-    private func isFeedError(_ response: HTTPResponse, operationID: String) -> Bool {
-        ["rssSubscriptionPreview", "rssSubscriptionSubscribe"].contains(operationID)
+    /// The API answers 502 itself when the RSS feed can't be read, and 503 when it can't send sign-in mail.
+    private func isOwnAnswer(_ response: HTTPResponse, operationID: String) -> Bool {
+        ["rssSubscriptionPreview", "rssSubscriptionSubscribe", "emailSignInSend"].contains(operationID)
             && response.headerFields[.contentType]?.hasPrefix("application/problem+json") == true
     }
 }
@@ -74,6 +74,8 @@ struct ObservingMiddleware: ClientMiddleware {
 struct HTTPFailure: Error {
     let status: Int
     let retryAfter: String?
+    /// The problem's `detail`, written for the user where it is Korean.
+    var detail: String?
 }
 
 struct FailingStatusMiddleware: ClientMiddleware {
@@ -83,8 +85,20 @@ struct FailingStatusMiddleware: ClientMiddleware {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let (response, responseBody) = try await next(request, body, baseURL)
         guard response.status.kind == .successful else {
-            throw HTTPFailure(status: response.status.code, retryAfter: response.headerFields[.retryAfter])
+            throw HTTPFailure(
+                status: response.status.code, retryAfter: response.headerFields[.retryAfter],
+                detail: await detail(of: response, responseBody))
         }
         return (response, responseBody)
+    }
+
+    private func detail(of response: HTTPResponse, _ body: HTTPBody?) async -> String? {
+        struct Problem: Decodable {
+            let detail: String?
+        }
+        guard response.headerFields[.contentType]?.hasPrefix("application/problem+json") == true, let body,
+            let data = try? await Data(collecting: body, upTo: 10_000)
+        else { return nil }
+        return (try? JSONDecoder().decode(Problem.self, from: data))?.detail
     }
 }

@@ -71,6 +71,7 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ vars.API_URL }}
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
             NEXT_PUBLIC_APPLE_CLIENT_ID=${{ vars.APPLE_SERVICES_ID }}
+            APPLE_APP_ID=${{ vars.APPLE_APP_ID }}
 
       - name: Deploy and verify production
         id: release
