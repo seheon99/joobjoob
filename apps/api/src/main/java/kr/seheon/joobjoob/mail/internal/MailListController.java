@@ -3,6 +3,7 @@ package kr.seheon.joobjoob.mail.internal;
 import static kr.seheon.joobjoob.db.Tables.MAILS;
 import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -18,10 +19,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class MailListController {
 
+	@Schema(requiredProperties = { "id", "from", "receivedAt" })
 	record ListedMail(UUID id, String from, String subject, Instant receivedAt) {
 	}
 
 	/** A mail with its bodies as Stalwart decoded them; the web shows the HTML only in a sandbox. */
+	@Schema(requiredProperties = { "id", "from", "receivedAt" })
 	record ReadMail(UUID id, String from, String subject, Instant receivedAt, String html, String text) {
 	}
 
@@ -67,6 +70,7 @@ class MailListController {
 		return new ReadMail(mail.id(), mail.from(), mail.subject(), mail.receivedAt(), body.html(), body.text());
 	}
 
+	@Schema(requiredProperties = { "mails" })
 	record MailList(List<ListedMail> mails) {
 	}
 }
