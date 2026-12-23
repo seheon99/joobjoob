@@ -37,9 +37,9 @@ final class FeedSession {
 
     init(sync: SyncCoordinator) {
         self.sync = sync
-        let reads = sync.reads
+        let client = sync.client
         sync.register(.feed) { [weak self] in
-            let articles = try await reads.feedFeed().ok.body.json.articles.map(FeedArticle.init)
+            let articles = try await client.feedFeed().ok.body.json.articles.map(FeedArticle.init)
             return { _ in self?.fetched = articles }
         }
     }
@@ -125,12 +125,12 @@ final class FeedSession {
             case nil: .received
             }
         do {
-            let written = try await sync.writes.articleStateWrite(
+            let written = try await sync.client.articleStateWrite(
                 path: .init(id: article.id.uuidString), body: .json(.init(state: state))
             ).ok.body.json
             held[article.id] = step
             store(article, state, changedAt: written.changedAt)
-            if state != .received, article.sourceKind == "newsletter" {
+            if state != .received, article.sourceKind == .newsletter {
                 // Beside the write chain, so that an Undo doesn't wait for it.
                 letterReads.append(Task { await readLetter(of: article.id) })
             }
@@ -170,7 +170,7 @@ final class FeedSession {
     /// Keeps the letter of an article in the 보관함 for reading offline. When this fails, the next process's
     /// Library sync gets it.
     private func readLetter(of id: UUID) async {
-        guard let letter = try? await sync.reads.letterRead(path: .init(id: id.uuidString)).ok.body.json else { return }
+        guard let letter = try? await sync.client.letterRead(path: .init(id: id.uuidString)).ok.body.json else { return }
         try? sync.update(.library) { context in
             let stored = try context.article(id)
             stored?.letterHTML = letter.html
@@ -200,7 +200,7 @@ extension FeedArticle {
         guard let id = UUID(uuidString: article.id) else { throw UnreadableFeed() }
         self.init(
             id: id, title: article.title, summary: article.summary, url: article.url, imageURL: article.imageUrl,
-            publishedAt: article.publishedAt, isAd: article.ad, sourceKind: article.source.kind,
+            publishedAt: article.publishedAt, isAd: article.ad, sourceKind: SourceKind(server: article.source.kind),
             sourceTitle: article.source.title, feedID: article.source.feedId.flatMap(UUID.init(uuidString:)))
     }
 }

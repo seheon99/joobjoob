@@ -11,8 +11,7 @@ struct EmailSignInForm: View {
     @State private var code = ""
     /// When the last mail was sent; nil while asking for the address.
     @State private var sentAt: Date?
-    @State private var isBusy = false
-    @State private var failure: String?
+    @State private var request = UserRequest()
 
     /// The API refuses another mail to the same address sooner than this.
     private static let resendAfter: TimeInterval = 60
@@ -24,13 +23,13 @@ struct EmailSignInForm: View {
             } else {
                 addressFields
             }
-            if let failure {
+            if let failure = request.failure {
                 Text(failure)
                     .textStyle(.uiSmall)
                     .foregroundStyle(Color.negative)
             }
         }
-        .disabled(isBusy)
+        .disabled(request.isBusy)
     }
 
     @ViewBuilder private var addressFields: some View {
@@ -68,7 +67,7 @@ struct EmailSignInForm: View {
             Button("다른 주소 쓰기") {
                 self.sentAt = nil
                 code = ""
-                failure = nil
+                request.failure = nil
             }
         }
         .textStyle(.uiSmall)
@@ -80,14 +79,14 @@ struct EmailSignInForm: View {
 
     private func send() {
         guard !address.isEmpty else { return }
-        run {
+        request.run {
             try await session.sendSignInMail(to: address)
             sentAt = .now
         }
     }
 
     private func confirm() {
-        run {
+        request.run {
             let proof = EmailProof.code(email: address, code: code)
             if isLinking {
                 try await session.linkEmail(with: proof)
@@ -95,19 +94,6 @@ struct EmailSignInForm: View {
                 try await session.signIn(with: proof)
             }
             onDone()
-        }
-    }
-
-    private func run(_ action: @escaping () async throws -> Void) {
-        isBusy = true
-        failure = nil
-        Task {
-            do {
-                try await action()
-            } catch {
-                failure = error.localizedDescription
-            }
-            isBusy = false
         }
     }
 }

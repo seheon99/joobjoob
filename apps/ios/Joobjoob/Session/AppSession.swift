@@ -199,11 +199,11 @@ final class AppSession {
         guard case .signedIn(let user) = phase else { throw SessionFailure(failure.message) }
         try await change(failure: failure) {
             try await signing(request)
-            if let edit = try? await stored(user.sync.reads) {
+            if let edit = try? await stored(user.sync.client) {
                 try? user.sync.update(.account, edit)
             }
             // The stored User names a provider, which this may have changed.
-            if let me = try? await user.sync.reads.sessionMe().ok.body.json {
+            if let me = try? await user.sync.client.sessionMe().ok.body.json {
                 try? user.sync.update(.account) { context in
                     let stored = try context.fetch(FetchDescriptor<User>()).first
                     stored?.provider = me.provider.map(SignInProvider.init(server:))
@@ -219,7 +219,7 @@ final class AppSession {
         try await change(failure: .signOut) {
             // A Decision just made reaches the server before the token is revoked.
             await user.feed.settled()
-            try await endingIfSignedOut { _ = try await user.sync.reads.sessionLogout().noContent }
+            try await endingIfSignedOut { _ = try await user.sync.client.sessionLogout().noContent }
         }
     }
 
@@ -227,7 +227,7 @@ final class AppSession {
     func withdraw() async throws {
         guard case .signedIn(let user) = phase else { return }
         try await change(failure: .withdraw) {
-            try await endingIfSignedOut { _ = try await user.sync.reads.sessionWithdraw().noContent }
+            try await endingIfSignedOut { _ = try await user.sync.client.sessionWithdraw().noContent }
         }
     }
 
@@ -270,7 +270,7 @@ final class AppSession {
         guard case .signedIn(let user) = phase else { return client(token: try await pendingGuestToken()) }
         // A sign-in revokes the token, so a Decision just made has to reach the server first.
         await user.feed.settled()
-        return user.sync.reads
+        return user.sync.client
     }
 
     private func signing<Value>(_ request: (Client) async throws -> Value) async throws -> Value {
@@ -280,7 +280,7 @@ final class AppSession {
         } catch where (cause(of: error) as? HTTPFailure)?.status == 401 {
             // Either the ID token or the bearer. Asking who the bearer is tells: a 401 to that ends the session.
             if case .signedIn(let user) = phase {
-                _ = try? await user.sync.reads.sessionMe()
+                _ = try? await user.sync.client.sessionMe()
             } else {
                 guestToken = nil
             }
@@ -374,7 +374,7 @@ final class AppSession {
         }
     }
 
-    /// For requests no `SyncCoordinator` makes. Anything but success is thrown, as `reads` does.
+    /// For requests no `SyncCoordinator` makes. Anything but success is thrown, as `SyncCoordinator.client` does.
     private func client(token: String? = nil) -> Client {
         APIClient.make(
             baseURL: baseURL, transport: transport,

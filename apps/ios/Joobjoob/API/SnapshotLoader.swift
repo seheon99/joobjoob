@@ -34,7 +34,7 @@ final class SnapshotLoader {
         for article in stored where article.letterHTML != nil || article.letterText != nil {
             letters[article.id] = Body(html: article.letterHTML, text: article.letterText)
         }
-        for (article, _, _) in decided where article.source.kind == "newsletter" {
+        for (article, _, _) in decided where SourceKind(server: article.source.kind) == .newsletter {
             let id = try uuid(article.id)
             if letters[id] == nil {
                 letters[id] = try await letter(of: id)
@@ -51,7 +51,7 @@ final class SnapshotLoader {
                     Article(
                         id: id, title: article.title, summary: article.summary, url: article.url,
                         imageURL: article.imageUrl, publishedAt: article.publishedAt, isAd: article.ad,
-                        sourceKind: article.source.kind, sourceTitle: article.source.title,
+                        sourceKind: SourceKind(server: article.source.kind), sourceTitle: article.source.title,
                         feedID: article.source.feedId.flatMap(UUID.init(uuidString:)), isDiscarded: isDiscarded,
                         isRead: isRead, decidedAt: article.decidedAt, letterHTML: letter?.html,
                         letterText: letter?.text)
@@ -105,11 +105,10 @@ final class SnapshotLoader {
         return { context in
             try replace(NewsletterSubscription.self, in: context) {
                 subscriptions.map { position, id, name, state, entry in
-                    NewsletterSubscription(
-                        newsletterID: id, name: name, state: state, lastError: entry.lastError,
-                        latestLetterAt: entry.latestLetterAt, unsubscribeURL: entry.unsubscribeUrl,
-                        actions: (entry.actions ?? []).compactMap { .init(rawValue: $0.rawValue) },
-                        signup: entry.signup.map(manualSignup), position: position)
+                    let subscription = NewsletterSubscription(
+                        newsletterID: id, name: name, state: state, position: position)
+                    subscription.take(entry)
+                    return subscription
                 }
             }
             try replace(NewsletterRequest.self, in: context) {
@@ -207,6 +206,17 @@ private func replace<Model: PersistentModel>(_: Model.Type, in context: ModelCon
         context.delete(old)
     }
     models().forEach(context.insert)
+}
+
+extension NewsletterSubscription {
+    /// What the server's entry says about the subscription, beside its name and state.
+    func take(_ entry: Components.Schemas.NewsletterSubscriptionEntry.Value2Payload) {
+        lastError = entry.lastError
+        latestLetterAt = entry.latestLetterAt
+        unsubscribeURL = entry.unsubscribeUrl
+        actions = (entry.actions ?? []).compactMap { SubscriptionAction(rawValue: $0.rawValue) }
+        signup = entry.signup.map(manualSignup)
+    }
 }
 
 func manualSignup(_ signup: Components.Schemas.Signup) -> ManualSignup {

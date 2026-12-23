@@ -43,7 +43,7 @@ struct SyncFailureTests {
         let app = try Harness()
         app.store.mainContext.insert(
             Article(
-                id: articleID(1), title: "Kept", url: "https://a.test", sourceKind: "newsletter",
+                id: articleID(1), title: "Kept", url: "https://a.test", sourceKind: .newsletter,
                 isDiscarded: false, decidedAt: app.clock.now, letterText: nil))
         try app.store.mainContext.save()
         app.server["GET /v1/library"] = library(picked: [article(2, kind: "newsletter")])
@@ -316,7 +316,7 @@ struct SyncFailureTests {
         var feeds: [Int] = []
         await app.launch()
 
-        let client = app.coordinator.reads
+        let client = app.coordinator.client
         app.coordinator.register(.feed) {
             let count = try await client.feedFeed().ok.body.json.articles.count
             return { _ in feeds.append(count) }
@@ -334,7 +334,7 @@ struct SyncFailureTests {
         await app.launch()
         app.server["GET /v1/rss-subscriptions"] = .status(503)
 
-        _ = try? await app.coordinator.writes.rssSubscriptionSubscriptions()
+        _ = try? await app.coordinator.client.rssSubscriptionSubscriptions()
 
         #expect(app.coordinator.outage == .serverUnreachable)
         await app.foreground()
@@ -348,9 +348,11 @@ struct SyncFailureTests {
         reply.headers[.contentType] = "application/problem+json"
         app.server["POST /v1/rss-subscriptions/preview"] = reply
 
-        let output = try await app.coordinator.writes.rssSubscriptionPreview(body: .json(.init(url: "u")))
+        let error = await #expect(throws: (any Error).self) {
+            _ = try await app.coordinator.client.rssSubscriptionPreview(body: .json(.init(url: "u")))
+        }
 
-        #expect(try output.badGateway.body.applicationProblemJson.detail == "RSS")
+        #expect((error.map(cause) as? HTTPFailure)?.detail == "RSS")
         #expect(app.coordinator.outage == nil)
     }
 
@@ -368,7 +370,7 @@ struct SyncFailureTests {
         try app.coordinator.update(.library) { context in
             context.insert(
                 Article(
-                    id: articleID(2), title: "Just picked", url: "https://a.test/2", sourceKind: "rss",
+                    id: articleID(2), title: "Just picked", url: "https://a.test/2", sourceKind: .rss,
                     isDiscarded: false, decidedAt: app.clock.now))
         }
         #expect(try app.all(Article.self).map(\.title) == ["Just picked"])

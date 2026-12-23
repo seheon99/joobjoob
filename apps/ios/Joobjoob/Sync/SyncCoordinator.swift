@@ -36,13 +36,11 @@ final class SyncCoordinator {
     private var failures: [SyncDataset: SyncFailure] = [:]
     private var flights: [SyncDataset: Task<Void, Never>] = [:]
 
-    /// For writes and on-demand reads: answers come back as the contract lists them.
-    var writes: Client { clients.writes }
-    /// For a registered dataset's load: anything but success is thrown, so the failure is classified.
-    var reads: Client { clients.reads }
+    /// For every request with this session's token. Anything but success is thrown, so the failure can be told apart.
+    var client: Client { madeClient }
 
-    // Set in `init`, after what they report to.
-    @ObservationIgnored private var clients: (writes: Client, reads: Client)!
+    // Set in `init`, after what it reports to.
+    @ObservationIgnored private var madeClient: Client!
     @ObservationIgnored let store: ModelContainer
     @ObservationIgnored private let pathMonitor: any PathMonitor
     @ObservationIgnored private let clock: any SyncClock
@@ -66,13 +64,10 @@ final class SyncCoordinator {
         self.clock = clock
         self.jitter = jitter
         let observing = ObservingMiddleware { [weak self] answer in await self?.observed(answer) }
-        let bearer = BearerMiddleware(token: token)
-        clients = (
-            APIClient.make(baseURL: baseURL, transport: transport, middlewares: [bearer, observing]),
-            APIClient.make(
-                baseURL: baseURL, transport: transport,
-                middlewares: [bearer, FailingStatusMiddleware(), observing]))
-        let loader = SnapshotLoader(client: reads, store: store)
+        madeClient = APIClient.make(
+            baseURL: baseURL, transport: transport,
+            middlewares: [BearerMiddleware(token: token), FailingStatusMiddleware(), observing])
+        let loader = SnapshotLoader(client: client, store: store)
         loads = [
             .library: loader.library, .subscriptions: loader.subscriptions, .catalogs: loader.catalogs,
             .account: loader.account,
@@ -120,7 +115,7 @@ final class SyncCoordinator {
         sync(dataset)
     }
 
-    /// Adds a dataset this doesn't store itself. `load` uses `reads`; what it returns runs once it has succeeded.
+    /// Adds a dataset this doesn't store itself. `load` uses `client`; what it returns runs once it has succeeded.
     func register(_ dataset: SyncDataset, load: @escaping () async throws -> ApplySnapshot) {
         loads[dataset] = load
         if isStarted { sync(dataset) }

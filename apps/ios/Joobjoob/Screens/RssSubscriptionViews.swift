@@ -15,24 +15,19 @@ struct UnsubscribeButton: View {
     @Binding var removed: RemovedFeed?
     @Binding var failure: String?
 
-    @State private var isBusy = false
+    @State private var request = UserRequest()
 
     var body: some View {
         Button("구독 해지") {
-            isBusy = true
-            failure = nil
-            Task {
-                do {
-                    try await sync.unsubscribeFeed(id)
-                    removed = RemovedFeed(url: url, title: title)
-                } catch {
-                    failure = error.localizedDescription
-                }
-                isBusy = false
+            request.run {
+                try await sync.unsubscribeFeed(id)
+                removed = RemovedFeed(url: url, title: title)
+            } report: {
+                failure = $0
             }
         }
         .buttonStyle(RowButtonStyle())
-        .disabled(isBusy || sync.outage != nil)
+        .disabled(request.isBusy || sync.outage != nil)
         .accessibilityLabel("\(title) 구독 해지")
     }
 }
@@ -93,10 +88,9 @@ struct FeedImportSheet: View {
     @State private var preview: FeedPreview?
     @State private var count = 0.0
     @State private var imported: Int?
-    @State private var isBusy = false
-    @State private var failure: String?
+    @State private var request = UserRequest()
 
-    private var isDisabled: Bool { isBusy || sync.outage != nil }
+    private var isDisabled: Bool { request.isBusy || sync.outage != nil }
 
     var body: some View {
         NavigationStack {
@@ -109,7 +103,7 @@ struct FeedImportSheet: View {
                     addressForm
                 } else {
                     VStack(spacing: Spacing.space(3)) {
-                        if let failure {
+                        if let failure = request.failure {
                             Text(failure).textStyle(.uiBody).foregroundStyle(Color.negative)
                         } else {
                             LoadingView(label: "피드를 확인하고 있어요.")
@@ -126,7 +120,7 @@ struct FeedImportSheet: View {
             }
         }
         .task {
-            if let address { await check(address) }
+            if let address { request.run { try await check(address) } }
         }
     }
 
@@ -210,7 +204,7 @@ struct FeedImportSheet: View {
     }
 
     @ViewBuilder private var status: some View {
-        if let failure {
+        if let failure = request.failure {
             Text(failure).foregroundStyle(Color.negative)
         } else if sync.outage != nil {
             Text("지금은 서버에 연결할 수 없어 바꿀 수 없어요.")
@@ -220,38 +214,26 @@ struct FeedImportSheet: View {
     private func add() {
         let address = url.trimmingCharacters(in: .whitespaces)
         guard !address.isEmpty, !isDisabled else { return }
-        Task { await check(address) }
+        request.run { try await check(address) }
     }
 
-    private func check(_ address: String) async {
-        isBusy = true
-        failure = nil
-        do {
-            let checked = try await sync.previewFeed(url: address)
-            preview = checked
-            if checked.isSubscribed { failure = String(localized: "이미 구독 중인 RSS예요.") }
-        } catch {
-            failure = error.localizedDescription
-        }
-        isBusy = false
+    private func check(_ address: String) async throws {
+        let checked = try await sync.previewFeed(url: address)
+        preview = checked
+        if checked.isSubscribed { throw ActionFailure(message: String(localized: "이미 구독 중인 RSS예요.")) }
     }
 
     private func subscribe(_ preview: FeedPreview, _ picked: Int) {
-        isBusy = true
-        failure = nil
-        Task {
+        request.run {
             do {
                 try await sync.subscribeFeed(url: preview.url, importCount: picked)
                 imported = picked
-            } catch {
+            } catch let error as ActionFailure where error.status == 409 {
                 // The feed changed since it was checked: check it again, and say why.
-                if (error as? ActionFailure)?.status == 409 {
-                    count = 0
-                    await check(preview.url)
-                }
-                failure = failure ?? error.localizedDescription
+                count = 0
+                try await check(preview.url)
+                throw error
             }
-            isBusy = false
         }
     }
 }

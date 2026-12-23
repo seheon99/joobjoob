@@ -43,12 +43,13 @@ private struct AccountList: View {
     @State private var displayName = ""
     @State private var removing: SignInMethod?
     @State private var isWithdrawing = false
-    @State private var isBusy = false
-    @State private var feedback: String?
+    @State private var request = UserRequest()
+    /// Something done on the device, to say where a request's failure is said.
+    @State private var notice: String?
 
     private var sync: SyncCoordinator { user.sync }
     private var isLinked: Bool { users.first?.isLinked == true }
-    private var isDisabled: Bool { isBusy || sync.outage != nil }
+    private var isDisabled: Bool { request.isBusy || sync.outage != nil }
 
     var body: some View {
         List {
@@ -85,8 +86,8 @@ private struct AccountList: View {
                 .disabled(isDisabled)
             } footer: {
                 VStack(spacing: Spacing.space(2)) {
-                    if let feedback {
-                        Text(feedback)
+                    if let message = request.failure ?? notice {
+                        Text(message)
                     }
                     LegalLinks()
                 }
@@ -104,9 +105,7 @@ private struct AccountList: View {
                 AddressSheet(sync: sync)
             }
         }
-        .onChange(of: session.openedLink) {
-            if session.openedLink != nil { sheet = nil }
-        }
+        .closed($sheet, for: session)
         .alert("보내는 이름", isPresented: $isRenaming) {
             TextField("이름", text: $displayName)
             Button("취소", role: .cancel) {}
@@ -178,7 +177,8 @@ private struct AccountList: View {
                 row("이메일 주소", address.address) {
                     Button("복사") {
                         UIPasteboard.general.string = address.address
-                        feedback = String(localized: "주소를 복사했어요.")
+                        request.failure = nil
+                        notice = String(localized: "주소를 복사했어요.")
                     }
                     .buttonStyle(RowButtonStyle())
                 }
@@ -234,15 +234,7 @@ private struct AccountList: View {
     }
 
     private func run(_ action: @escaping () async throws -> Void) {
-        isBusy = true
-        feedback = nil
-        Task {
-            do {
-                try await action()
-            } catch {
-                feedback = error.localizedDescription
-            }
-            isBusy = false
-        }
+        notice = nil
+        request.run(action)
     }
 }
