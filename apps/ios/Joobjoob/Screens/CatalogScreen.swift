@@ -157,7 +157,7 @@ struct CatalogScreen: View {
         }
     }
 
-    /// What to fill into the newsletter's own form, when signing up takes the reader's hand.
+    /// What to fill into the newsletter's own form, when signing up takes the user's hand.
     private func signupDetails(_ signup: ManualSignup) -> some View {
         let fields: [(String, String?)] = [
             (String(localized: "가입 주소"), signup.url),

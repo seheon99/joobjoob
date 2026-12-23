@@ -169,7 +169,7 @@ struct SubscriptionsScreen: View {
                 .disabled(sync.outage != nil || busyNewsletter != nil)
             } else if newsletter.actions.contains(.unsubscribe), let link = unsubscribeLink(newsletter) {
                 Button("구독 해지") {
-                    // The link opens the publisher's page itself; this only records that the user went there.
+                    // The link opens the newsletter's own page; this only records that the user went there.
                     openURL(link)
                     run(newsletter.newsletterID) { try await sync.markUnsubscribed(newsletter.newsletterID) }
                 }

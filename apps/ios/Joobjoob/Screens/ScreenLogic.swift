@@ -99,7 +99,7 @@ enum LetterNavigation: Equatable {
     case openOutside(URL)
 }
 
-/// Only the given document loads in place; what the reader taps opens outside it.
+/// Only the given document loads in place; what the user taps opens outside it.
 func letterNavigation(to url: URL, isLinkTap: Bool) -> LetterNavigation {
     if isLinkTap {
         return ["http", "https", "mailto"].contains(url.scheme?.lowercased()) ? .openOutside(url) : .block

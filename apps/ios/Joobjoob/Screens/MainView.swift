@@ -8,7 +8,7 @@ struct MainView: View {
 
     var body: some View {
         TabView {
-            Tab("받은 항목", systemImage: "tray.full") {
+            Tab("피드", systemImage: "tray.full") {
                 DeckScreen(user: user)
             }
             Tab("보관함", systemImage: "archivebox") {

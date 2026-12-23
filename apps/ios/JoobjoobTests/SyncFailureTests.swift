@@ -309,7 +309,7 @@ struct SyncFailureTests {
         #expect(try app.all(Article.self).compactMap(\.letterText).sorted() == ["One", "Two"])
     }
 
-    /// The Deck isn't stored, but is fetched once per process and retried like the rest.
+    /// The Feed isn't stored, but is fetched once per process and retried like the rest.
     @Test func aRegisteredDatasetSyncsByTheSameRules() async throws {
         let app = try Harness()
         app.server.replies["GET /v1/feed"] = [.status(503), .ok(#"{"articles":[]}"#)]
@@ -317,7 +317,7 @@ struct SyncFailureTests {
         await app.launch()
 
         let client = app.coordinator.reads
-        app.coordinator.register(.deck) {
+        app.coordinator.register(.feed) {
             let count = try await client.feedFeed().ok.body.json.articles.count
             return { _ in feeds.append(count) }
         }
@@ -326,7 +326,7 @@ struct SyncFailureTests {
 
         #expect(feeds == [0])
         #expect(app.server.count("GET /v1/feed") == 2)
-        #expect(app.coordinator.hasSynced(.deck))
+        #expect(app.coordinator.hasSynced(.feed))
     }
 
     @Test func aWriteThatCantReachTheServerStopsWritesUntilTheNextTrigger() async throws {

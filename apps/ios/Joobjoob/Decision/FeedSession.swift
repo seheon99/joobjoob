@@ -10,7 +10,7 @@ enum Decision {
 /// Feed fetched once, and keeps what was done since for as long as it lives.
 @MainActor
 @Observable
-final class Deck {
+final class FeedSession {
     /// A Pick or Discard that can be undone; it also marks its article as decided.
     private struct Step: Equatable {
         let id = UUID()
@@ -38,14 +38,14 @@ final class Deck {
     init(sync: SyncCoordinator) {
         self.sync = sync
         let reads = sync.reads
-        sync.register(.deck) { [weak self] in
+        sync.register(.feed) { [weak self] in
             let articles = try await reads.feedFeed().ok.body.json.articles.map(FeedArticle.init)
             return { _ in self?.fetched = articles }
         }
     }
 
-    /// The articles to show, the next one first; nil until the Feed has been fetched (`sync` says why, under `.deck`).
-    var feed: [FeedArticle]? {
+    /// The articles to show, the next one first; nil until the Feed has been fetched (`sync` says why, under `.feed`).
+    var articles: [FeedArticle]? {
         guard let undecided = fetched?.filter({ decided[$0.id] == nil }) else { return nil }
         guard let subscribed = subscribedFeeds else { return undecided }
         return undecided.filter { article in article.feedID.map(subscribed.contains) ?? true }
@@ -68,7 +68,7 @@ final class Deck {
     /// when `id` isn't the first article, or during an outage.
     @discardableResult
     func decide(_ decision: Decision, about id: UUID) -> Bool {
-        guard canDecide, let article = feed?.first, article.id == id else { return false }
+        guard canDecide, let article = articles?.first, article.id == id else { return false }
         let step = Step(article: article, decision: decision)
         decided[id] = step
         history.append(step)

@@ -93,7 +93,7 @@ private struct LetterScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Spacing.space(1)) {
                 Text(verbatim: article.title)
-                    .textStyle(.contentTitle)
+                    .textStyle(.uiHeading)
                     .lineLimit(3)
                 Text(verbatim: article.sourceTitle ?? "")
                     .textStyle(.uiSmall)

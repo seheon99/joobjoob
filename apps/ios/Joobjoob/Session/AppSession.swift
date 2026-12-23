@@ -11,13 +11,13 @@ final class UserSession: Identifiable {
     /// For `.modelContainer` and `@Query`.
     let store: ModelContainer
     let sync: SyncCoordinator
-    let deck: Deck
+    let feed: FeedSession
 
     init(userID: UUID, store: ModelContainer, sync: SyncCoordinator) {
         self.userID = userID
         self.store = store
         self.sync = sync
-        deck = Deck(sync: sync)
+        feed = FeedSession(sync: sync)
     }
 }
 
@@ -218,7 +218,7 @@ final class AppSession {
         guard case .signedIn(let user) = phase else { return }
         try await change(failure: .signOut) {
             // A Decision just made reaches the server before the token is revoked.
-            await user.deck.settled()
+            await user.feed.settled()
             try await endingIfSignedOut { _ = try await user.sync.reads.sessionLogout().noContent }
         }
     }
@@ -269,7 +269,7 @@ final class AppSession {
     private func signingClient() async throws -> Client {
         guard case .signedIn(let user) = phase else { return client(token: try await pendingGuestToken()) }
         // A sign-in revokes the token, so a Decision just made has to reach the server first.
-        await user.deck.settled()
+        await user.feed.settled()
         return user.sync.reads
     }
 

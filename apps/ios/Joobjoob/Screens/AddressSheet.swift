@@ -115,7 +115,7 @@ struct AddressSheet: View {
                 Text(verbatim: addresses.first?.address ?? "")
                     .textStyle(.uiLabel)
                     .textSelection(.enabled)
-                Text(newsletter == nil ? "이제 카탈로그의 뉴스레터를 구독할 수 있어요." : "새 편지가 이 주소로 오면 받은 항목에 쌓여요.")
+                Text(newsletter == nil ? "이제 카탈로그의 뉴스레터를 구독할 수 있어요." : "새 편지가 이 주소로 오면 피드에 쌓여요.")
                     .textStyle(.uiBody)
             }
         } actions: {

@@ -82,7 +82,7 @@ struct RowButtonStyle: ButtonStyle {
     }
 }
 
-/// Checks a feed by its address, then subscribes to it with as many past articles as the reader picks.
+/// Checks a feed by its address, then subscribes to it with as many past articles as the user picks.
 struct FeedImportSheet: View {
     let sync: SyncCoordinator
     /// Given by the Catalog; nil asks for the address first.
@@ -201,7 +201,7 @@ struct FeedImportSheet: View {
             }
         } description: {
             // The Feed is fetched once in a process, so what was imported shows from the next one.
-            Text(imported > 0 ? "앱을 다시 실행하면 받은 항목에서 볼 수 있어요." : "새 소식이 올라오면 받은 항목에 쌓여요.")
+            Text(imported > 0 ? "앱을 다시 실행하면 피드에서 볼 수 있어요." : "새 소식이 올라오면 피드에 쌓여요.")
                 .textStyle(.uiBody)
         } actions: {
             Button("확인") { dismiss() }

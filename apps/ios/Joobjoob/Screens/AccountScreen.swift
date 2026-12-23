@@ -78,7 +78,7 @@ private struct AccountList: View {
                     .textStyle(.uiLabel)
                     .disabled(isDisabled)
                 }
-                Button(isLinked ? "계정 삭제" : "내 데이터 삭제", role: .destructive) {
+                Button(isLinked ? "회원 탈퇴" : "내 데이터 삭제", role: .destructive) {
                     isWithdrawing = true
                 }
                 .textStyle(.uiLabel)
@@ -131,15 +131,15 @@ private struct AccountList: View {
         } message: { method in
             Text("\(method.email ?? method.provider.label) 로그인을 해제할까요?")
         }
-        .alert(isLinked ? "계정 삭제" : "내 데이터 삭제", isPresented: $isWithdrawing) {
+        .alert(isLinked ? "회원 탈퇴" : "내 데이터 삭제", isPresented: $isWithdrawing) {
             Button("취소", role: .cancel) {}
-            Button("삭제", role: .destructive) {
+            Button(isLinked ? "탈퇴" : "삭제", role: .destructive) {
                 run { try await session.withdraw() }
             }
         } message: {
             Text(
                 isLinked
-                    ? "계정을 삭제하면 구독, 소식, 선택 기록과 내 주소가 모두 삭제되고 되돌릴 수 없어요. 삭제할까요?"
+                    ? "탈퇴하면 구독, 소식, 선택 기록과 내 주소가 모두 삭제되고 되돌릴 수 없어요. 탈퇴할까요?"
                     : "이 기기에서 쓰던 구독, 소식, 선택 기록이 서버에서 모두 삭제되고 되돌릴 수 없어요. 삭제할까요?")
         }
     }

@@ -4,9 +4,9 @@ import OpenAPIRuntime
 import OpenAPIURLSession
 import SwiftData
 
-/// Everything fetched once per process. All but the Deck are stored; its owner registers how to load it.
+/// Everything fetched once per process. All but the Feed are stored; its owner registers how to load it.
 enum SyncDataset: String, CaseIterable {
-    case library, subscriptions, catalogs, account, deck
+    case library, subscriptions, catalogs, account, feed
 }
 
 enum SyncFailure: Equatable {
