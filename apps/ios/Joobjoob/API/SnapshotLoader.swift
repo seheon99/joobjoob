@@ -188,7 +188,7 @@ private func replace<Model: PersistentModel>(_: Model.Type, in context: ModelCon
     models().forEach(context.insert)
 }
 
-private func manualSignup(_ signup: Components.Schemas.Signup) -> ManualSignup {
+func manualSignup(_ signup: Components.Schemas.Signup) -> ManualSignup {
     ManualSignup(url: signup.url, address: signup.address, displayName: signup.displayName)
 }
 
