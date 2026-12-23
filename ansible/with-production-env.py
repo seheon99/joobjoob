@@ -6,15 +6,8 @@ import subprocess
 import sys
 
 
-def read_environment(files, keys, env, *, validate_web=False):
-    services = {
-        "production-env": {"image": "scratch", "environment": dict.fromkeys(keys)}
-    }
-    if validate_web:
-        services["web-env"] = {
-            "image": "scratch",
-            "env_file": [{"path": ".web.env", "required": False}],
-        }
+def read_environment(files, services, env):
+    services = {name: {"image": "scratch", **settings} for name, settings in services.items()}
     command = ["docker", "compose"]
     for file in files:
         command.extend(["--env-file", file])
@@ -27,48 +20,64 @@ def read_environment(files, keys, env, *, validate_web=False):
         env=env,
     )
     if config.returncode:
-        filenames = (*files, ".web.env (if present)") if validate_web else files
-        sys.exit(f"Could not read production environment files: {', '.join(filenames)}.")
+        sys.exit("Could not read the production environment files through Docker Compose.")
 
     # Compose escapes dollar signs so its rendered config can be interpolated again.
     project = json.loads(config.stdout.replace("$$", "$"))
-    return project["services"]["production-env"].get("environment", {})
+    return {
+        name: service.get("environment", {})
+        for name, service in project["services"].items()
+    }
 
 
 def main():
     credentials = ("STALWART_URL", "STALWART_USER", "STALWART_PASSWORD")
-    deployment_keys = ("STALWART_MAIL_DOMAIN", "STALWART_REMOVAL_APPROVAL")
+    shared_keys = (
+        "DATABASE_USERNAME",
+        "DATABASE_PASSWORD",
+        "STALWART_MAIL_DOMAIN",
+        "STALWART_REMOVAL_APPROVAL",
+    )
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in credentials + deployment_keys
+        if key not in credentials + shared_keys
     }
-    values = read_environment((".env", ".mail.env"), credentials, env)
+    loaded = read_environment(
+        (".env",),
+        {
+            "shared-env": {"environment": dict.fromkeys(shared_keys)},
+            "mail-env": {"env_file": [".mail.env"]},
+        },
+        env,
+    )
+    mail = loaded["mail-env"]
     for key in credentials:
-        if not values.get(key):
+        if not mail.get(key):
             sys.exit(f"Set {key} in .mail.env.")
 
     command = sys.argv[1:]
     if command[0] == "--deploy":
         command = command[1:]
-        deployment = read_environment(
-            (".api.env", ".database.env", ".mail.env", ".env"),
-            ("DATABASE_PASSWORD", *deployment_keys),
-            env,
-            validate_web=True,
-        )
-        if not deployment.get("DATABASE_PASSWORD"):
+        shared = loaded["shared-env"]
+        if not shared.get("DATABASE_PASSWORD"):
             sys.exit("Set DATABASE_PASSWORD in .env.")
-        domain = deployment.get("STALWART_MAIL_DOMAIN") or ""
+        domain = shared.get("STALWART_MAIL_DOMAIN") or ""
         label = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
         if len(domain) > 253 or not re.fullmatch(rf"{label}(?:\.{label})+", domain):
             sys.exit("Set STALWART_MAIL_DOMAIN to a fully qualified DNS name in the production .env file.")
-        approval = deployment.get("STALWART_REMOVAL_APPROVAL")
+        approval = shared.get("STALWART_REMOVAL_APPROVAL")
         if approval and not re.fullmatch(r"[0-9a-f]{64}", approval):
             sys.exit("STALWART_REMOVAL_APPROVAL must be a lowercase SHA-256 digest.")
-        values.update({key: deployment.get(key) for key in deployment_keys})
+        env.update({key: value for key, value in shared.items() if value is not None})
+        env["DATABASE_USERNAME"] = shared.get("DATABASE_USERNAME") or "postgres"
+        read_environment(
+            (".api.env", ".database.env", ".mail.env", ".env"),
+            {"web-env": {"env_file": [{"path": ".web.env", "required": False}]}},
+            env,
+        )
 
-    env.update({key: value for key, value in values.items() if value is not None})
+    env.update({key: mail[key] for key in credentials})
     os.execvpe(command[0], command, env)
 
 
