@@ -52,7 +52,7 @@ public class StalwartAdmin {
 
 	/** A Stalwart pinned to {@link #RECOVERY_ADMIN} the way production is, on its own network. Not started. */
 	public static GenericContainer<?> container() {
-		return new GenericContainer<>(DockerImageName.parse("stalwartlabs/stalwart:v1.2.4"))
+		return new GenericContainer<>(DockerImageName.parse("stalwartlabs/stalwart:v1.3.2"))
 			.withExposedPorts(SMTP_PORT, HTTP_PORT)
 			.withEnv("STALWART_RECOVERY_ADMIN", RECOVERY_ADMIN)
 			// With a config file present Stalwart skips its setup wizard and starts the mail services.

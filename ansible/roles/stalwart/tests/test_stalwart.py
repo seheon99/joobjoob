@@ -26,10 +26,12 @@ volumes:
   joobjoob-mail-data: !override {}
   joobjoob-mail-etc: !override {}
 """
+# The versions production ran before the one in compose.yaml, oldest first.
+OLD_VERSIONS = ("v1.2.1", "v1.2.4")
 OLD_IMAGE = """
 services:
   joobjoob-mail:
-    image: stalwartlabs/stalwart:v1.2.1
+    image: stalwartlabs/stalwart:{}
 """
 
 
@@ -49,12 +51,11 @@ class GetObjectsTest(unittest.TestCase):
 
 
 class UpgradeTest(unittest.TestCase):
-    def test_reads_every_managed_object_from_data_created_by_an_older_version(self):
+    def test_reads_every_managed_object_from_data_upgraded_through_older_versions(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         directory = Path(temporary.name)
         (directory / "override.yaml").write_text(OVERRIDE)
-        (directory / "old.yaml").write_text(OLD_IMAGE)
         (directory / ".api.env").write_text('STALWART_API_KEY=""\n')
         environment = os.environ | dict.fromkeys((
             "JOOBJOOB_WEB_IMAGE_DIGEST", "JOOBJOOB_API_IMAGE_DIGEST", "POSTGRES_DB", "DATABASE_USERNAME",
@@ -73,7 +74,9 @@ class UpgradeTest(unittest.TestCase):
                    "--file", str(ROLE.parents[2] / "compose.yaml"), "--file", "override.yaml"]
         start = ["up", "--detach", "--no-deps", "--wait", "joobjoob-mail"]
         self.addCleanup(run, *compose, "down", "--volumes")
-        run(*compose, "--file", "old.yaml", *start)
+        for version in OLD_VERSIONS:
+            (directory / "old.yaml").write_text(OLD_IMAGE.format(version))
+            run(*compose, "--file", "old.yaml", *start)
         run(*compose, *start)
 
         run(sys.executable, "-B", str(FILES / "accounts.py"), *compose)

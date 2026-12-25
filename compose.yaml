@@ -70,7 +70,7 @@ services:
     - private-joobjoob-database-net
     - private-observability-net
   joobjoob-mail:
-    image: stalwartlabs/stalwart:v1.2.4
+    image: stalwartlabs/stalwart:v1.3.2
     init: true
     restart: unless-stopped
     environment:
