@@ -1,0 +1,17 @@
+---
+- name: Start the mail server
+  ansible.builtin.command:
+    argv: >-
+      {{ joobjoob_compose_command + ['up', '--pull', 'missing', '--detach', '--no-deps',
+          '--wait', '--wait-timeout', joobjoob_wait_timeout | string, 'joobjoob-mail'] }}
+    chdir: "{{ joobjoob_working_dir }}"
+  register: _mail_result
+  changed_when: _mail_result.stderr is search('(Started|Created|Recreated)')
+
+- name: Ensure the management account and the API key
+  ansible.builtin.command:
+    argv: "{{ [ansible_playbook_python, role_path ~ '/files/accounts.py'] + joobjoob_compose_command }}"
+    chdir: "{{ joobjoob_working_dir }}"
+  environment: "{{ stalwart_management_environment }}"
+  register: _accounts
+  changed_when: _accounts.stdout == 'changed'

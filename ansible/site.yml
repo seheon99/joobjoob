@@ -2,14 +2,32 @@
 - name: Deploy Joobjoob
   hosts: fedora
   gather_facts: false
-  roles:
-    - environment
-    - compose
-    - role: postgresql
+  tasks:
+    - name: Check the settings and render the environment files
+      ansible.builtin.import_role:
+        name: environment
+
+    # Before the API starts, because this creates its Stalwart key.
+    - name: Prepare the Stalwart accounts
+      ansible.builtin.import_role:
+        name: stalwart
+        tasks_from: accounts
+      when: stalwart_mode == "apply"
+
+    - name: Deploy the Compose stack
+      ansible.builtin.import_role:
+        name: compose
+
+    - name: Check the database
+      ansible.builtin.import_role:
+        name: postgresql
       tags: [postgresql]
-    - role: stalwart
+
+    - name: Configure Stalwart
+      ansible.builtin.import_role:
+        name: stalwart
       tags: [stalwart]
-  post_tasks:
+
     - name: Load the managed Stalwart object list
       ansible.builtin.include_vars: roles/stalwart/vars/main.yml
       when: stalwart_mode == "apply"

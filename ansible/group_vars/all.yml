@@ -7,17 +7,32 @@ joobjoob_required_settings:
   - DATABASE_NAME
   - DATABASE_PASSWORD
   - DATABASE_USERNAME
-  - GOOGLE_CLIENT_SECRET
   - GOOGLE_WEB_CLIENT_ID
   - SIGN_IN_MAIL_FROM
   - SMTP_PASSWORD
   - SMTP_USERNAME
-  - STALWART_API_KEY
   - STALWART_MAIL_DOMAIN
   - STALWART_PASSWORD
+# Without the secret the web answers 503 to Google sign-in; everything else works.
+joobjoob_optional_settings:
+  - GOOGLE_CLIENT_SECRET
 
 joobjoob_working_dir: /srv/apps/joobjoob
 joobjoob_web_origin: https://joobjoob.seheon.kr
+joobjoob_wait_timeout: 300
+joobjoob_compose_command:
+  - docker
+  - compose
+  - --file
+  - compose.yaml
+  - --env-file
+  - .api.env
+  - --env-file
+  - .database.env
+  - --env-file
+  - .mail.env
+  - --env-file
+  - .env
 
 # Compose interpolates every file but .web.env, so compose.yaml decides which container gets which key.
 joobjoob_environment_files:
@@ -29,7 +44,8 @@ joobjoob_environment_files:
     STALWART_MAIL_DOMAIN: "{{ stalwart_mail_domain }}"
   .api.env:
     GOOGLE_CLIENT_IDS: "{{ joobjoob_settings.GOOGLE_WEB_CLIENT_ID }}"
-    APPLE_CLIENT_IDS: "{{ joobjoob_settings.APPLE_SERVICES_ID }}"
+    # The web's Services ID and the iOS app's bundle ID.
+    APPLE_CLIENT_IDS: "{{ joobjoob_settings.APPLE_SERVICES_ID }},kr.seheon.joobjoob"
     CORS_ALLOWED_ORIGINS: "{{ joobjoob_web_origin }}"
     SMTP_HOST: smtp.gmail.com
     SMTP_PORT: 587
@@ -38,12 +54,13 @@ joobjoob_environment_files:
     SMTP_PASSWORD: "{{ joobjoob_settings.SMTP_PASSWORD }}"
     SIGN_IN_MAIL_FROM: "{{ joobjoob_settings.SIGN_IN_MAIL_FROM }}"
     SIGN_IN_LINK_ORIGIN: "{{ joobjoob_web_origin }}"
-    STALWART_API_KEY: "{{ joobjoob_settings.STALWART_API_KEY }}"
+    # Kept from the previous file; roles/stalwart/files/accounts.py creates it when it is missing or refused.
+    STALWART_API_KEY: "{{ joobjoob_stalwart_api_key }}"
   .database.env:
     POSTGRES_DB: "{{ joobjoob_settings.DATABASE_NAME }}"
   .mail.env: {}
   .web.env:
-    GOOGLE_CLIENT_SECRET: "{{ joobjoob_settings.GOOGLE_CLIENT_SECRET }}"
+    GOOGLE_CLIENT_SECRET: "{{ joobjoob_settings.GOOGLE_CLIENT_SECRET | default('', true) }}"
 
 stalwart_mail_domain: "{{ joobjoob_settings.STALWART_MAIL_DOMAIN }}"
 stalwart_removal_approval: "{{ joobjoob_settings.STALWART_REMOVAL_APPROVAL | default('', true) }}"

@@ -18,11 +18,14 @@ if "JOOBJOOB_SETTINGS_FILE" in os.environ:
     os.environ["STALWART_PASSWORD"] = settings["STALWART_PASSWORD"]
 
 
-def jmap(methods, credentials=None):
+def basic(credentials):
+    return "Basic " + b64encode(credentials.encode()).decode()
+
+
+def jmap(methods, authorization=None):
     url = os.environ["STALWART_URL"].rstrip("/") + "/jmap/"
-    credentials = credentials or os.environ["STALWART_USER"] + ":" + os.environ["STALWART_PASSWORD"]
     headers = {
-        "Authorization": "Basic " + b64encode(credentials.encode()).decode(),
+        "Authorization": authorization or basic(os.environ["STALWART_USER"] + ":" + os.environ["STALWART_PASSWORD"]),
         "Content-Type": "application/json",
     }
     body = json.dumps({"using": CAPABILITIES, "methodCalls": methods}).encode()

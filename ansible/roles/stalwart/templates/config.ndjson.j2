@@ -1,1 +1,1 @@
-{"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"joobjoob":{"name":{{ stalwart_mail_domain | to_json }}}}}
+{# The line break keeps ansible-core 2.18 from turning the JSON into a Python dictionary. #}{{ "\n" }}{"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"joobjoob":{"name":{{ stalwart_mail_domain | to_json }}}}}
