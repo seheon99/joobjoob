@@ -13,6 +13,7 @@ on:
       - .github/workflows/deploy-production.yml
   workflow_dispatch:
 
+# Also held by production-health.yml, so a check never reads a half-finished deployment.
 concurrency:
   group: joobjoob-deploy
   queue: max
@@ -40,7 +41,8 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
           set -o pipefail
-          .github/scripts/production-ssh 'cd /srv/apps/joobjoob && if test -e release.json; then cat release.json; else echo "{}"; fi' |
+          .github/scripts/with-production-ssh \
+            sh -c 'ssh -F "$PRODUCTION_SSH_CONFIG" production cat /srv/apps/joobjoob/release.json' |
             .github/scripts/production-plan
 
       - uses: actions/setup-java@v6
@@ -72,6 +74,14 @@ jobs:
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
             NEXT_PUBLIC_APPLE_CLIENT_ID=${{ vars.APPLE_SERVICES_ID }}
 
+      - uses: actions/setup-python@v6
+        if: steps.plan.outputs.deploy == 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          python-version: "3.13"
+      # 2.22 is the first version that supports the server's Python 3.15.
+      - run: pip install ansible-core==2.22.1
+        if: steps.plan.outputs.deploy == 'true' || github.event_name == 'workflow_dispatch'
+
       - name: Deploy and verify production
         id: release
         if: steps.plan.outputs.deploy == 'true' || github.event_name == 'workflow_dispatch'
@@ -81,23 +91,35 @@ jobs:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          STALWART_MAIL_DOMAIN: ${{ vars.STALWART_MAIL_DOMAIN }}
           API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.digest }}
           WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.digest }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          STALWART_PASSWORD: ${{ secrets.STALWART_PASSWORD }}
+          APPLE_SERVICES_ID: ${{ vars.APPLE_SERVICES_ID }}
+          DATABASE_NAME: ${{ vars.DATABASE_NAME }}
+          DATABASE_USERNAME: ${{ vars.DATABASE_USERNAME }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          SIGN_IN_MAIL_FROM: ${{ vars.SIGN_IN_MAIL_FROM }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          STALWART_MAIL_DOMAIN: ${{ vars.STALWART_MAIL_DOMAIN }}
+          STALWART_REMOVAL_APPROVAL: ${{ vars.STALWART_REMOVAL_APPROVAL }}
         run: |
           set -o pipefail
+          umask 077
           [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          label='[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
-          if [[ ${#STALWART_MAIL_DOMAIN} -gt 253 || ! "$STALWART_MAIL_DOMAIN" =~ ^$label(\.$label)+$ ]]; then
-            echo 'Set the STALWART_MAIL_DOMAIN repository variable to a fully qualified DNS name.' >&2
-            exit 1
-          fi
-          git archive "$GITHUB_SHA" compose.yaml ansible |
-            .github/scripts/production-ssh "set -eu
-              staging=\$(mktemp -d)
-              trap 'rm -rf \"\$staging\"' EXIT
-              tar -xf - -C \"\$staging\"
-              bash \"\$staging/ansible/deploy-production.sh\" '$GITHUB_SHA' '$API_DIGEST' '$WEB_DIGEST' \"\$staging\" '$STALWART_MAIL_DOMAIN'"
+          # A file keeps the settings off the command line.
+          trap 'rm -f "$RUNNER_TEMP/settings.json"' EXIT
+          jq -n 'env | {
+            DATABASE_PASSWORD, GOOGLE_CLIENT_SECRET, SMTP_PASSWORD, STALWART_PASSWORD,
+            APPLE_SERVICES_ID, DATABASE_NAME, DATABASE_USERNAME, GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID,
+            SIGN_IN_MAIL_FROM, SMTP_USERNAME, STALWART_MAIL_DOMAIN, STALWART_REMOVAL_APPROVAL
+          }' > "$RUNNER_TEMP/settings.json"
+          .github/scripts/with-production-ssh ansible-playbook -i ansible/inventory.yml ansible/site.yml \
+            -e "joobjoob_commit=$GITHUB_SHA joobjoob_api_digest=$API_DIGEST joobjoob_web_digest=$WEB_DIGEST" \
+            -e "joobjoob_settings_file=$RUNNER_TEMP/settings.json stalwart_mode=apply"
 
       - name: Report deployment
         if: always()

@@ -1,0 +1,4 @@
+# Rendered by Ansible on every deployment. Change ansible/group_vars/all.yml, or the GitHub secret or variable, instead.
+{% for key, value in item.value.items() %}
+{{ key }}="{{ value | string | regex_replace('([\\\\"$])', '\\\\\\1') }}"
+{% endfor %}

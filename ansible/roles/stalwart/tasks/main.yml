@@ -4,6 +4,7 @@
     that:
       - stalwart_mode in ['inventory', 'review', 'apply']
       - not ansible_check_mode or stalwart_mode != 'apply'
+      - not stalwart_removal_approval or stalwart_removal_approval is match('^[0-9a-f]{64}\Z')
 
 - name: Validate the managed mail domain
   ansible.builtin.assert:
@@ -16,10 +17,11 @@
 - name: Run Stalwart configuration operation
   ansible.builtin.command:
     argv: >-
-      {{ [ansible_playbook_python, role_path ~ '/files/configure.py',
+      {{ ['python3', '-B', joobjoob_staging.path ~ '/configure.py',
           stalwart_mode, stalwart_container, stalwart_removal_approval]
          + stalwart_config_objects.split() }}
     stdin: "{{ lookup('ansible.builtin.template', 'config.ndjson.j2') if stalwart_mode != 'inventory' else omit }}"
+  environment: "{{ stalwart_management_environment }}"
   check_mode: false
   register: stalwart_result
   changed_when: stalwart_mode == 'apply' and stalwart_result.stdout == 'changed'

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-manifest=$(cat)
+# The file is empty before the first release, and partial if writing it was interrupted.
+manifest=$(jq -ce 'objects' 2>/dev/null || echo '{}')
 commit=$(jq -r '.commit // empty' <<< "$manifest")
 for image in api web; do
   digest=$(jq -r ".${image}_digest // empty" <<< "$manifest")

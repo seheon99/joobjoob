@@ -13,11 +13,19 @@ from urllib.error import HTTPError, URLError
 CAPABILITIES = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
 
 
-def jmap(methods):
+if "JOOBJOOB_SETTINGS_FILE" in os.environ:
+    settings = json.loads(Path(os.environ["JOOBJOOB_SETTINGS_FILE"]).read_text())
+    os.environ["STALWART_PASSWORD"] = settings["STALWART_PASSWORD"]
+
+
+def basic(credentials):
+    return "Basic " + b64encode(credentials.encode()).decode()
+
+
+def jmap(methods, authorization=None):
     url = os.environ["STALWART_URL"].rstrip("/") + "/jmap/"
-    credentials = os.environ["STALWART_USER"] + ":" + os.environ["STALWART_PASSWORD"]
     headers = {
-        "Authorization": "Basic " + b64encode(credentials.encode()).decode(),
+        "Authorization": authorization or basic(os.environ["STALWART_USER"] + ":" + os.environ["STALWART_PASSWORD"]),
         "Content-Type": "application/json",
     }
     body = json.dumps({"using": CAPABILITIES, "methodCalls": methods}).encode()

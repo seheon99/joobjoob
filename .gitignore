@@ -3,4 +3,5 @@
 # Server-only deployment environment
 .env
 .env.*
+.*.env
 !.env.example

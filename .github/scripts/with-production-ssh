@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs a command that can reach the server as the SSH host "production", using $PRODUCTION_SSH_CONFIG.
+set -euo pipefail
+umask 077
+credentials=$(mktemp -d)
+trap 'rm -rf "$credentials"' EXIT
+printf '%s\n' "$SSH_KEY" > "$credentials/key"
+printf '%s\n' "$SSH_KNOWN_HOSTS" > "$credentials/known_hosts"
+cat > "$credentials/config" <<EOF
+Host production
+  HostName $SSH_HOST
+  User $SSH_USER
+  Port ${SSH_PORT:-22}
+  IdentityFile "$credentials/key"
+  IdentitiesOnly yes
+  BatchMode yes
+  StrictHostKeyChecking yes
+  UserKnownHostsFile "$credentials/known_hosts"
+  ServerAliveInterval 15
+EOF
+PRODUCTION_SSH_CONFIG="$credentials/config" "$@"
