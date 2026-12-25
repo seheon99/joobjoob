@@ -1,5 +1,5 @@
 ---
-# Stalwart v1.2.4 server settings. Runtime/account data and managed key material stay on the server.
+# Stalwart v1.3.2 server settings. Runtime/account data and managed key material stay on the server.
 # BlockedIp is omitted because automated bans share that collection.
 stalwart_config_objects: >-
   AccountSettings AcmeProvider AddressBook AiModel Alert AllowedIp Application Asn Authentication
@@ -15,4 +15,4 @@ stalwart_config_objects: >-
   SieveSystemScript SieveUserInterpreter SieveUserScript SmimeTrustAnchor SpamAi SpamClassifier
   SpamDnsblServer SpamDnsblSettings SpamFileExtension SpamPyzor SpamRule SpamSettings SpamTag
   SpfReportSettings StoreLookup SystemSettings TaskManager Tenant TlsReportSettings Tracer
-  TracingStore WebDav WebHook
+  TracingStore VideoProvider WebDav WebHook
