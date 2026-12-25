@@ -50,7 +50,7 @@ jobs:
       - run: ./gradlew verifyJooq build
         working-directory: apps/api
 
-      - uses: seheon99/build-and-deploy/build@224116f5698b03c8f2359427efe66d041ff8206b # v2, not tagged yet
+      - uses: seheon99/build-and-deploy/build@v2.0.1
         with:
           image: ghcr.io/${{ github.repository }}-api
           context: apps/api
