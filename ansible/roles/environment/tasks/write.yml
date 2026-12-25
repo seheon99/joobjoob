@@ -1,0 +1,19 @@
+---
+# The deploy account cannot create or rename files in the deployment directory, so these overwrite in place and leave
+# owner and mode alone. remote_src would not work: it creates a temporary file next to the destination.
+- name: Write compose.yaml
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../compose.yaml"
+    dest: "{{ _directory }}/compose.yaml"
+    unsafe_writes: true # noqa: risky-file-permissions
+
+- name: Write the environment files
+  ansible.builtin.template:
+    src: dotenv.j2
+    dest: "{{ _directory }}/{{ item.key }}"
+    unsafe_writes: true # noqa: risky-file-permissions
+  loop: "{{ joobjoob_environment_files | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  no_log: true
+  diff: false

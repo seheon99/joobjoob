@@ -1,5 +1,4 @@
 ---
-joobjoob_manifest_path: "{{ joobjoob_working_dir }}/release.json"
 joobjoob_commit: ''
 joobjoob_api_digest: ''
 joobjoob_web_digest: ''

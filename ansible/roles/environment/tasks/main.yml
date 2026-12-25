@@ -1,111 +1,40 @@
 ---
-# Nothing is written until every setting and the directory permission are checked, so a bad one leaves the server as it was.
-- name: Require a supported Ansible version
-  ansible.builtin.assert:
-    # The oldest version this playbook was tested with.
-    that: ansible_version.full is version('2.18', '>=')
-    fail_msg: "Install ansible-core 2.18 or later; this is {{ ansible_version.full }}"
-    quiet: true
-
-- name: Find missing and unusable settings
-  ansible.builtin.set_fact:
-    _missing_settings: >-
-      {{ joobjoob_required_settings
-         | reject('in', joobjoob_settings | dict2items | selectattr('value') | map(attribute='key')) }}
-    _multiline_settings: >-
-      {{ joobjoob_settings | dict2items | selectattr('value', 'search', '[\x00-\x1f\x7f]') | map(attribute='key') }}
-    _stalwart_password_length: "{{ joobjoob_settings.STALWART_PASSWORD | default('', true) | length }}"
-  no_log: true
-
-- name: Require every setting
-  ansible.builtin.assert:
-    that: _missing_settings | length == 0
-    fail_msg: "Set these GitHub secrets or repository variables: {{ _missing_settings | join(', ') }}"
-    quiet: true
-
-- name: Validate the settings
-  ansible.builtin.assert:
-    that:
-      - _multiline_settings | length == 0
-      # Stalwart refuses shorter passwords.
-      - _stalwart_password_length | int >= 8
-      - stalwart_mail_domain | length <= 253
-      - stalwart_mail_domain is match('^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+\Z')
-      - not stalwart_removal_approval or stalwart_removal_approval is match('^[0-9a-f]{64}\Z')
-      - joobjoob_commit | length > 0
-      - joobjoob_api_digest is match('^sha256:[0-9a-f]{64}\Z')
-      - joobjoob_web_digest is match('^sha256:[0-9a-f]{64}\Z')
-    fail_msg: >-
-      No setting may contain a line break or control character (found in: {{ _multiline_settings | join(', ') or 'none' }}),
-      STALWART_PASSWORD needs 8 characters, STALWART_MAIL_DOMAIN must be a fully qualified DNS name,
-      STALWART_REMOVAL_APPROVAL a lowercase SHA-256 digest, and both image digests sha256:<64 hex chars>.
-
-- name: Report missing optional settings
-  ansible.builtin.debug:
-    msg: "Not set, so its feature stays off: {{ item }}"
-  loop: "{{ joobjoob_optional_settings }}"
-  when: not joobjoob_settings[item] | default('', true)
-
-- name: Inspect the deployment directory
-  ansible.builtin.stat:
-    path: "{{ joobjoob_working_dir }}"
-  register: _working_dir
-
-- name: Require permission to replace files in the deployment directory
-  ansible.builtin.assert:
-    that:
-      - _working_dir.stat.isdir | default(false)
-      - _working_dir.stat.writeable
-      - _working_dir.stat.executable
-      # With the sticky bit only a file's owner may replace it.
-      - _working_dir.stat.mode[-4] | int is even
-    fail_msg: "{{ joobjoob_working_dir }} must be a directory the deploy account can write to, without the sticky bit"
-    quiet: true
-
-- name: Inspect the current API environment file
-  ansible.builtin.stat:
-    path: "{{ joobjoob_working_dir }}/.api.env"
-    get_checksum: false
-  register: _api_env
-
 - name: Read the current API environment file
   ansible.builtin.slurp:
     src: "{{ joobjoob_working_dir }}/.api.env"
-  when: _api_env.stat.readable | default(false)
-  register: _api_env_content
+  register: _api_env
   no_log: true
 
 - name: Keep the current Stalwart API key
   ansible.builtin.set_fact:
     joobjoob_stalwart_api_key: >-
-      {{ _api_env_content.content | default('') | b64decode
+      {{ _api_env.content | b64decode
          | regex_findall('(?m)^STALWART_API_KEY="([\w-]+)"$') | first | default('') }}
   no_log: true
 
-# No mode: an existing directory may belong to another account.
-- name: Create the Stalwart bootstrap directory # noqa: risky-file-permissions
-  ansible.builtin.file:
-    path: "{{ joobjoob_working_dir }}/ansible/roles/stalwart/files"
-    state: directory
+- name: Write the project to the staging directory
+  ansible.builtin.include_tasks: write.yml
+  vars:
+    _directory: "{{ joobjoob_staging.path }}"
 
-- name: Install the Compose project files
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/{{ item.src }}"
-    dest: "{{ joobjoob_working_dir }}/{{ item.dest }}"
-    mode: '0644'
-  loop:
-    - { src: roles/stalwart/files/bootstrap.json, dest: ansible/roles/stalwart/files/bootstrap.json }
-    - { src: ../compose.yaml, dest: compose.yaml }
-  loop_control:
-    label: "{{ item.dest }}"
-
-- name: Render the production environment files
-  ansible.builtin.template:
-    src: dotenv.j2
-    dest: "{{ joobjoob_working_dir }}/{{ item.key }}"
-    mode: '0600'
-  loop: "{{ joobjoob_environment_files | dict2items }}"
-  loop_control:
-    label: "{{ item.key }}"
+- name: Validate the staged project with the server's Compose
+  ansible.builtin.command:
+    argv: "{{ joobjoob_compose_command + ['config', '--quiet'] }}"
+    chdir: "{{ joobjoob_staging.path }}"
+  register: _compose_config
+  changed_when: false
+  failed_when: false
+  # A parse error can quote part of a secret.
   no_log: true
-  diff: false
+
+- name: Require a valid project
+  ansible.builtin.assert:
+    that: _compose_config.rc == 0
+    fail_msg: Compose on the server rejects the rendered project. Check compose.yaml and ansible/group_vars/all.yml.
+    quiet: true
+
+# An interrupted write leaves a partial file, which the next deployment replaces.
+- name: Write the project to the deployment directory
+  ansible.builtin.include_tasks: write.yml
+  vars:
+    _directory: "{{ joobjoob_working_dir }}"

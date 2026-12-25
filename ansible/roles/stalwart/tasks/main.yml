@@ -17,7 +17,7 @@
 - name: Run Stalwart configuration operation
   ansible.builtin.command:
     argv: >-
-      {{ [ansible_playbook_python, role_path ~ '/files/configure.py',
+      {{ ['python3', '-B', joobjoob_staging.path ~ '/configure.py',
           stalwart_mode, stalwart_container, stalwart_removal_approval]
          + stalwart_config_objects.split() }}
     stdin: "{{ lookup('ansible.builtin.template', 'config.ndjson.j2') if stalwart_mode != 'inventory' else omit }}"

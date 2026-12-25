@@ -1,5 +1,9 @@
 ---
 all:
   hosts:
-    fedora:
-      ansible_connection: local
+    # .github/scripts/with-production-ssh defines this SSH host.
+    production:
+      ansible_ssh_common_args: "-F {{ lookup('ansible.builtin.env', 'PRODUCTION_SSH_CONFIG') }}"
+      ansible_python_interpreter: /usr/bin/python3
+      # Sends modules and their arguments over standard input instead of writing them to files on the server.
+      ansible_pipelining: true

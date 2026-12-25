@@ -1,0 +1,60 @@
+---
+# Only reads: a bad setting or a missing file stops the deployment before it changes the server.
+- name: Find missing and unusable settings
+  ansible.builtin.set_fact:
+    _missing_settings: >-
+      {{ joobjoob_required_settings
+         | reject('in', joobjoob_settings | dict2items | selectattr('value') | map(attribute='key')) }}
+    _multiline_settings: >-
+      {{ joobjoob_settings | dict2items | selectattr('value', 'search', '[\x00-\x1f\x7f]') | map(attribute='key') }}
+    _stalwart_password_length: "{{ joobjoob_settings.STALWART_PASSWORD | default('', true) | length }}"
+  no_log: true
+
+- name: Require every setting
+  ansible.builtin.assert:
+    that: _missing_settings | length == 0
+    fail_msg: "Set these GitHub secrets or repository variables: {{ _missing_settings | join(', ') }}"
+    quiet: true
+
+- name: Validate the settings
+  ansible.builtin.assert:
+    that:
+      - _multiline_settings | length == 0
+      # Stalwart refuses shorter passwords.
+      - _stalwart_password_length | int >= 8
+      - stalwart_mail_domain | length <= 253
+      - stalwart_mail_domain is match('^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+\Z')
+      - not stalwart_removal_approval or stalwart_removal_approval is match('^[0-9a-f]{64}\Z')
+      - joobjoob_commit | length > 0
+      - joobjoob_api_digest is match('^sha256:[0-9a-f]{64}\Z')
+      - joobjoob_web_digest is match('^sha256:[0-9a-f]{64}\Z')
+    fail_msg: >-
+      No setting may contain a line break or control character (found in: {{ _multiline_settings | join(', ') or 'none' }}),
+      STALWART_PASSWORD needs 8 characters, STALWART_MAIL_DOMAIN must be a fully qualified DNS name,
+      STALWART_REMOVAL_APPROVAL a lowercase SHA-256 digest, and both image digests sha256:<64 hex chars>.
+
+- name: Report missing optional settings
+  ansible.builtin.debug:
+    msg: "Not set, so its feature stays off: {{ item }}"
+  loop: "{{ joobjoob_optional_settings }}"
+  when: not joobjoob_settings[item] | default('', true)
+
+- name: Inspect the files the deployment overwrites
+  ansible.builtin.stat:
+    path: "{{ joobjoob_working_dir }}/{{ item }}"
+    get_checksum: false
+  loop: "{{ joobjoob_deployed_files + ['release.json'] }}"
+  register: _files
+
+- name: Require files the deploy account can overwrite
+  ansible.builtin.assert:
+    that: _unusable_files | length == 0
+    fail_msg: >-
+      Create these files in {{ joobjoob_working_dir }} and let the deploy account read and write them, because it cannot
+      create files there: {{ _unusable_files | join(', ') }}
+    quiet: true
+  vars:
+    _unusable_files: >-
+      {{ _files.results | map(attribute='item')
+         | difference(_files.results | selectattr('stat.exists') | selectattr('stat.isreg')
+                      | selectattr('stat.readable') | selectattr('stat.writeable') | map(attribute='item')) }}

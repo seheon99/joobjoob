@@ -1,0 +1,39 @@
+---
+- name: Check production health
+  hosts: production
+  gather_facts: false
+  tasks:
+    - name: Check JMAP health and configuration drift
+      block:
+        - name: Prepare the Stalwart scripts
+          ansible.builtin.import_role:
+            name: stalwart
+            tasks_from: stage
+
+        - name: Run the health check
+          ansible.builtin.command:
+            argv: [python3, -B, "{{ joobjoob_staging.path }}/production_health.py"]
+            chdir: "{{ joobjoob_working_dir }}"
+          environment: "{{ stalwart_management_environment }}"
+          register: health
+          changed_when: false
+          failed_when: false
+
+        - name: Save the report on the runner
+          ansible.builtin.copy:
+            content: "{{ health.stdout }}\n"
+            dest: "{{ joobjoob_health_report }}"
+            mode: '0600'
+          delegate_to: localhost
+
+        - name: Require a healthy server without drift
+          ansible.builtin.assert:
+            that: health.rc == 0
+            fail_msg: The report says what is wrong.
+            quiet: true
+      always:
+        - name: Remove the staging directory
+          ansible.builtin.file:
+            path: "{{ joobjoob_staging.path }}"
+            state: absent
+          when: joobjoob_staging.path is defined

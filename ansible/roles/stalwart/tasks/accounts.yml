@@ -10,7 +10,7 @@
 
 - name: Ensure the management account and the API key
   ansible.builtin.command:
-    argv: "{{ [ansible_playbook_python, role_path ~ '/files/accounts.py'] + joobjoob_compose_command }}"
+    argv: "{{ ['python3', '-B', joobjoob_staging.path ~ '/accounts.py'] + joobjoob_compose_command }}"
     chdir: "{{ joobjoob_working_dir }}"
   environment: "{{ stalwart_management_environment }}"
   register: _accounts

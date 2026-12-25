@@ -1,66 +1,78 @@
 ---
 - name: Deploy Joobjoob
-  hosts: fedora
+  hosts: production
   gather_facts: false
   tasks:
-    - name: Check the settings and render the environment files
+    - name: Check the settings and the server's files
       ansible.builtin.import_role:
         name: environment
+        tasks_from: preflight
 
-    # Before the API starts, because this creates its Stalwart key.
-    - name: Prepare the Stalwart accounts
-      ansible.builtin.import_role:
-        name: stalwart
-        tasks_from: accounts
-      when: stalwart_mode == "apply"
+    - name: Deploy and verify
+      block:
+        - name: Prepare the Stalwart scripts
+          ansible.builtin.import_role:
+            name: stalwart
+            tasks_from: stage
+          tags: [always]
 
-    - name: Deploy the Compose stack
-      ansible.builtin.import_role:
-        name: compose
+        - name: Write the Compose project and its environment files
+          ansible.builtin.import_role:
+            name: environment
 
-    - name: Check the database
-      ansible.builtin.import_role:
-        name: postgresql
-      tags: [postgresql]
+        # Before the API starts, because this creates its Stalwart key.
+        - name: Prepare the Stalwart accounts
+          ansible.builtin.import_role:
+            name: stalwart
+            tasks_from: accounts
+          when: stalwart_mode == "apply"
 
-    - name: Configure Stalwart
-      ansible.builtin.import_role:
-        name: stalwart
-      tags: [stalwart]
+        - name: Deploy the Compose stack
+          ansible.builtin.import_role:
+            name: compose
 
-    - name: Load the managed Stalwart object list
-      ansible.builtin.include_vars: roles/stalwart/vars/main.yml
-      when: stalwart_mode == "apply"
+        - name: Check the database
+          ansible.builtin.import_role:
+            name: postgresql
+          tags: [postgresql]
 
-    - name: Record verified JMAP configuration
-      ansible.builtin.command:
-        argv: >-
-          {{ [ansible_playbook_python, playbook_dir ~ '/roles/stalwart/files/production_health.py', 'baseline']
-             + stalwart_config_objects.split() }}
-      environment: "{{ stalwart_management_environment }}"
-      register: stalwart_baseline
-      changed_when: false
-      no_log: true
-      when: stalwart_mode == "apply"
+        - name: Configure Stalwart
+          ansible.builtin.import_role:
+            name: stalwart
+          tags: [stalwart]
 
-    - name: Write manifest to staging location
-      ansible.builtin.copy:
-        content: "{{ manifest | to_nice_json }}\n"
-        dest: "{{ joobjoob_manifest_path }}.next"
-        mode: '0600'
-      when: stalwart_mode == "apply"
-      vars:
-        manifest:
-          commit: "{{ joobjoob_commit }}"
-          api_digest: "{{ joobjoob_api_digest }}"
-          web_digest: "{{ joobjoob_web_digest }}"
-          stalwart: "{{ stalwart_baseline.stdout | from_json }}"
+        - name: Load the managed Stalwart object list
+          ansible.builtin.include_vars: roles/stalwart/vars/main.yml
+          when: stalwart_mode == "apply"
 
-    - name: Promote manifest atomically
-      ansible.builtin.command:
-        argv:
-          - mv
-          - "{{ joobjoob_manifest_path }}.next"
-          - "{{ joobjoob_manifest_path }}"
-      changed_when: true
-      when: stalwart_mode == "apply"
+        - name: Record verified JMAP configuration
+          ansible.builtin.command:
+            argv: >-
+              {{ ['python3', '-B', joobjoob_staging.path ~ '/production_health.py', 'baseline']
+                 + stalwart_config_objects.split() }}
+          environment: "{{ stalwart_management_environment }}"
+          register: stalwart_baseline
+          changed_when: false
+          no_log: true
+          when: stalwart_mode == "apply"
+
+        # production-plan treats an empty or partial file as no verified release.
+        - name: Record the verified release
+          ansible.builtin.copy:
+            content: "{{ manifest | to_nice_json }}\n"
+            dest: "{{ joobjoob_working_dir }}/release.json"
+            unsafe_writes: true # noqa: risky-file-permissions
+          when: stalwart_mode == "apply"
+          vars:
+            manifest:
+              commit: "{{ joobjoob_commit }}"
+              api_digest: "{{ joobjoob_api_digest }}"
+              web_digest: "{{ joobjoob_web_digest }}"
+              stalwart: "{{ stalwart_baseline.stdout | from_json }}"
+      always:
+        - name: Remove the staging directory
+          ansible.builtin.file:
+            path: "{{ joobjoob_staging.path }}"
+            state: absent
+          when: joobjoob_staging.path is defined
+          tags: [always]

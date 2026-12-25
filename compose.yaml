@@ -3,8 +3,8 @@ services:
   joobjoob-web:
     image: ghcr.io/seheon99/joobjoob@${JOOBJOOB_WEB_IMAGE_DIGEST}
     restart: unless-stopped
-    env_file:
-    - .web.env
+    environment:
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     networks:
     - public-traefik-net
   joobjoob-api:
@@ -101,7 +101,7 @@ services:
 configs:
   # With a config file present Stalwart skips its setup wizard.
   stalwart-config:
-    file: ./ansible/roles/stalwart/files/bootstrap.json
+    content: '{"@type":"RocksDb","path":"/var/lib/stalwart/"}'
 networks:
   public-traefik-net:
     external: true

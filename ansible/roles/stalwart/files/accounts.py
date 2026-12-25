@@ -120,11 +120,8 @@ def ensure_api_key(domain):
     key = create("ApiKey", {"description": "Joobjoob API"}, accountId=account["id"])["secret"]
     if not re.fullmatch(r"[\w-]+", key):  # URL-safe Base64, which needs no escaping in the file
         raise RuntimeError("Stalwart returned an API key in an unknown format")
-    replacement = Path(f"{API_ENVIRONMENT}.next")
-    replacement.unlink(missing_ok=True)
-    replacement.touch(mode=0o600)
-    replacement.write_text(API_KEY_LINE.sub(f'STALWART_API_KEY="{key}"', environment))
-    replacement.replace(API_ENVIRONMENT)
+    # In place, because the deploy account cannot create or rename files here.
+    API_ENVIRONMENT.write_text(API_KEY_LINE.sub(f'STALWART_API_KEY="{key}"', environment))
     if old:
         call("x:ApiKey/set", {"accountId": account["id"], "destroy": old})
     return True
