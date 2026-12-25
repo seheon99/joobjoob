@@ -80,6 +80,9 @@ services:
       STALWART_RECOVERY_ADMIN:
       STALWART_RECOVERY_MODE:
       STALWART_PUBLIC_URL:
+      # At startup, gives the default roles the permissions that newer versions introduced. An upgrade doesn't.
+      # https://stalw.art/docs/auth/authorization/permissions#default-roles-on-upgraded-servers
+      STALWART_UPDATE_ROLE_PERMISSIONS: 'true'
     configs:
     - source: stalwart-config
       target: /etc/stalwart/config.json
