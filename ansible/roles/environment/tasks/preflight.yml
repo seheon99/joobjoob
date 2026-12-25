@@ -58,3 +58,21 @@
       {{ _files.results | map(attribute='item')
          | difference(_files.results | selectattr('stat.exists') | selectattr('stat.isreg')
                       | selectattr('stat.readable') | selectattr('stat.writeable') | map(attribute='item')) }}
+
+- name: List the server's Docker networks
+  ansible.builtin.command:
+    argv: [docker, network, ls, --format, !unsafe '{{ .Name }}']
+  register: _networks
+  changed_when: false
+
+# Compose refuses to start a service whose external network is missing, after the files are already written.
+- name: Require the external networks
+  ansible.builtin.assert:
+    that: _missing_networks | length == 0
+    fail_msg: "Create these Docker networks on the server, because Compose does not: {{ _missing_networks | join(', ') }}"
+    quiet: true
+  vars:
+    _external_networks: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../compose.yaml') | from_yaml).networks
+         | dict2items | selectattr('value.external', 'defined') | map(attribute='key') }}
+    _missing_networks: "{{ _external_networks | difference(_networks.stdout_lines) }}"
