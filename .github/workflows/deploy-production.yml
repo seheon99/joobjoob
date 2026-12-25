@@ -31,6 +31,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Also fails the job if the server does not answer a ping through the tailnet.
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TAILSCALE_CLIENT_ID }}
+          audience: ${{ vars.TAILSCALE_AUDIENCE }}
+          tags: tag:ci-deploy
+          ping: ${{ secrets.SSH_HOST }}
       - name: Plan against the last verified release
         id: plan
         env:
@@ -55,20 +63,18 @@ jobs:
       - run: ./gradlew verifyJooq build
         if: steps.plan.outputs.api_changed == 'true'
         working-directory: apps/api
-      - uses: seheon99/build-and-deploy/build@v1.5.0
+      - uses: seheon99/build-and-deploy/build@224116f5698b03c8f2359427efe66d041ff8206b # v2, not tagged yet
         id: api
         if: steps.plan.outputs.api_changed == 'true'
         with:
-          registry: ghcr.io/${{ github.repository }}-api
+          image: ghcr.io/${{ github.repository }}-api
           context: apps/api
-          skip-checkout: true
-      - uses: seheon99/build-and-deploy/build@v1.5.0
+      - uses: seheon99/build-and-deploy/build@224116f5698b03c8f2359427efe66d041ff8206b # v2, not tagged yet
         id: web
         if: steps.plan.outputs.web_changed == 'true'
         with:
-          registry: ghcr.io/${{ github.repository }}
+          image: ghcr.io/${{ github.repository }}
           context: apps/web
-          skip-checkout: true
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.API_URL }}
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -91,8 +97,8 @@ jobs:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.digest }}
-          WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.digest }}
+          API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.image }}
+          WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.image }}
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
@@ -109,6 +115,8 @@ jobs:
         run: |
           set -o pipefail
           umask 077
+          # A new build gives repository@sha256:..., the plan gives only the digest.
+          API_DIGEST=${API_DIGEST#*@} WEB_DIGEST=${WEB_DIGEST#*@}
           [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           # A file keeps the settings off the command line.
           trap 'rm -f "$RUNNER_TEMP/settings.json"' EXIT
@@ -126,8 +134,9 @@ jobs:
         env:
           OUTCOME: ${{ job.status }}
           RELEASE: ${{ steps.release.outcome }}
-          API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.digest }}
-          WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.digest }}
+          API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.image }}
+          WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.image }}
         run: |
+          API_DIGEST=${API_DIGEST#*@} WEB_DIGEST=${WEB_DIGEST#*@}
           printf '### Production deployment\n\n- Workflow: %s\n- Deployment: %s\n- Commit: `%s`\n- API: `%s`\n- Web: `%s`\n' \
             "$OUTCOME" "$RELEASE" "$GITHUB_SHA" "${API_DIGEST:-unavailable}" "${WEB_DIGEST:-unavailable}" >> "$GITHUB_STEP_SUMMARY"

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: joobjoob-deploy
@@ -25,6 +26,14 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install ansible-core==2.22.1
+      # Also fails the job if the server does not answer a ping through the tailnet.
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TAILSCALE_CLIENT_ID }}
+          audience: ${{ vars.TAILSCALE_AUDIENCE }}
+          tags: tag:ci-deploy
+          ping: ${{ secrets.SSH_HOST }}
       - name: Check JMAP health and configuration
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
