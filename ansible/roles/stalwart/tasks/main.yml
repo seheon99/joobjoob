@@ -14,6 +14,16 @@
     fail_msg: stalwart_mail_domain must be a fully qualified DNS name.
   when: stalwart_mode != 'inventory'
 
+- name: Ensure the management account
+  ansible.builtin.command:
+    argv: >-
+      {{ [ansible_playbook_python, role_path ~ '/files/management_account.py'] + joobjoob_compose_command }}
+    chdir: "{{ joobjoob_working_dir }}"
+  environment: "{{ stalwart_management_environment }}"
+  register: _management_account
+  changed_when: _management_account.stdout == 'changed'
+  when: stalwart_mode == 'apply'
+
 - name: Run Stalwart configuration operation
   ansible.builtin.command:
     argv: >-
@@ -21,6 +31,7 @@
           stalwart_mode, stalwart_container, stalwart_removal_approval]
          + stalwart_config_objects.split() }}
     stdin: "{{ lookup('ansible.builtin.template', 'config.ndjson.j2') if stalwart_mode != 'inventory' else omit }}"
+  environment: "{{ stalwart_management_environment }}"
   check_mode: false
   register: stalwart_result
   changed_when: stalwart_mode == 'apply' and stalwart_result.stdout == 'changed'

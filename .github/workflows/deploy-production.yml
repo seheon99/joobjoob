@@ -83,10 +83,31 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           API_DIGEST: ${{ steps.plan.outputs.api_changed != 'true' && steps.plan.outputs.api_digest || steps.api.outputs.digest }}
           WEB_DIGEST: ${{ steps.plan.outputs.web_changed != 'true' && steps.plan.outputs.web_digest || steps.web.outputs.digest }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          STALWART_API_KEY: ${{ secrets.STALWART_API_KEY }}
+          STALWART_PASSWORD: ${{ secrets.STALWART_PASSWORD }}
+          APPLE_SERVICES_ID: ${{ vars.APPLE_SERVICES_ID }}
+          DATABASE_NAME: ${{ vars.DATABASE_NAME }}
+          DATABASE_USERNAME: ${{ vars.DATABASE_USERNAME }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          SIGN_IN_MAIL_FROM: ${{ vars.SIGN_IN_MAIL_FROM }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          STALWART_MAIL_DOMAIN: ${{ vars.STALWART_MAIL_DOMAIN }}
+          STALWART_REMOVAL_APPROVAL: ${{ vars.STALWART_REMOVAL_APPROVAL }}
         run: |
           set -o pipefail
+          umask 077
           [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          git archive "$GITHUB_SHA" compose.yaml ansible |
+          # The settings travel inside the archive on standard input, never on a command line.
+          trap 'rm -f "$RUNNER_TEMP/settings.json"' EXIT
+          jq -n 'env | {
+            DATABASE_PASSWORD, GOOGLE_CLIENT_SECRET, SMTP_PASSWORD, STALWART_API_KEY, STALWART_PASSWORD,
+            APPLE_SERVICES_ID, DATABASE_NAME, DATABASE_USERNAME, GOOGLE_WEB_CLIENT_ID, SIGN_IN_MAIL_FROM,
+            SMTP_USERNAME, STALWART_MAIL_DOMAIN, STALWART_REMOVAL_APPROVAL
+          }' > "$RUNNER_TEMP/settings.json"
+          git archive --add-file="$RUNNER_TEMP/settings.json" "$GITHUB_SHA" compose.yaml ansible |
             .github/scripts/production-ssh "set -eu
               staging=\$(mktemp -d)
               trap 'rm -rf \"\$staging\"' EXIT

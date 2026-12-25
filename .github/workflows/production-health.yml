@@ -24,11 +24,17 @@ jobs:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          STALWART_PASSWORD: ${{ secrets.STALWART_PASSWORD }}
+          STALWART_MAIL_DOMAIN: ${{ vars.STALWART_MAIL_DOMAIN }}
         run: |
           status=0
           set -o pipefail
-          report=$(git archive "$GITHUB_SHA" ansible/with-production-env.py ansible/roles/stalwart/files/production_health.py |
-            timeout 120 .github/scripts/production-ssh '
+          [[ "$STALWART_MAIL_DOMAIN" =~ ^[a-zA-Z0-9.-]+$ ]]
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/settings.json"' EXIT
+          jq -n 'env | {STALWART_PASSWORD}' > "$RUNNER_TEMP/settings.json"
+          report=$(git archive --add-file="$RUNNER_TEMP/settings.json" "$GITHUB_SHA" ansible/roles/stalwart/files/production_health.py |
+            timeout 120 .github/scripts/production-ssh "STALWART_USER=joobjoob-ansible@$STALWART_MAIL_DOMAIN"'
               set -eu
               cd /srv/apps/joobjoob
               exec 9<.deployment.lock
@@ -36,8 +42,8 @@ jobs:
               staging=$(mktemp -d)
               trap "rm -rf \"$staging\"" EXIT
               tar -xf - -C "$staging"
-              python3 -B "$staging/ansible/with-production-env.py" \
-                python3 -B "$staging/ansible/roles/stalwart/files/production_health.py"
+              export STALWART_USER STALWART_URL=http://127.0.0.1:8888 JOOBJOOB_SETTINGS_FILE="$staging/settings.json"
+              python3 -B "$staging/ansible/roles/stalwart/files/production_health.py"
             ' 2>/dev/null) || status=$?
 
           {

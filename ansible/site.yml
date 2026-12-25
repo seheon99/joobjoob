@@ -3,7 +3,7 @@
   hosts: fedora
   gather_facts: false
   roles:
-    - credentials
+    - environment
     - compose
     - role: postgresql
       tags: [postgresql]
@@ -19,6 +19,7 @@
         argv: >-
           {{ [ansible_playbook_python, playbook_dir ~ '/roles/stalwart/files/production_health.py', 'baseline']
              + stalwart_config_objects.split() }}
+      environment: "{{ stalwart_management_environment }}"
       register: stalwart_baseline
       changed_when: false
       no_log: true

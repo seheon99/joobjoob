@@ -1,9 +1,5 @@
 ---
 all:
-  vars:
-    stalwart_mail_domain: "{{ lookup('ansible.builtin.env', 'STALWART_MAIL_DOMAIN') }}"
-    stalwart_removal_approval: "{{ lookup('ansible.builtin.env', 'STALWART_REMOVAL_APPROVAL') }}"
   hosts:
     fedora:
       ansible_connection: local
-      joobjoob_working_dir: /srv/apps/joobjoob

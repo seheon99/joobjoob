@@ -4,8 +4,7 @@ services:
     image: ghcr.io/seheon99/joobjoob@${JOOBJOOB_WEB_IMAGE_DIGEST}
     restart: unless-stopped
     env_file:
-    - path: .web.env
-      required: false
+    - .web.env
     networks:
     - public-traefik-net
   joobjoob-api:
@@ -13,8 +12,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_HOST: ${DATABASE_HOST:-joobjoob-database}
-      DATABASE_DBNAME: ${DATABASE_DBNAME:-${POSTGRES_DB:-${DATABASE_USERNAME:-postgres}}}
-      DATABASE_USERNAME: ${DATABASE_USERNAME:-postgres}
+      DATABASE_DBNAME: ${POSTGRES_DB:?Set POSTGRES_DB in .database.env}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:?Set DATABASE_USERNAME in .env}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
       GOOGLE_CLIENT_IDS:
       GOOGLE_JWK_SET_URI:
@@ -57,8 +56,8 @@ services:
     image: postgres:18
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DATABASE_USERNAME:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-${DATABASE_USERNAME:-postgres}}
+      POSTGRES_USER: ${DATABASE_USERNAME:?Set DATABASE_USERNAME in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .database.env}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
     volumes:
     - joobjoob-database-data:/var/lib/postgresql
