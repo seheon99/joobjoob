@@ -37,10 +37,13 @@ def get_objects(names, **arguments):
     objects = {}
     for start in range(0, len(names), 10):
         methods = [[f"x:{name}/get", arguments, name] for name in names[start:start + 10]]
-        results = jmap(methods)
-        if [item[0] for item in results] != [item[0] for item in methods]:
-            raise RuntimeError("Stalwart did not return the requested settings")
-        objects.update((name, result["list"]) for _, result, name in results)
+        results = {name: (answer, result) for answer, result, name in jmap(methods)}
+        for method, _, name in methods:
+            answer, result = results.get(name, ("nothing", {}))
+            if answer != method:
+                raise RuntimeError(
+                    f"Stalwart answered {method} with {answer}: {result.get('type')}: {result.get('description')}")
+            objects[name] = result["list"]
     return objects
 
 
