@@ -1,0 +1,107 @@
+name: Joobjoob
+options:
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: ko
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Collects the strings for Localizable.xcstrings at build time.
+    SWIFT_EMIT_LOC_STRINGS: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 10.1.0
+  swift-openapi-generator:
+    url: https://github.com/apple/swift-openapi-generator
+    exactVersion: 1.14.4
+  swift-openapi-runtime:
+    url: https://github.com/apple/swift-openapi-runtime
+    exactVersion: 1.13.4
+  swift-openapi-urlsession:
+    url: https://github.com/apple/swift-openapi-urlsession
+    exactVersion: 1.4.0
+  swift-http-types:
+    url: https://github.com/apple/swift-http-types
+    from: 1.0.0
+targets:
+  Joobjoob:
+    type: application
+    platform: iOS
+    sources:
+      - Joobjoob
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: kr.seheon.joobjoob
+        # There is no app icon yet; an upload to App Store Connect needs one.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: Joobjoob/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: ko
+        CFBundleDisplayName: 줍줍
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        # ADR 0004's typefaces, converted from apps/web/public/fonts, where their OFL texts also come from.
+        UIAppFonts:
+          - SpoqaHanSansNeo-Regular.otf
+          - SpoqaHanSansNeo-Medium.otf
+          - SpoqaHanSansNeo-Bold.otf
+          - MaruBuri-Regular.ttf
+          - MaruBuri-Bold.ttf
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        APIBaseURL: $(API_BASE_URL)
+        GIDClientID: $(GOOGLE_IOS_CLIENT_ID)
+        # Google's redirect back to the app: the client ID reversed, so the ".apps.googleusercontent.com" is cut off.
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLSchemes:
+              - com.googleusercontent.apps.$(GOOGLE_IOS_CLIENT_ID:base:base:base)
+        WebDomain: $(WEB_DOMAIN)
+    entitlements:
+      path: Joobjoob/Joobjoob.entitlements
+      properties:
+        com.apple.developer.applesignin:
+          - Default
+        com.apple.developer.associated-domains:
+          - applinks:$(WEB_DOMAIN)
+    dependencies:
+      - package: swift-openapi-runtime
+        product: OpenAPIRuntime
+      - package: swift-openapi-urlsession
+        product: OpenAPIURLSession
+      - package: swift-http-types
+        product: HTTPTypes
+      - package: GoogleSignIn
+        product: GoogleSignIn
+    buildToolPlugins:
+      - plugin: OpenAPIGenerator
+        package: swift-openapi-generator
+    scheme:
+      testTargets:
+        - JoobjoobTests
+  JoobjoobTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - JoobjoobTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: kr.seheon.joobjoob.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Joobjoob
+      - package: swift-openapi-runtime
+        product: OpenAPIRuntime
+      - package: swift-http-types
+        product: HTTPTypes

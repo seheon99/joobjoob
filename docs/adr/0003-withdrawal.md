@@ -6,11 +6,12 @@ status: accepted
 
 > **Implemented for #45 in #87.** `DELETE /v1/me` (Account User or Guest User) and Apple's `account-delete` notice both call `Withdrawals.withdraw` in `apps/api/.../identity/internal`.
 
-A withdrawal, or a Guest User's data deletion, is one irreversible transaction. Every table that holds a user's data cascades from `users`, so deleting the user row deletes their identities, sessions, subscriptions, requests, personal address row, mail rows, private feeds and articles, article states and state changes. Event publications whose serialized event mentions the user are deleted too. Before the delete, `UserWithdrawing` listeners keep the only things that outlive the user. They run synchronously in the same transaction:
+A withdrawal, or a Guest User's data deletion, is one irreversible transaction. Every table that holds a user's data cascades from `users`, so deleting the user row deletes their identities, sessions, subscriptions, requests, personal address row, mail rows, private feeds and articles, article states and state changes. Event publications whose serialized event mentions the user are deleted too. The one exception is `sign_in_emails`, whose rows outlive the user by about a day. Apart from those, only what `UserWithdrawing` listeners keep outlives the user; they run synchronously before the delete, in the same transaction:
 
 | Kept | Contents | Why | How long |
 |---|---|---|---|
 | `withdrawn_weekly_consumption` | week (Monday, Asia/Seoul) → summed consumption | Consumption is the North Star input; the per-user rows can't be shown to be anonymous | indefinitely |
+| `sign_in_emails` | the address a sign-in mail went to, when, and the hashes of its link and code; who asked is set to NULL | the sending limits count rows, so deleting them would let a withdrawal reset an address's limit | a day: an hourly purge, which also runs before every sign-in mail, deletes rows that old, so at most 25 hours |
 | `retired_handles` | the handle only | newsletters keep mailing the address; a new owner must never receive it | indefinitely |
 | withdrawal ledger (a file, not in the database) | bare user id, day withdrawn | a database restore must not bring the user back | `WITHDRAWAL_LEDGER_RETENTION` (default 90 days) |
 

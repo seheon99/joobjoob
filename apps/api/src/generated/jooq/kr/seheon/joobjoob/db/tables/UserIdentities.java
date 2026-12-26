@@ -13,6 +13,7 @@ import java.util.UUID;
 import javax.annotation.processing.Generated;
 
 import kr.seheon.joobjoob.db.DefaultSchema;
+import kr.seheon.joobjoob.db.Indexes;
 import kr.seheon.joobjoob.db.Keys;
 import kr.seheon.joobjoob.db.tables.Users.UsersPath;
 import kr.seheon.joobjoob.db.tables.records.UserIdentitiesRecord;
@@ -21,6 +22,7 @@ import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -174,13 +176,18 @@ public class UserIdentities extends TableImpl<UserIdentitiesRecord> {
     }
 
     @Override
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.USER_IDENTITIES_USER_ID_IDX, Indexes.USER_IDENTITIES_USER_ID_SOCIAL_PROVIDER_KEY);
+    }
+
+    @Override
     public UniqueKey<UserIdentitiesRecord> getPrimaryKey() {
         return Keys.USER_IDENTITIES_PKEY;
     }
 
     @Override
     public List<UniqueKey<UserIdentitiesRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.USER_IDENTITIES_PROVIDER_SUBJECT_KEY, Keys.USER_IDENTITIES_USER_ID_PROVIDER_KEY);
+        return Arrays.asList(Keys.USER_IDENTITIES_PROVIDER_SUBJECT_KEY);
     }
 
     @Override
@@ -203,7 +210,7 @@ public class UserIdentities extends TableImpl<UserIdentitiesRecord> {
     @Override
     public List<Check<UserIdentitiesRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name("user_identities_provider_check"), "((provider = ANY (ARRAY['google'::text, 'apple'::text])))", true)
+            Internal.createCheck(this, DSL.name("user_identities_provider_check"), "((provider = ANY (ARRAY['google'::text, 'apple'::text, 'email'::text])))", true)
         );
     }
 

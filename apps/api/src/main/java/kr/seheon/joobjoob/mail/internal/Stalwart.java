@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import kr.seheon.joobjoob.mail.Mails;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
@@ -186,7 +187,7 @@ public class Stalwart {
 	}
 
 	/** The mail's first HTML and plain-text bodies, each null when absent; empty when Stalwart no longer has it. */
-	Optional<Body> body(String accountId, String emailId) {
+	public Optional<Mails.Body> body(String accountId, String emailId) {
 		JsonNode response = call(List.of(List.of("Email/get",
 				Map.of("accountId", accountId, "ids", List.of(emailId), "properties",
 						List.of("htmlBody", "textBody", "bodyValues"), "fetchHTMLBodyValues", true,
@@ -198,7 +199,7 @@ public class Stalwart {
 		if (email.isMissingNode()) {
 			return Optional.empty();
 		}
-		return Optional.of(new Body(bodyValue(email, "htmlBody", "text/html"), bodyValue(email, "textBody", "text/plain")));
+		return Optional.of(new Mails.Body(bodyValue(email, "htmlBody", "text/html"), bodyValue(email, "textBody", "text/plain")));
 	}
 
 	/** The value of the first part of {@code type} in the body list {@code property}; JMAP lists fallbacks there too. */
@@ -209,9 +210,6 @@ public class Stalwart {
 			}
 		}
 		return null;
-	}
-
-	record Body(String html, String text) {
 	}
 
 	/** The mail's raw RFC 5322 bytes. */

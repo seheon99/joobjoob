@@ -1,5 +1,5 @@
 "use client";
-import { SignInButtons } from "@/components/account/sign-in-buttons";
+import { SignInOptions } from "@/components/account/sign-in-options";
 import { LegalLinks } from "@/components/legal-links";
 import { GateSheet } from "@/components/sheet/gate-sheet";
 
@@ -21,7 +21,7 @@ export function SignInGate({
       description="뉴스레터를 받아보려면 로그인을 해야합니다."
     >
       <div className="flex flex-col gap-3">
-        <SignInButtons onSignedIn={onSignedIn} />
+        <SignInOptions onSignedIn={onSignedIn} />
         <LegalLinks />
       </div>
     </GateSheet>

@@ -1,0 +1,149 @@
+name: Release iOS
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "apps/ios/**"
+      - "apps/api/openapi.yaml"
+      - ".github/workflows/release-ios.yml"
+  pull_request:
+    branches: ["main"]
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
+jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- apps/ios/ apps/api/openapi.yaml .github/workflows/release-ios.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              exit "$status"
+            fi
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.relevant != 'false') }}
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate the Xcode project
+        working-directory: apps/ios
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen
+
+      - name: Test on a simulator
+        working-directory: apps/ios
+        run: |
+          # The newest iOS runtime's first iPhone, so a runner image update doesn't break a device name.
+          device=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-"))]
+            | sort_by(.key | [scan("[0-9]+") | tonumber]) | last
+            | [.value[] | select(.name | startswith("iPhone"))] | first | .udid')
+          # -skipPackagePluginValidation: nobody is there to trust the OpenAPI generator's build plugin.
+          xcodebuild test -project Joobjoob.xcodeproj -scheme Joobjoob \
+            -destination "id=$device" -skipPackagePluginValidation
+
+  # A job's `if` can't read secrets, so this one tells testflight whether they exist.
+  testflight-settings:
+    needs: build
+    # A status function is needed: on a push `changes` is skipped, which would skip this job too.
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          READY: ${{ secrets.APP_STORE_CONNECT_API_KEY != '' && secrets.APP_STORE_CONNECT_API_KEY_ID != '' && secrets.APP_STORE_CONNECT_API_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' && vars.API_URL != '' }}
+        run: echo "ready=$READY" >> "$GITHUB_OUTPUT"
+
+  testflight:
+    needs: testflight-settings
+    if: ${{ !cancelled() && needs.testflight-settings.result == 'success' && needs.testflight-settings.outputs.ready == 'true' }}
+    concurrency:
+      group: joobjoob-testflight
+      cancel-in-progress: false
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate the Xcode project
+        working-directory: apps/ios
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen
+
+      - name: Write the App Store Connect API key
+        env:
+          # The .p8 file, base64-encoded.
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: (umask 077 && printf '%s' "$KEY" | base64 --decode > "$RUNNER_TEMP/api-key.p8")
+
+      - name: Archive
+        working-directory: apps/ios
+        env:
+          API_URL: ${{ vars.API_URL }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          xcodebuild archive -project Joobjoob.xcodeproj -scheme Joobjoob \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Joobjoob.xcarchive" \
+            -skipPackagePluginValidation -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/api-key.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            API_BASE_URL="$API_URL" GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID"
+
+      - name: Upload to TestFlight
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Joobjoob.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/api-key.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"

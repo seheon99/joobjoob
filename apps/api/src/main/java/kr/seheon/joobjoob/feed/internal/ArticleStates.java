@@ -3,6 +3,7 @@ package kr.seheon.joobjoob.feed.internal;
 import static kr.seheon.joobjoob.db.Tables.ARTICLE_STATE_CHANGES;
 import static kr.seheon.joobjoob.db.Tables.USER_ARTICLE_STATES;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Locale;
@@ -30,6 +31,7 @@ class ArticleStates {
 
 	}
 
+	@Schema(requiredProperties = { "articleId", "state", "changedAt" })
 	record Stored(UUID articleId, State state, Instant changedAt) {
 	}
 

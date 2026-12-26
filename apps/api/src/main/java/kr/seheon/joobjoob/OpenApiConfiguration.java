@@ -5,6 +5,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.Discriminator;
 import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
@@ -113,6 +114,21 @@ class OpenApiConfiguration {
 				.filter(operation -> operation.getSecurity() == null)
 				.forEach(operation -> operation.getResponses().addApiResponse("401",
 						new ApiResponse().description("Missing, expired or revoked bearer token")));
+		};
+	}
+
+	/**
+	 * springdoc lists the subscription list's item types as a bare {@code oneOf}. Without the discriminator a
+	 * generated client decodes each item as whichever type parses first.
+	 */
+	@Bean
+	OpenApiCustomizer subscriptionKinds() {
+		return api -> {
+			Schema<?> list = (Schema<?>) api.getComponents().getSchemas().get("SubscriptionList");
+			Schema<?> subscriptions = (Schema<?>) list.getProperties().get("subscriptions");
+			subscriptions.getItems().discriminator(new Discriminator().propertyName("kind")
+				.mapping("NEWSLETTER", "#/components/schemas/NewsletterSubscriptionEntry")
+				.mapping("REQUEST", "#/components/schemas/NewsletterRequestEntry"));
 		};
 	}
 

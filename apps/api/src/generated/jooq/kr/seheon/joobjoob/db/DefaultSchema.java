@@ -24,6 +24,7 @@ import kr.seheon.joobjoob.db.tables.RssFeeds;
 import kr.seheon.joobjoob.db.tables.RssSnapshots;
 import kr.seheon.joobjoob.db.tables.RssSubscriptions;
 import kr.seheon.joobjoob.db.tables.Sessions;
+import kr.seheon.joobjoob.db.tables.SignInEmails;
 import kr.seheon.joobjoob.db.tables.SignInNonces;
 import kr.seheon.joobjoob.db.tables.UserArticleStates;
 import kr.seheon.joobjoob.db.tables.UserIdentities;
@@ -166,6 +167,11 @@ public class DefaultSchema extends SchemaImpl {
     public final Sessions SESSIONS = Sessions.SESSIONS;
 
     /**
+     * The table <code>sign_in_emails</code>.
+     */
+    public final SignInEmails SIGN_IN_EMAILS = SignInEmails.SIGN_IN_EMAILS;
+
+    /**
      * The table <code>sign_in_nonces</code>.
      */
     public final SignInNonces SIGN_IN_NONCES = SignInNonces.SIGN_IN_NONCES;
@@ -225,6 +231,7 @@ public class DefaultSchema extends SchemaImpl {
             RssSnapshots.RSS_SNAPSHOTS,
             RssSubscriptions.RSS_SUBSCRIPTIONS,
             Sessions.SESSIONS,
+            SignInEmails.SIGN_IN_EMAILS,
             SignInNonces.SIGN_IN_NONCES,
             UserArticleStates.USER_ARTICLE_STATES,
             UserIdentities.USER_IDENTITIES,

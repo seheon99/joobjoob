@@ -3,10 +3,12 @@ package kr.seheon.joobjoob.mail.internal;
 import static kr.seheon.joobjoob.db.Tables.MAILS;
 import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
+import kr.seheon.joobjoob.mail.Mails;
 import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,10 +20,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class MailListController {
 
+	@Schema(requiredProperties = { "id", "from", "receivedAt" })
 	record ListedMail(UUID id, String from, String subject, Instant receivedAt) {
 	}
 
 	/** A mail with its bodies as Stalwart decoded them; the web shows the HTML only in a sandbox. */
+	@Schema(requiredProperties = { "id", "from", "receivedAt" })
 	record ReadMail(UUID id, String from, String subject, Instant receivedAt, String html, String text) {
 	}
 
@@ -61,12 +65,13 @@ class MailListController {
 			.fetchOptional(r -> new Located(r.value1(), r.value2(),
 					new ListedMail(r.value3(), r.value4(), r.value5(), r.value6().toInstant())))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		Stalwart.Body body = stalwart.body(located.account(), located.email())
+		Mails.Body body = stalwart.body(located.account(), located.email())
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		ListedMail mail = located.mail();
 		return new ReadMail(mail.id(), mail.from(), mail.subject(), mail.receivedAt(), body.html(), body.text());
 	}
 
+	@Schema(requiredProperties = { "mails" })
 	record MailList(List<ListedMail> mails) {
 	}
 }

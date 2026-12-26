@@ -22,6 +22,7 @@ import kr.seheon.joobjoob.db.tables.RssFeeds;
 import kr.seheon.joobjoob.db.tables.RssSnapshots;
 import kr.seheon.joobjoob.db.tables.RssSubscriptions;
 import kr.seheon.joobjoob.db.tables.Sessions;
+import kr.seheon.joobjoob.db.tables.SignInEmails;
 import kr.seheon.joobjoob.db.tables.SignInNonces;
 import kr.seheon.joobjoob.db.tables.UserArticleStates;
 import kr.seheon.joobjoob.db.tables.UserIdentities;
@@ -151,6 +152,11 @@ public class Tables {
      * The table <code>sessions</code>.
      */
     public static final Sessions SESSIONS = Sessions.SESSIONS;
+
+    /**
+     * The table <code>sign_in_emails</code>.
+     */
+    public static final SignInEmails SIGN_IN_EMAILS = SignInEmails.SIGN_IN_EMAILS;
 
     /**
      * The table <code>sign_in_nonces</code>.

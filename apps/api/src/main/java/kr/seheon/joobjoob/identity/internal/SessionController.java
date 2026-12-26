@@ -1,5 +1,6 @@
 package kr.seheon.joobjoob.identity.internal;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Optional;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
@@ -7,7 +8,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,15 +23,15 @@ class SessionController {
 
 	private final Sessions sessions;
 
-	private final IdTokenVerifier verifier;
+	private final IdTokens idTokens;
 
 	private final SignInNonces nonces;
 
 	private final Withdrawals withdrawals;
 
-	SessionController(Sessions sessions, IdTokenVerifier verifier, SignInNonces nonces, Withdrawals withdrawals) {
+	SessionController(Sessions sessions, IdTokens idTokens, SignInNonces nonces, Withdrawals withdrawals) {
 		this.sessions = sessions;
-		this.verifier = verifier;
+		this.idTokens = idTokens;
 		this.nonces = nonces;
 		this.withdrawals = withdrawals;
 	}
@@ -69,20 +69,7 @@ class SessionController {
 	Token signIn(@AuthenticationPrincipal UUID user,
 			@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @PathVariable String provider,
 			@RequestBody SignInRequest request) {
-		if (request.idToken() == null) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "idToken is required");
-		}
-		Jwt idToken;
-		try {
-			idToken = verifier.verify(provider, request.idToken())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		}
-		catch (JwtException e) {
-			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid ID token", e);
-		}
-		if (!nonces.consume(user, idToken.getClaimAsString("nonce"))) {
-			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "ID token nonce was not issued to this user");
-		}
+		Jwt idToken = idTokens.require(user, provider, request.idToken());
 		return new Token(sessions.signIn(user, bearer(authorization), provider, idToken));
 	}
 
@@ -102,13 +89,16 @@ class SessionController {
 	}
 
 	/** A bearer token for the API: a Guest User's, or an Account User's after sign-in. */
+	@Schema(requiredProperties = { "token" })
 	record Token(String token) {
 	}
 
+	@Schema(requiredProperties = { "nonce" })
 	record SignInNonce(String nonce) {
 	}
 
 	/** {@code provider} and {@code name} are null for a Guest User; Apple gives no name. */
+	@Schema(requiredProperties = { "id", "linked" })
 	record Me(UUID id, boolean linked, String provider, String name) {
 	}
 }

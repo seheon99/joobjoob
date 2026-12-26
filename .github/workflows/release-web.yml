@@ -44,9 +44,11 @@ jobs:
         with:
           image: ghcr.io/${{ github.repository }}
           context: apps/web
-          # Repository variables: the API's origin, the Google web OAuth client ID and the Apple Services ID.
+          # Repository variables: the API's origin, the Google web OAuth client ID, the Apple Services ID and the
+          # iOS app's ID.
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.API_URL }}
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
             NEXT_PUBLIC_APPLE_CLIENT_ID=${{ vars.APPLE_SERVICES_ID }}
+            APPLE_APP_ID=${{ vars.APPLE_APP_ID }}
           push: false
