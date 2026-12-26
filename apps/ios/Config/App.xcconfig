@@ -8,5 +8,7 @@ GOOGLE_IOS_CLIENT_ID =
 // The web's host: sign-in links open the app from there, and the terms and privacy policy are on it.
 WEB_DOMAIN = joobjoob.seheon.kr
 DEVELOPMENT_TEAM =
+// The App Store provisioning profile's name or UUID, which signs a Release build.
+APP_STORE_PROFILE =
 
 #include? "Local.xcconfig"
