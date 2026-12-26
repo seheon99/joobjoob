@@ -1,52 +1,18 @@
 ---
-- name: Validate required deployment variables
-  ansible.builtin.assert:
-    that:
-      - stalwart_mail_domain | length > 0
-      - joobjoob_commit | length > 0
-      - joobjoob_api_digest is match('^sha256:[0-9a-f]{64}$')
-      - joobjoob_web_digest is match('^sha256:[0-9a-f]{64}$')
-    fail_msg: >-
-      Set stalwart_mail_domain, joobjoob_commit, joobjoob_api_digest, and
-      joobjoob_web_digest. Digests must be in sha256:<64 hex chars> form.
-
-- name: Set release environment in .env
-  ansible.builtin.lineinfile:
-    path: "{{ joobjoob_working_dir }}/.env"
-    regexp: "^{{ item.key }}="
-    line: "{{ item.key }}={{ item.value }}"
-  loop:
-    - { key: JOOBJOOB_API_IMAGE_DIGEST, value: "{{ joobjoob_api_digest }}" }
-    - { key: JOOBJOOB_WEB_IMAGE_DIGEST, value: "{{ joobjoob_web_digest }}" }
-    - { key: STALWART_MAIL_DOMAIN, value: "{{ stalwart_mail_domain }}" }
-  loop_control:
-    label: "{{ item.key }}"
-
 - name: Apply Compose stack and wait for healthy services
   ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - --file
-      - compose.yaml
-      - --env-file
-      - .env
-      - up
-      - --pull
-      - missing
-      - --detach
-      - --wait
-      - --wait-timeout
-      - "{{ joobjoob_wait_timeout }}"
+    argv: >-
+      {{ joobjoob_compose_command + ['up', '--pull', 'missing', '--detach',
+          '--wait', '--wait-timeout', joobjoob_wait_timeout | string] }}
     chdir: "{{ joobjoob_working_dir }}"
   register: _compose_result
   changed_when: >-
-    (_compose_result.stderr | regex_search('(Started|Created|Recreated)')) or
-    (_compose_result.stdout | regex_search('(Started|Created|Recreated)'))
+    (_compose_result.stderr is search('(Started|Created|Recreated)')) or
+    (_compose_result.stdout is search('(Started|Created|Recreated)'))
 
 - name: Resolve web and API containers
   ansible.builtin.command:
-    argv: [docker, compose, ps, --quiet, "{{ item.service }}"]
+    argv: "{{ joobjoob_compose_command + ['ps', '--quiet', item.service] }}"
     chdir: "{{ joobjoob_working_dir }}"
   loop:
     - { service: joobjoob-api, port: 8080, path: /v1/openapi.json }

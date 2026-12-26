@@ -1,0 +1,72 @@
+---
+# The production settings. Secrets and values that must not be guessed come from GitHub Secrets and repository variables:
+# deploy-production.yml sends them in this JSON file. A looked-up value is never evaluated as a template.
+joobjoob_settings: "{{ lookup('ansible.builtin.file', joobjoob_settings_file) | from_json }}"
+joobjoob_required_settings:
+  - APPLE_SERVICES_ID
+  - DATABASE_NAME
+  - DATABASE_PASSWORD
+  - DATABASE_USERNAME
+  - GOOGLE_IOS_CLIENT_ID
+  - GOOGLE_WEB_CLIENT_ID
+  - SIGN_IN_MAIL_FROM
+  - SMTP_PASSWORD
+  - SMTP_USERNAME
+  - STALWART_MAIL_DOMAIN
+  - STALWART_PASSWORD
+# Without the secret the web answers 503 to Google sign-in; everything else works.
+joobjoob_optional_settings:
+  - GOOGLE_CLIENT_SECRET
+
+joobjoob_working_dir: /srv/apps/joobjoob
+joobjoob_web_origin: https://joobjoob.seheon.kr
+joobjoob_wait_timeout: 300
+joobjoob_compose_command:
+  - docker
+  - compose
+  - --file
+  - compose.yaml
+  - --env-file
+  - .api.env
+  - --env-file
+  - .database.env
+  - --env-file
+  - .env
+
+# The operator creates these and release.json: the deploy account cannot create files in the directory.
+joobjoob_deployed_files: "{{ ['compose.yaml'] + joobjoob_environment_files.keys() | list }}"
+
+# Compose only interpolates these files, so compose.yaml decides which container gets which key.
+joobjoob_environment_files:
+  .env:
+    JOOBJOOB_API_IMAGE_DIGEST: "{{ joobjoob_api_digest }}"
+    JOOBJOOB_WEB_IMAGE_DIGEST: "{{ joobjoob_web_digest }}"
+    DATABASE_USERNAME: "{{ joobjoob_settings.DATABASE_USERNAME }}"
+    DATABASE_PASSWORD: "{{ joobjoob_settings.DATABASE_PASSWORD }}"
+    STALWART_MAIL_DOMAIN: "{{ stalwart_mail_domain }}"
+    GOOGLE_CLIENT_SECRET: "{{ joobjoob_settings.GOOGLE_CLIENT_SECRET | default('', true) }}"
+  .api.env:
+    GOOGLE_CLIENT_IDS: "{{ joobjoob_settings.GOOGLE_WEB_CLIENT_ID }},{{ joobjoob_settings.GOOGLE_IOS_CLIENT_ID }}"
+    # The web's Services ID and the iOS app's bundle ID.
+    APPLE_CLIENT_IDS: "{{ joobjoob_settings.APPLE_SERVICES_ID }},kr.seheon.joobjoob"
+    CORS_ALLOWED_ORIGINS: "{{ joobjoob_web_origin }}"
+    SMTP_HOST: smtp.gmail.com
+    SMTP_PORT: 587
+    SMTP_SECURITY: starttls
+    SMTP_USERNAME: "{{ joobjoob_settings.SMTP_USERNAME }}"
+    SMTP_PASSWORD: "{{ joobjoob_settings.SMTP_PASSWORD }}"
+    SIGN_IN_MAIL_FROM: "{{ joobjoob_settings.SIGN_IN_MAIL_FROM }}"
+    SIGN_IN_LINK_ORIGIN: "{{ joobjoob_web_origin }}"
+    # Kept from the previous file; roles/stalwart/files/accounts.py creates it when it is missing or refused.
+    STALWART_API_KEY: "{{ joobjoob_stalwart_api_key }}"
+  .database.env:
+    POSTGRES_DB: "{{ joobjoob_settings.DATABASE_NAME }}"
+
+stalwart_mail_domain: "{{ joobjoob_settings.STALWART_MAIL_DOMAIN }}"
+stalwart_removal_approval: "{{ joobjoob_settings.STALWART_REMOVAL_APPROVAL | default('', true) }}"
+# The management port listens only on the server's loopback address, so the scripts run there. They read the password
+# from a staged file: Ansible would put an environment variable on a command line.
+stalwart_management_environment:
+  STALWART_URL: http://127.0.0.1:8888
+  STALWART_USER: "joobjoob-ansible@{{ stalwart_mail_domain }}"
+  JOOBJOOB_SETTINGS_FILE: "{{ joobjoob_staging.path }}/settings.json"

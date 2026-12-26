@@ -31,7 +31,7 @@ Withdrawing a user who is already gone does nothing, so retries, repeated Apple 
 - **Stalwart.** The withdrawn user's Stalwart account, address and mailbox are managed by the operator by hand (#45). The API stops reading them at once: with the `personal_addresses` row gone, mail sync and webhooks ignore the account, so no new mail or articles are created. The handle stays reserved after the operator deletes the account.
 - **Logs.** API log lines carry no user id, name or email address. They can carry a Stalwart account id or a newsletter's message id, which point at the mailbox the operator still holds and deletes by hand. `compose.yaml` caps the API container's logs at 5 files of 10 MB, and nothing ships logs elsewhere.
 - **Backups.** The ledger entry is forced to disk before the withdrawal commits. On every start, the API withdraws again any user in the ledger who is present, so restoring an older database backup and restarting re-deletes them, including re-aggregating their consumption and re-retiring their handle. If a withdrawal fails after its ledger entry was written, the next start finishes it.
-- **Analytics.** There is no analytics store besides the database.
+- **Analytics.** There is no analytics store besides the database. Grafana's Joobjoob data source reads the database directly, over `private-observability-net`.
 - **Client storage.** The web deletes on the server first, then replaces the stored token with a new guest token. Clearing client storage alone is never treated as deletion.
 
 ## Operator procedure

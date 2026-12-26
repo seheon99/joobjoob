@@ -1,6 +1,9 @@
 ---
 all:
   hosts:
-    fedora:
-      ansible_connection: local
-      joobjoob_working_dir: /srv/apps/joobjoob
+    # .github/scripts/with-production-ssh defines this SSH host.
+    production:
+      ansible_ssh_common_args: "-F {{ lookup('ansible.builtin.env', 'PRODUCTION_SSH_CONFIG') }}"
+      ansible_python_interpreter: /usr/bin/python3
+      # Sends modules and their arguments over standard input instead of writing them to files on the server.
+      ansible_pipelining: true

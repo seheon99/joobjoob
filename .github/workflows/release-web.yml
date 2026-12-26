@@ -1,19 +1,11 @@
 name: Release web
 
 on:
-  push:
-    branches: ["main"]
-    tags: ["v*.*.*"]
-    paths:
-      - "compose.yaml"
-      - "apps/web/**"
-      - ".github/workflows/release-web.yml"
   pull_request:
     branches: ["main"]
 
 jobs:
   changes:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,21 +33,16 @@ jobs:
 
   build:
     needs: changes
-    if: ${{ !cancelled() && ((github.event_name != 'pull_request' && vars.ANSIBLE_PRODUCTION != 'true') || (github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.relevant != 'false'))) }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.relevant != 'false') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-      id-token: write
-    outputs:
-      image: ${{ steps.build.outputs.image }}
     steps:
       - uses: actions/checkout@v6
 
-      - uses: seheon99/build-and-deploy/build@v1.5.0
-        id: build
+      - uses: seheon99/build-and-deploy/build@v2.0.1
         with:
-          registry: ghcr.io/${{ github.repository }}
+          image: ghcr.io/${{ github.repository }}
           context: apps/web
           # Repository variables: the API's origin, the Google web OAuth client ID, the Apple Services ID and the
           # iOS app's ID.
@@ -64,26 +51,4 @@ jobs:
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
             NEXT_PUBLIC_APPLE_CLIENT_ID=${{ vars.APPLE_SERVICES_ID }}
             APPLE_APP_ID=${{ vars.APPLE_APP_ID }}
-          dry-run: ${{ github.event_name == 'pull_request' }}
-          skip-checkout: true
-
-  deploy:
-    concurrency:
-      group: joobjoob-deploy
-      cancel-in-progress: false
-    needs: build
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && vars.ANSIBLE_PRODUCTION != 'true' && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - uses: seheon99/build-and-deploy/deploy@v1.5.0
-        with:
-          image: ${{ needs.build.outputs.image }}
-          service-name: joobjoob-web
-          working-directory: /srv/apps/joobjoob
-          compose-file: compose.yaml
-          env-file: .env
-          ssh-host: ${{ secrets.SSH_HOST }}
-          ssh-user: ${{ secrets.SSH_USER }}
-          ssh-key: ${{ secrets.SSH_KEY }}
-          ssh-port: ${{ secrets.SSH_PORT || 22 }}
+          push: false

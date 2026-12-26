@@ -1,0 +1,40 @@
+---
+- name: Read the current API environment file
+  ansible.builtin.slurp:
+    src: "{{ joobjoob_working_dir }}/.api.env"
+  register: _api_env
+  no_log: true
+
+- name: Keep the current Stalwart API key
+  ansible.builtin.set_fact:
+    joobjoob_stalwart_api_key: >-
+      {{ _api_env.content | b64decode
+         | regex_findall('(?m)^STALWART_API_KEY="([\w-]+)"$') | first | default('') }}
+  no_log: true
+
+- name: Write the project to the staging directory
+  ansible.builtin.include_tasks: write.yml
+  vars:
+    _directory: "{{ joobjoob_staging.path }}"
+
+- name: Validate the staged project with the server's Compose
+  ansible.builtin.command:
+    argv: "{{ joobjoob_compose_command + ['config', '--quiet'] }}"
+    chdir: "{{ joobjoob_staging.path }}"
+  register: _compose_config
+  changed_when: false
+  failed_when: false
+  # A parse error can quote part of a secret.
+  no_log: true
+
+- name: Require a valid project
+  ansible.builtin.assert:
+    that: _compose_config.rc == 0
+    fail_msg: Compose on the server rejects the rendered project. Check compose.yaml and ansible/group_vars/all.yml.
+    quiet: true
+
+# An interrupted write leaves a partial file, which the next deployment replaces.
+- name: Write the project to the deployment directory
+  ansible.builtin.include_tasks: write.yml
+  vars:
+    _directory: "{{ joobjoob_working_dir }}"

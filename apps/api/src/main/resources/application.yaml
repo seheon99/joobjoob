@@ -4,7 +4,7 @@ spring:
   application:
     name: joobjoob-api
   datasource:
-    url: ${DATABASE_URL:}
+    url: jdbc:postgresql://${DATABASE_HOST:localhost}/${DATABASE_DBNAME:}
     username: ${DATABASE_USERNAME:}
     password: ${DATABASE_PASSWORD:}
   jpa:

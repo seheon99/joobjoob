@@ -7,6 +7,11 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+
+concurrency:
+  group: joobjoob-deploy
+  queue: max
 
 jobs:
   check:
@@ -17,6 +22,18 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install ansible-core==2.22.1
+      # Also fails the job if the server does not answer a ping through the tailnet.
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ vars.TAILSCALE_CLIENT_ID }}
+          audience: ${{ vars.TAILSCALE_AUDIENCE }}
+          tags: tag:ci-deploy
+          ping: ${{ secrets.SSH_HOST }}
       - name: Check JMAP health and configuration
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -24,18 +41,16 @@ jobs:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          STALWART_PASSWORD: ${{ secrets.STALWART_PASSWORD }}
+          STALWART_MAIL_DOMAIN: ${{ vars.STALWART_MAIL_DOMAIN }}
         run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/settings.json"' EXIT
+          jq -n 'env | {STALWART_MAIL_DOMAIN, STALWART_PASSWORD}' > "$RUNNER_TEMP/settings.json"
           status=0
-          report=$(timeout 120 .github/scripts/production-ssh '
-            set -eu
-            cd /srv/apps/joobjoob
-            exec 9<.deployment.lock
-            flock -s -w 60 9
-            set -a
-            . ./.stalwart-admin.env
-            set +a
-            exec python3 -B -
-          ' < ansible/roles/stalwart/files/production_health.py 2>/dev/null) || status=$?
+          .github/scripts/with-production-ssh ansible-playbook -i ansible/inventory.yml ansible/health.yml \
+            -e "joobjoob_settings_file=$RUNNER_TEMP/settings.json joobjoob_health_report=$RUNNER_TEMP/health.json" || status=$?
+          report=$(cat "$RUNNER_TEMP/health.json") || status=1
 
           {
             printf '### Production health\n\n'
