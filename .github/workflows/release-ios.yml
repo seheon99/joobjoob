@@ -70,7 +70,8 @@ jobs:
           xcodebuild test -project Joobjoob.xcodeproj -scheme Joobjoob \
             -destination "id=$device" -skipPackagePluginValidation
 
-  # A job's `if` can't read secrets, so this one tells testflight whether they exist.
+  # A job's `if` can't read secrets, so this one tells testflight whether they exist. docs/testflight.md says how to
+  # create each one.
   testflight-settings:
     needs: build
     # A status function is needed: on a push `changes` is skipped, which would skip this job too.
@@ -82,7 +83,7 @@ jobs:
     steps:
       - id: check
         env:
-          READY: ${{ secrets.APP_STORE_CONNECT_API_KEY != '' && secrets.APP_STORE_CONNECT_API_KEY_ID != '' && secrets.APP_STORE_CONNECT_API_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' && vars.API_URL != '' }}
+          READY: ${{ secrets.APP_STORE_CONNECT_API_KEY != '' && secrets.APP_STORE_CONNECT_API_KEY_ID != '' && secrets.APP_STORE_CONNECT_API_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_DISTRIBUTION_CERTIFICATE != '' && secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD != '' && secrets.APPLE_APP_STORE_PROFILE != '' && vars.API_URL != '' && vars.GOOGLE_IOS_CLIENT_ID != '' && vars.APPLE_APP_ID != '' }}
         run: echo "ready=$READY" >> "$GITHUB_OUTPUT"
 
   testflight:
@@ -96,8 +97,6 @@ jobs:
       contents: read
     env:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-      ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -109,11 +108,32 @@ jobs:
           command -v xcodegen || brew install xcodegen
           xcodegen
 
-      - name: Write the App Store Connect API key
+      - name: Install the distribution certificate and the provisioning profile
         env:
-          # The .p8 file, base64-encoded.
-          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
-        run: (umask 077 && printf '%s' "$KEY" | base64 --decode > "$RUNNER_TEMP/api-key.p8")
+          CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.APPLE_APP_STORE_PROFILE }}
+        run: |
+          umask 077
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/app.mobileprovision"
+
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -f pkcs12 -k "$keychain" -T /usr/bin/codesign
+          # Lets codesign use the key without a prompt.
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain"
+
+          security cms -D -i "$RUNNER_TEMP/app.mobileprovision" -o "$RUNNER_TEMP/profile.plist"
+          uuid=$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          cp "$RUNNER_TEMP/app.mobileprovision" "$profiles/$uuid.mobileprovision"
+          echo "PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
 
       - name: Archive
         working-directory: apps/ios
@@ -123,14 +143,17 @@ jobs:
         run: |
           xcodebuild archive -project Joobjoob.xcodeproj -scheme Joobjoob \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Joobjoob.xcarchive" \
-            -skipPackagePluginValidation -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/api-key.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            -skipPackagePluginValidation \
+            DEVELOPMENT_TEAM="$TEAM_ID" APP_STORE_PROFILE="$PROFILE_UUID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             API_BASE_URL="$API_URL" GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID"
 
       - name: Upload to TestFlight
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
         run: |
+          (umask 077 && printf '%s' "$KEY" | base64 --decode > "$RUNNER_TEMP/api-key.p8")
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -138,12 +161,24 @@ jobs:
           <dict>
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>kr.seheon.joobjoob</key><string>$PROFILE_UUID</string>
+            </dict>
             <key>teamID</key><string>$TEAM_ID</string>
           </dict>
           </plist>
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Joobjoob.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
             -authenticationKeyPath "$RUNNER_TEMP/api-key.p8" \
             -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+
+      - name: Remove the signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP"/{certificate.p12,app.mobileprovision,profile.plist,api-key.p8} \
+            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
