@@ -105,7 +105,7 @@ private struct FieldStyle: ViewModifier {
             .multilineTextAlignment(.leading)
             .padding(.horizontal, Spacing.space(4))
             .frame(minHeight: Spacing.control)
-            .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(Color.hairline))
+            .overlay(Capsule().stroke(Color.hairline))
     }
 }
 
