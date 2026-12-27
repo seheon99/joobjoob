@@ -70,7 +70,7 @@ jobs:
           xcodebuild test -project Joobjoob.xcodeproj -scheme Joobjoob \
             -destination "id=$device" -skipPackagePluginValidation
 
-  # A job's `if` can't read secrets, so this one tells testflight whether they exist. docs/testflight.md says how to
+  # A job's `if` can't read secrets, so this one tells testflight whether they exist. docs/settings.md says how to
   # create each one.
   testflight-settings:
     needs: build
