@@ -66,12 +66,6 @@ struct SubscriptionsScreen: View {
                     }
                 }
             }
-            // Without a snapshot there is no list to add from, but the Catalog has its own.
-            .toolbar {
-                NavigationLink(value: Destination.catalog(query: "")) {
-                    Text("카탈로그")
-                }
-            }
         }
         .sheet(isPresented: $isImporting) {
             FeedImportSheet(sync: sync)
