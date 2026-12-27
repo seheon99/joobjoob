@@ -42,6 +42,9 @@ struct SubscriptionsScreen: View {
     @Query(sort: \NewsletterSubscription.position) private var newsletters: [NewsletterSubscription]
     @Query(sort: \NewsletterRequest.position) private var requests: [NewsletterRequest]
     @Query(sort: \Mail.receivedAt, order: .reverse) private var mails: [Mail]
+    // For the subscriptions' images.
+    @Query private var catalogFeeds: [CatalogFeed]
+    @Query private var catalogNewsletters: [CatalogNewsletter]
     @State private var path: [Destination] = []
     @State private var isImporting = false
     @State private var removed: RemovedFeed?
@@ -64,12 +67,6 @@ struct SubscriptionsScreen: View {
                     if let mail = mails.first(where: { $0.id == id }) {
                         MailScreen(sync: sync, mail: mail)
                     }
-                }
-            }
-            // Without a snapshot there is no list to add from, but the Catalog has its own.
-            .toolbar {
-                NavigationLink(value: Destination.catalog(query: "")) {
-                    Text("카탈로그")
                 }
             }
         }
@@ -103,7 +100,10 @@ struct SubscriptionsScreen: View {
                         .foregroundStyle(Color.inkMuted)
                 }
                 ForEach(feeds) { feed in
-                    SourceRow(name: feed.title, detail: urlHost(feed.url)) {
+                    SourceRow(
+                        name: feed.title, detail: urlHost(feed.url),
+                        image: SourceImage(url: catalogFeeds.imageURL(ofFeed: feed.url))
+                    ) {
                         UnsubscribeButton(
                             sync: sync, id: feed.id, url: feed.url, title: feed.title, removed: $removed,
                             failure: $request.failure)
@@ -159,7 +159,10 @@ struct SubscriptionsScreen: View {
             newsletter.latestLetterAt.map { String(localized: "최근 레터 \(shortDate($0))") },
             newsletter.lastError,
         ].compactMap(\.self).joined(separator: " · ")
-        return SourceRow(name: newsletter.name, detail: detail) {
+        return SourceRow(
+            name: newsletter.name, detail: detail,
+            image: SourceImage(url: catalogNewsletters.imageURL(ofNewsletter: newsletter.newsletterID))
+        ) {
             if newsletter.actions.contains(.retry) {
                 Button("다시 시도") {
                     request.run { try await sync.subscribeNewsletter(newsletter.newsletterID) }
@@ -187,7 +190,10 @@ struct SubscriptionsScreen: View {
 
     private func row(_ request: NewsletterRequest) -> some View {
         let detail = [request.status.label, request.reason].compactMap(\.self).joined(separator: " · ")
-        return SourceRow(name: request.nameOrUrl, detail: detail) {
+        return SourceRow(
+            name: request.nameOrUrl, detail: detail,
+            image: SourceImage(url: catalogNewsletters.imageURL(ofNewsletter: request.newsletterID))
+        ) {
             if request.status == .added, request.newsletterID != nil {
                 Button("카탈로그에서 보기") {
                     path.append(.catalog(query: request.name ?? ""))

@@ -28,19 +28,27 @@ final class UserSession: Identifiable {
 final class AppSession {
     enum Phase {
         case starting
-        /// The token or the user behind it couldn't be read; `foreground()` tries again.
+        /// The token, or the user behind it, couldn't be had; `foreground()` tries again.
         case failedToStart
+        /// Signed out while the app was open. The next launch starts as a guest.
         case signedOut
         case signedIn(UserSession)
     }
+
+    /// Absent until the first launch, then whether its Onboarding is still to be finished.
+    private static let isOnboardingKey = "isOnboarding"
 
     private(set) var phase = Phase.starting
     /// The token of a sign-in link the app was opened with, waiting for the user to confirm it.
     private(set) var openedLink: String?
 
+    /// The first launch's, until it is finished.
+    private(set) var onboarding: Onboarding?
+
     @ObservationIgnored private let baseURL: URL
     @ObservationIgnored private let credentials: any CredentialStore
     @ObservationIgnored private let stores: UserStores
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let transport: any ClientTransport
     @ObservationIgnored private let pathMonitor: () -> any PathMonitor
     @ObservationIgnored private let clock: any SyncClock
@@ -48,17 +56,18 @@ final class AppSession {
     @ObservationIgnored private var isOpening = false
     /// A sign-in, sign-out or withdrawal is under way: it settles what a 401 means when it ends.
     @ObservationIgnored private var isChanging = false
-    /// The guest token that sign-in from the signed-out screen is bound to.
+    /// A guest token the API has made that isn't the session's yet.
     @ObservationIgnored private var guestToken: String?
 
     init(
         baseURL: URL, credentials: any CredentialStore = KeychainCredentials(), stores: UserStores = UserStores(),
-        transport: any ClientTransport = URLSessionTransport(),
+        defaults: UserDefaults = .standard, transport: any ClientTransport = URLSessionTransport(),
         pathMonitor: @escaping () -> any PathMonitor = { NetworkPathMonitor() }, clock: any SyncClock = SystemClock()
     ) {
         self.baseURL = baseURL
         self.credentials = credentials
         self.stores = stores
+        self.defaults = defaults
         self.transport = transport
         self.pathMonitor = pathMonitor
         self.clock = clock
@@ -78,6 +87,12 @@ final class AppSession {
         case .failedToStart: await open()
         case .starting, .signedOut: break
         }
+    }
+
+    /// It never shows again.
+    func finishOnboarding() {
+        defaults.set(false, forKey: Self.isOnboardingKey)
+        onboarding = nil
     }
 
     func continueAsGuest() async throws {
@@ -100,7 +115,7 @@ final class AppSession {
                 try await $0.sessionSignIn(path: .init(provider: provider.rawValue), body: .json(.init(idToken: idToken)))
                     .ok.body.json.token
             }
-            try await adopt(token)
+            try await adoptAccount(token)
         }
     }
 
@@ -116,7 +131,7 @@ final class AppSession {
             let token = try await signing {
                 try await $0.emailSignInSignIn(body: .json(.init(proof))).ok.body.json.token
             }
-            try await adopt(token)
+            try await adoptAccount(token)
             openedLink = nil
         }
     }
@@ -257,7 +272,7 @@ final class AppSession {
         return try result.get()
     }
 
-    /// The guest token made for signing in from the signed-out screen.
+    /// The guest token made for the first launch, or for signing in from the signed-out screen.
     private func pendingGuestToken() async throws -> String {
         if let guestToken { return guestToken }
         let token = try await client().sessionIssueGuestToken().created.body.json.token
@@ -288,12 +303,39 @@ final class AppSession {
         }
     }
 
+    private var userID: UUID? {
+        if case .signedIn(let user) = phase { user.userID } else { nil }
+    }
+
+    /// A Guest User who signs in to a new account stays the same user.
+    private func adoptAccount(_ token: String) async throws {
+        let guest = userID
+        try await adopt(token)
+        // The API may have taken the token back already.
+        if case .signedOut = phase { return }
+        onboarding?.signedIn(isExistingAccount: guest != nil && userID != nil && userID != guest)
+    }
+
     /// The token the server answered with is kept before anything else can fail: it has revoked the one sent for it.
     private func adopt(_ token: String) async throws {
         try credentials.save(Credential(token: token))
         guestToken = nil
         await close()
         await open()
+    }
+
+    /// Whose session to open. Without one, as on the first launch, the user starts as a Guest User.
+    private func keptOrGuestCredential() async throws -> Credential {
+        let kept = try credentials.load()
+        if defaults.object(forKey: Self.isOnboardingKey) == nil {
+            defaults.set(kept == nil, forKey: Self.isOnboardingKey)
+        }
+        if onboarding == nil, defaults.bool(forKey: Self.isOnboardingKey) { onboarding = Onboarding() }
+        if let kept { return kept }
+        let guest = Credential(token: try await pendingGuestToken())
+        try credentials.save(guest)
+        guestToken = nil
+        return guest
     }
 
     /// Makes the kept token's session. A token that was kept without its user needs the API to say whose it is.
@@ -303,7 +345,7 @@ final class AppSession {
         defer { isOpening = false }
         phase = .starting
         do {
-            guard var credential = try credentials.load() else { return await signOutHere() }
+            var credential = try await keptOrGuestCredential()
             let userID: UUID
             if let known = credential.userID {
                 userID = known
@@ -350,6 +392,8 @@ final class AppSession {
     /// Forgets the token and deletes the user's store.
     private func end() async {
         try? credentials.clear()
+        // A guest who goes on from here chooses again.
+        if onboarding != nil { onboarding = Onboarding() }
         await close()
         await signOutHere()
     }

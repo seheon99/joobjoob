@@ -6,20 +6,10 @@ import Testing
 
 @MainActor
 struct SessionTests {
-    @Test func startsSignedOutWithoutAToken() async {
+    @Test func aFirstLaunchOpensAsAGuest() async {
         let app = SessionHarness()
 
         await app.session.start()
-
-        #expect(app.isSignedOut)
-        #expect(app.server.requests.isEmpty)
-    }
-
-    @Test func aGuestGetsATokenAndASessionOfTheirOwn() async throws {
-        let app = SessionHarness()
-        await app.session.start()
-
-        try await app.session.continueAsGuest()
         await app.settle()
 
         #expect(app.user?.userID == guestID)
@@ -27,6 +17,34 @@ struct SessionTests {
         #expect(app.storedUsers == [guestID.uuidString])
         #expect(app.server.count("GET /v1/feed") == 1)
         #expect(app.server.count("GET /v1/library") == 1)
+    }
+
+    @Test func aFirstLaunchThatCannotReachTheAPITriesAgainOnTheNextForeground() async {
+        let app = SessionHarness()
+        app.server["POST /v1/guest-tokens"] = .status(503)
+
+        await app.session.start()
+        guard case .failedToStart = app.session.phase else {
+            Issue.record("\(app.session.phase)")
+            return
+        }
+        app.server["POST /v1/guest-tokens"] = token("guest-token", status: 201)
+        await app.session.foreground()
+
+        #expect(app.user?.userID == guestID)
+    }
+
+    @Test func aGuestCanStartAgainAfterSigningOut() async throws {
+        let app = SessionHarness(signedIn: Credential(token: "account-token", userID: accountID))
+        app.server["POST /v1/logout"] = .status(204)
+        await app.session.start()
+        await app.settle()
+        try await app.session.signOut()
+
+        try await app.session.continueAsGuest()
+
+        #expect(app.user?.userID == guestID)
+        #expect(app.credentials.credential?.token == "guest-token")
     }
 
     @Test func aKeptTokenRestoresTheSessionWhileOffline() async {
@@ -56,8 +74,9 @@ struct SessionTests {
         let app = SessionHarness()
         app.server["POST /v1/sign-in-nonces"] = Reply(status: 201, json: #"{"nonce":"n-1"}"#)
         app.server["POST /v1/sessions/\(provider.rawValue)"] = token("account-token")
-        app.server["GET /v1/me"] = me(accountID, linked: true)
         await app.session.start()
+        await app.settle()
+        app.server["GET /v1/me"] = me(accountID, linked: true)
 
         #expect(try await app.session.signInNonce() == "n-1")
         try await app.session.signIn(with: provider, idToken: "id-token")
@@ -74,7 +93,6 @@ struct SessionTests {
         let app = SessionHarness()
         app.server["POST /v1/sessions/apple"] = token("account-token")
         await app.session.start()
-        try await app.session.continueAsGuest()
         await app.settle()
         app.server["GET /v1/me"] = me(accountID, linked: true)
 
@@ -163,8 +181,9 @@ struct SessionTests {
         let app = SessionHarness()
         app.server["POST /v1/sign-in-emails"] = .status(204)
         app.server["POST /v1/sessions/email"] = token("account-token")
-        app.server["GET /v1/me"] = me(accountID, linked: true)
         await app.session.start()
+        await app.settle()
+        app.server["GET /v1/me"] = me(accountID, linked: true)
 
         try await app.session.sendSignInMail(to: "me@example.com")
         try await app.session.signIn(with: .code(email: "me@example.com", code: "012345"))
@@ -203,8 +222,9 @@ struct SessionTests {
         let app = SessionHarness()
         app.server["POST /v1/sign-in-emails/preview"] = .ok(#"{"email":"me@example.com","purpose":"SIGN_IN"}"#)
         app.server["POST /v1/sessions/email"] = token("account-token")
-        app.server["GET /v1/me"] = me(accountID, linked: true)
         await app.session.start()
+        await app.settle()
+        app.server["GET /v1/me"] = me(accountID, linked: true)
 
         let url = URL(string: "https://joobjoob.seheon.kr/sign-in/email#token=abc_-123")!
         #expect(app.session.open(url, webDomain: "joobjoob.seheon.kr"))

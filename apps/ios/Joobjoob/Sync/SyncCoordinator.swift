@@ -67,7 +67,7 @@ final class SyncCoordinator {
         madeClient = APIClient.make(
             baseURL: baseURL, transport: transport,
             middlewares: [BearerMiddleware(token: token), FailingStatusMiddleware(), observing])
-        let loader = SnapshotLoader(client: client, store: store)
+        let loader = SnapshotLoader(baseURL: baseURL, client: client, store: store)
         loads = [
             .library: loader.library, .subscriptions: loader.subscriptions, .catalogs: loader.catalogs,
             .account: loader.account,
@@ -205,7 +205,7 @@ final class SyncCoordinator {
                 guard !Task.isCancelled else { return }
                 try save { context in
                     try apply(context)
-                    context.insert(SyncRecord(dataset: dataset.rawValue, syncedAt: self.clock.now))
+                    context.insert(SyncRecord(dataset: dataset.rawValue))
                 }
                 for edit in edits[dataset] ?? [] {
                     try save(edit)

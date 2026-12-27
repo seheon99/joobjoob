@@ -98,14 +98,15 @@ struct EmailSignInForm: View {
     }
 }
 
-private struct FieldStyle: ViewModifier {
+/// A text field in the shape and height of the buttons.
+struct FieldStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .textStyle(.uiBody)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, Spacing.space(4))
             .frame(minHeight: Spacing.control)
-            .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(Color.hairline))
+            .overlay(Capsule().stroke(Color.hairline))
     }
 }
 

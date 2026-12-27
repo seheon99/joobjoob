@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// A screen over one stored dataset: its snapshot under the last-updated banner, or why there is none.
+/// A screen over one stored dataset: its snapshot, or why there is none.
 struct DatasetView<Content: View>: View {
     let sync: SyncCoordinator
     let dataset: SyncDataset
@@ -28,22 +28,10 @@ struct DatasetView<Content: View>: View {
                 if let failure {
                     FailureBanner(failure: failure, sync: sync, dataset: dataset)
                 }
-                if let syncedAt = records.map(\.syncedAt).max() {
-                    Text("마지막 업데이트 \(syncedAt.formatted(lastUpdated))")
-                        .textStyle(.uiSmall)
-                        .foregroundStyle(Color.inkMuted)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.horizontal, Spacing.gutter)
-                        .padding(.vertical, Spacing.space(1))
-                }
                 content()
             }
             .background(Color.canvas)
         }
-    }
-
-    private var lastUpdated: Date.FormatStyle {
-        Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "ko_KR"))
     }
 }
 

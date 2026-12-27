@@ -62,16 +62,44 @@ extension Color {
     }
 }
 
-/// A source, or anything listed like one: its mark, a title and a line under it.
+/// A source's image, as the Catalog has it, or a neutral placeholder while there is none.
+struct SourceImage: View {
+    let url: String?
+    var side: CGFloat = 40
+    var radius = Radius.tile
+
+    var body: some View {
+        AsyncImage(url: url.flatMap(URL.init(string:))) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Image(systemName: "newspaper")
+                .font(.system(size: side * 0.4))
+                .foregroundStyle(Color.inkMuted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.fill)
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: radius))
+        .accessibilityHidden(true)
+    }
+}
+
+/// A source, or anything listed like one: its image or mark, a title and a line under it.
 struct SourceRow<Trailing: View>: View {
     let name: String
     var title: String?
     var detail: String?
+    /// Given in 카탈로그 and 구독.
+    var image: SourceImage?
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: Spacing.space(3)) {
-            SourceMark(name: name)
+            if let image {
+                image
+            } else {
+                SourceMark(name: name)
+            }
             VStack(alignment: .leading, spacing: Spacing.space(1)) {
                 Text(title ?? name)
                     .textStyle(.uiLabel)

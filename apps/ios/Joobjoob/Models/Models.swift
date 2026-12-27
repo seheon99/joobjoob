@@ -176,19 +176,22 @@ final class CatalogNewsletter {
     var name: String
     var summary: String
     var signupPageURL: String
+    /// The source's image, served by the API; nil when none is stored there.
+    var imageURL: String?
     var state: SubscriptionState?
     var lastError: String?
     var signup: ManualSignup?
     var position: Int
 
     init(
-        id: String, name: String, summary: String, signupPageURL: String, state: SubscriptionState? = nil,
-        lastError: String? = nil, signup: ManualSignup? = nil, position: Int
+        id: String, name: String, summary: String, signupPageURL: String, imageURL: String? = nil,
+        state: SubscriptionState? = nil, lastError: String? = nil, signup: ManualSignup? = nil, position: Int
     ) {
         self.id = id
         self.name = name
         self.summary = summary
         self.signupPageURL = signupPageURL
+        self.imageURL = imageURL
         self.state = state
         self.lastError = lastError
         self.signup = signup
@@ -202,12 +205,15 @@ final class CatalogFeed {
     @Attribute(.unique) var url: String
     var title: String
     var summary: String?
+    /// The source's image, served by the API; nil when none is stored there.
+    var imageURL: String?
     var position: Int
 
-    init(url: String, title: String, summary: String? = nil, position: Int) {
+    init(url: String, title: String, summary: String? = nil, imageURL: String? = nil, position: Int) {
         self.url = url
         self.title = title
         self.summary = summary
+        self.imageURL = imageURL
         self.position = position
     }
 }
@@ -271,14 +277,12 @@ final class PersonalAddress {
     }
 }
 
-/// When a dataset last synced, for the "last updated" line. `dataset` is a `SyncDataset`'s raw value.
+/// That a dataset has synced, so its snapshot can be shown even when empty. `dataset` is a `SyncDataset`'s raw value.
 @Model
 final class SyncRecord {
     @Attribute(.unique) var dataset: String
-    var syncedAt: Date
 
-    init(dataset: String, syncedAt: Date) {
+    init(dataset: String) {
         self.dataset = dataset
-        self.syncedAt = syncedAt
     }
 }

@@ -46,7 +46,7 @@ private struct RootView: View {
                 ProgressView()
             case .failedToStart:
                 VStack(spacing: Spacing.space(4)) {
-                    Text("로그인 정보를 확인하지 못했어요.")
+                    Text("줍줍을 시작하지 못했어요.")
                         .textStyle(.uiBody)
                     Button("다시 시도") {
                         Task { await session.foreground() }
@@ -56,9 +56,15 @@ private struct RootView: View {
             case .signedOut:
                 SignInView(session: session)
             case .signedIn(let user):
-                MainView(session: session, user: user)
-                    .modelContainer(user.store)
-                    .id(user.id)
+                Group {
+                    if let onboarding = session.onboarding {
+                        OnboardingScreen(session: session, user: user, onboarding: onboarding)
+                    } else {
+                        MainView(session: session, user: user)
+                    }
+                }
+                .modelContainer(user.store)
+                .id(user.id)
             }
         }
         .sheet(item: openedLink) { link in

@@ -109,6 +109,35 @@ struct LetterDocumentTests {
     }
 }
 
+@MainActor
+struct SubscriptionImageTests {
+    private let feeds = [
+        CatalogFeed(url: "https://a.test/rss", title: "A", imageURL: "https://api.test/a.png", position: 0),
+        CatalogFeed(url: "https://b.test/rss", title: "B", position: 1),
+    ]
+    private let newsletters = [
+        CatalogNewsletter(
+            id: "a", name: "A", summary: "", signupPageURL: "https://a.test", imageURL: "https://api.test/a.png",
+            position: 0),
+        CatalogNewsletter(id: "b", name: "B", summary: "", signupPageURL: "https://b.test", position: 1),
+    ]
+
+    @Test(arguments: [
+        ("https://a.test/rss", "https://api.test/a.png"),
+        ("https://b.test/rss", nil),
+        // Added by its address, though the Catalog has another feed of the same host.
+        ("https://a.test/other", nil),
+    ])
+    func aFeedHasTheImageOfItsCatalogFeed(url: String, image: String?) {
+        #expect(feeds.imageURL(ofFeed: url) == image)
+    }
+
+    @Test(arguments: [("a", "https://api.test/a.png"), ("b", nil), ("gone", nil), (nil, nil)])
+    func aNewsletterHasTheImageOfItsCatalogNewsletter(id: String?, image: String?) {
+        #expect(newsletters.imageURL(ofNewsletter: id) == image)
+    }
+}
+
 struct HandleFrontTests {
     @Test func keepsOnlyWhatAHandleMayHold() {
         #expect(handleFront("Se-Heon 9!한") == "seheon9")

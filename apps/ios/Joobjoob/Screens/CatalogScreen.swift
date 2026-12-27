@@ -40,7 +40,6 @@ struct CatalogScreen: View {
     }
 
     private var sync: SyncCoordinator { user.sync }
-    private var needle: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         DatasetView(sync: sync, dataset: .catalogs) {
@@ -64,14 +63,9 @@ struct CatalogScreen: View {
         .closed($sheet, for: session)
     }
 
-    private func matches(_ name: String, _ description: String?) -> Bool {
-        needle.isEmpty || name.localizedCaseInsensitiveContains(needle)
-            || description?.localizedCaseInsensitiveContains(needle) == true
-    }
-
     private var list: some View {
-        let shownFeeds = feeds.filter { matches($0.title, $0.summary) }
-        let shownNewsletters = newsletters.filter { matches($0.name, $0.summary) }
+        let shownFeeds = feeds.filter { sourceMatches(query, name: $0.title, summary: $0.summary) }
+        let shownNewsletters = newsletters.filter { sourceMatches(query, name: $0.name, summary: $0.summary) }
         return List {
             Section {
             } footer: {
@@ -96,7 +90,7 @@ struct CatalogScreen: View {
                     ForEach(shownNewsletters) { row($0) }
                 }
             }
-            if !needle.isEmpty, shownFeeds.isEmpty, shownNewsletters.isEmpty {
+            if !query.isEmpty, shownFeeds.isEmpty, shownNewsletters.isEmpty {
                 Text("찾는 출처가 없어요.")
                     .textStyle(.uiSmall)
                     .foregroundStyle(Color.inkMuted)
@@ -115,7 +109,7 @@ struct CatalogScreen: View {
 
     private func row(_ feed: CatalogFeed) -> some View {
         let detail = [urlHost(feed.url), feed.summary].compactMap(\.self).joined(separator: " · ")
-        return SourceRow(name: feed.title, detail: detail) {
+        return SourceRow(name: feed.title, detail: detail, image: SourceImage(url: feed.imageURL)) {
             if let subscription = subscriptions.first(where: { $0.url == feed.url }) {
                 UnsubscribeButton(
                     sync: sync, id: subscription.id, url: feed.url, title: feed.title, removed: $removed,
@@ -137,7 +131,7 @@ struct CatalogScreen: View {
             state == .needsAction ? String(localized: "받은 메일에서 확인 메일을 열거나 아래 정보로 직접 가입해 주세요.") : nil,
         ].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: Spacing.space(2)) {
-            SourceRow(name: newsletter.name, detail: detail) {
+            SourceRow(name: newsletter.name, detail: detail, image: SourceImage(url: newsletter.imageURL)) {
                 if state == .active {
                     Text(SubscriptionState.active.label)
                         .textStyle(.uiSmall)

@@ -76,6 +76,27 @@ enum EmptyDeck: Equatable {
     }
 }
 
+/// Whether a Catalog source is what the user searches for, by its name or what it is about.
+func sourceMatches(_ query: String, name: String, summary: String?) -> Bool {
+    let needle = query.trimmingCharacters(in: .whitespaces)
+    return needle.isEmpty || name.localizedCaseInsensitiveContains(needle)
+        || summary?.localizedCaseInsensitiveContains(needle) == true
+}
+
+extension [CatalogFeed] {
+    /// The stored image of the feed at `url`; nil when it has none, or isn't in the Catalog.
+    func imageURL(ofFeed url: String) -> String? {
+        first { $0.url == url }?.imageURL
+    }
+}
+
+extension [CatalogNewsletter] {
+    /// The stored image of the newsletter `id`; nil when it has none, or isn't in the Catalog.
+    func imageURL(ofNewsletter id: String?) -> String? {
+        first { $0.id == id }?.imageURL
+    }
+}
+
 /// An address the app will open: only the web's.
 func webURL(_ text: String) -> URL? {
     guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }

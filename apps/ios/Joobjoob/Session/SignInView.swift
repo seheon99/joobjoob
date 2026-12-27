@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Every way to sign in. It is the whole screen when nobody is signed in, and can be presented to a Guest User, who
+/// Every way to sign in. It is the whole screen once signed out, and can be presented to a Guest User, who
 /// signs in from it, or to an Account User, who adds a sign-in method from it. It scrolls, and brings no navigation
 /// of its own.
 struct SignInView: View {

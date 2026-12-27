@@ -38,16 +38,18 @@ struct SessionHarness {
     let path = FakePathMonitor()
     let credentials: FakeCredentials
     let stores = UserStores(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    let defaults: UserDefaults
     let session: AppSession
 
-    init(signedIn credential: Credential? = nil) {
+    init(signedIn credential: Credential? = nil, defaults: UserDefaults = UserDefaults(suiteName: UUID().uuidString)!) {
+        self.defaults = defaults
         server.replies["GET /v1/feed"] = [.ok(#"{"articles":[]}"#)]
         server.replies["POST /v1/guest-tokens"] = [token("guest-token", status: 201)]
         let credentials = FakeCredentials(credential)
         self.credentials = credentials
         let path = path
         session = AppSession(
-            baseURL: baseURL, credentials: credentials, stores: stores, transport: server,
+            baseURL: baseURL, credentials: credentials, stores: stores, defaults: defaults, transport: server,
             pathMonitor: { path }, clock: FakeClock())
     }
 

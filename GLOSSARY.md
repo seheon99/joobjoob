@@ -133,6 +133,10 @@ A user's relationship with one source.
 _UI_: 구독
 _Avoid_: Follow, signup
 
+**Onboarding**:
+A new user's first choice of sources from the **Catalog**, before they reach the **Feed**. It happens once and needs at least one source; each source chosen becomes a **Subscription**.
+_Avoid_: Tutorial, welcome screen, setup
+
 **Manual signup**:
 A subscription to a newsletter where the user fills in the newsletter's own signup form, because joobjoob can't (for example, because of a captcha).
 
