@@ -28,8 +28,9 @@ final class UserSession: Identifiable {
 final class AppSession {
     enum Phase {
         case starting
-        /// The token or the user behind it couldn't be read; `foreground()` tries again.
+        /// The token, or the user behind it, couldn't be had; `foreground()` tries again.
         case failedToStart
+        /// Signed out while the app was open. The next launch starts as a guest.
         case signedOut
         case signedIn(UserSession)
     }
@@ -48,7 +49,7 @@ final class AppSession {
     @ObservationIgnored private var isOpening = false
     /// A sign-in, sign-out or withdrawal is under way: it settles what a 401 means when it ends.
     @ObservationIgnored private var isChanging = false
-    /// The guest token that sign-in from the signed-out screen is bound to.
+    /// A guest token the API has made that isn't the session's yet.
     @ObservationIgnored private var guestToken: String?
 
     init(
@@ -257,7 +258,7 @@ final class AppSession {
         return try result.get()
     }
 
-    /// The guest token made for signing in from the signed-out screen.
+    /// The guest token made for the first launch, or for signing in from the signed-out screen.
     private func pendingGuestToken() async throws -> String {
         if let guestToken { return guestToken }
         let token = try await client().sessionIssueGuestToken().created.body.json.token
@@ -296,6 +297,15 @@ final class AppSession {
         await open()
     }
 
+    /// Whose session to open. Without one, as on the first launch, the user starts as a Guest User.
+    private func keptOrGuestCredential() async throws -> Credential {
+        if let kept = try credentials.load() { return kept }
+        let guest = Credential(token: try await pendingGuestToken())
+        try credentials.save(guest)
+        guestToken = nil
+        return guest
+    }
+
     /// Makes the kept token's session. A token that was kept without its user needs the API to say whose it is.
     private func open() async {
         guard !isOpening else { return }
@@ -303,7 +313,7 @@ final class AppSession {
         defer { isOpening = false }
         phase = .starting
         do {
-            guard var credential = try credentials.load() else { return await signOutHere() }
+            var credential = try await keptOrGuestCredential()
             let userID: UUID
             if let known = credential.userID {
                 userID = known
