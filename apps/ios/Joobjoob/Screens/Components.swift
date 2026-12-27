@@ -62,7 +62,7 @@ extension Color {
     }
 }
 
-/// A Catalog source's stored image, or a neutral placeholder while there is none.
+/// A source's image, as the Catalog has it, or a neutral placeholder while there is none.
 struct SourceImage: View {
     let url: String?
     var side: CGFloat = 40
@@ -89,7 +89,7 @@ struct SourceRow<Trailing: View>: View {
     let name: String
     var title: String?
     var detail: String?
-    /// Given for a Catalog source.
+    /// Given in 카탈로그 and 구독.
     var image: SourceImage?
     @ViewBuilder var trailing: () -> Trailing
 
