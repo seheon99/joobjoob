@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
+import kr.seheon.joobjoob.SourceImages;
 import kr.seheon.joobjoob.identity.Users;
 import kr.seheon.joobjoob.mail.Addresses;
 import kr.seheon.joobjoob.newsletter.NewsletterSource;
@@ -36,11 +37,12 @@ class NewsletterController {
 
 	/**
 	 * A catalog newsletter with the caller's subscription state (null when never subscribed). {@code signup} holds
-	 * the details for signing up by hand while the subscription needs action.
+	 * the details for signing up by hand while the subscription needs action. {@code imageUrl} is a path on this API,
+	 * absent when no image is stored for the source.
 	 */
 	@Schema(requiredProperties = { "id", "name", "description", "signupUrl" })
-	record Entry(String id, String name, String description, URI signupUrl, State state, String lastError,
-			Signup signup) {
+	record Entry(String id, String name, String description, URI signupUrl, String imageUrl, State state,
+			String lastError, Signup signup) {
 	}
 
 	@Schema(requiredProperties = { "url", "address" })
@@ -200,7 +202,8 @@ class NewsletterController {
 
 	private static Entry entry(NewsletterSource source, Subscription subscription, Addresses.Address address) {
 		State state = subscription == null ? null : subscription.state();
-		return new Entry(source.id(), source.name(), source.description(), source.signupUrl(), state,
+		return new Entry(source.id(), source.name(), source.description(), source.signupUrl(),
+				SourceImages.of(source.signupUrl()), state,
 				subscription == null ? null : subscription.lastError(), signup(source, state, address));
 	}
 

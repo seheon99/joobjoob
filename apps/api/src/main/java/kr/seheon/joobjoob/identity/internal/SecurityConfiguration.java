@@ -29,6 +29,8 @@ class SecurityConfiguration {
 				.requestMatchers(HttpMethod.POST, "/v1/guest-tokens", "/v1/notifications/apple").permitAll()
 				// The API's own OpenAPI contract is public, like the web client that exposes the same routes.
 				.requestMatchers(HttpMethod.GET, "/v1/openapi.json", "/v1/openapi.json.yaml").permitAll()
+				// Image loaders send no token, and the images are the same for everyone.
+				.requestMatchers(HttpMethod.GET, "/v1/source-images/*").permitAll()
 				.requestMatchers("/v1/**").authenticated()
 				.anyRequest().permitAll())
 			// Keep CSRF enabled by default; ignore token-only API routes and Stalwart's server-to-server calls.

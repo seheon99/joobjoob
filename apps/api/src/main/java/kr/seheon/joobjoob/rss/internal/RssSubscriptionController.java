@@ -7,6 +7,7 @@ import static org.jooq.impl.DSL.excluded;
 
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import kr.seheon.joobjoob.ErrorResponses;
+import kr.seheon.joobjoob.SourceImages;
 import kr.seheon.joobjoob.feed.Articles;
 import kr.seheon.joobjoob.feed.NewArticle;
 import org.jooq.DSLContext;
@@ -35,8 +37,9 @@ class RssSubscriptionController {
 	record PreviewRequest(String url) {
 	}
 
+	/** {@code imageUrl} is a path on this API, absent when no image is stored for the source. */
 	@Schema(requiredProperties = { "url", "title" })
-	record CatalogFeed(String url, String title, String description) {
+	record CatalogFeed(String url, String title, String description, String imageUrl) {
 	}
 
 	@Schema(requiredProperties = { "url", "title", "availableArticleCount", "subscribed" })
@@ -83,7 +86,8 @@ class RssSubscriptionController {
 			.where(RSS_FEEDS.RECOMMENDED.isTrue())
 			.and(RSS_FEEDS.OWNER_ID.isNull())
 			.orderBy(RSS_FEEDS.TITLE, RSS_FEEDS.FEED_URL)
-			.fetch(row -> new CatalogFeed(row.value1(), row.value2(), row.value3())));
+			.fetch(row -> new CatalogFeed(row.value1(), row.value2(), row.value3(),
+					SourceImages.of(URI.create(row.value1())))));
 	}
 
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.BAD_GATEWAY })
