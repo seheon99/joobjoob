@@ -271,14 +271,12 @@ final class PersonalAddress {
     }
 }
 
-/// When a dataset last synced, for the "last updated" line. `dataset` is a `SyncDataset`'s raw value.
+/// That a dataset has synced, so its snapshot can be shown even when empty. `dataset` is a `SyncDataset`'s raw value.
 @Model
 final class SyncRecord {
     @Attribute(.unique) var dataset: String
-    var syncedAt: Date
 
-    init(dataset: String, syncedAt: Date) {
+    init(dataset: String) {
         self.dataset = dataset
-        self.syncedAt = syncedAt
     }
 }

@@ -75,7 +75,6 @@ struct SyncDatasetTests {
         #expect(try app.all(SignInMethod.self).map(\.name) == ["Seo"])
         #expect(try app.all(PersonalAddress.self).map(\.handle) == ["abc.xy"])
         #expect(Set(try app.all(SyncRecord.self).map(\.dataset)) == ["library", "subscriptions", "catalogs", "account"])
-        #expect(try app.all(SyncRecord.self).allSatisfy { $0.syncedAt == app.clock.now })
     }
 
     @Test func aGuestsAccountHasNoPersonalAddress() async throws {

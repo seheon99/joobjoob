@@ -205,7 +205,7 @@ final class SyncCoordinator {
                 guard !Task.isCancelled else { return }
                 try save { context in
                     try apply(context)
-                    context.insert(SyncRecord(dataset: dataset.rawValue, syncedAt: self.clock.now))
+                    context.insert(SyncRecord(dataset: dataset.rawValue))
                 }
                 for edit in edits[dataset] ?? [] {
                     try save(edit)
