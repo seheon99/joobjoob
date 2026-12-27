@@ -47,7 +47,7 @@ struct SyncDatasetTests {
               {"id":"b","name":"B","description":"second","signupUrl":"https://b.test"},
               {"id":"a","name":"A","description":"first","signupUrl":"https://a.test","state":"ACTIVE"}]}
             """)
-        app.server["GET /v1/rss-catalog"] = .ok(#"{"feeds":[{"url":"https://f.test/rss","title":"Feed"}]}"#)
+        app.server["GET /v1/rss-catalog"] = .ok(#"{"feeds":[{"url":"https://f.test/rss","title":"Feed","imageUrl":"/v1/source-images/f.test.png"}]}"#)
         app.server["GET /v1/me"] = .ok("""
             {"id":"\(articleID(6).uuidString)","linked":true,"provider":"google","name":"Seo"}
             """)
@@ -68,7 +68,11 @@ struct SyncDatasetTests {
         #expect(try app.all(RssSubscription.self).map(\.title) == ["Feed"])
         #expect(try app.all(Mail.self).map(\.from) == ["x@y.test"])
         #expect(try app.all(CatalogNewsletter.self).sorted { $0.position < $1.position }.map(\.id) == ["b", "a"])
-        #expect(try app.all(CatalogFeed.self).count == 1)
+        // A path on the API is stored as a whole address; a source may have none.
+        #expect(try app.all(CatalogFeed.self).map(\.imageURL) == [
+            baseURL.appending(path: "v1/source-images/f.test.png").absoluteString
+        ])
+        #expect(try app.all(CatalogNewsletter.self).allSatisfy { $0.imageURL == nil })
         let user = try #require(try app.all(User.self).first)
         #expect(user.isLinked)
         #expect(user.provider == .google)

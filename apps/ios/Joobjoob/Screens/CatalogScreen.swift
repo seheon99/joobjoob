@@ -115,7 +115,7 @@ struct CatalogScreen: View {
 
     private func row(_ feed: CatalogFeed) -> some View {
         let detail = [urlHost(feed.url), feed.summary].compactMap(\.self).joined(separator: " · ")
-        return SourceRow(name: feed.title, detail: detail) {
+        return SourceRow(name: feed.title, detail: detail, image: SourceImage(url: feed.imageURL)) {
             if let subscription = subscriptions.first(where: { $0.url == feed.url }) {
                 UnsubscribeButton(
                     sync: sync, id: subscription.id, url: feed.url, title: feed.title, removed: $removed,
@@ -137,7 +137,7 @@ struct CatalogScreen: View {
             state == .needsAction ? String(localized: "받은 메일에서 확인 메일을 열거나 아래 정보로 직접 가입해 주세요.") : nil,
         ].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: Spacing.space(2)) {
-            SourceRow(name: newsletter.name, detail: detail) {
+            SourceRow(name: newsletter.name, detail: detail, image: SourceImage(url: newsletter.imageURL)) {
                 if state == .active {
                     Text(SubscriptionState.active.label)
                         .textStyle(.uiSmall)

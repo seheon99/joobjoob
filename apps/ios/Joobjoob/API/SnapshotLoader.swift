@@ -14,12 +14,14 @@ final class SnapshotLoader {
         var text: String?
     }
 
+    private let baseURL: URL
     private let client: Client
     private let store: ModelContainer
     /// Letters this process has fetched, so a retry doesn't ask for them again.
     private var letters: [UUID: Body] = [:]
 
-    init(client: Client, store: ModelContainer) {
+    init(baseURL: URL, client: Client, store: ModelContainer) {
+        self.baseURL = baseURL
         self.client = client
         self.store = store
     }
@@ -141,16 +143,24 @@ final class SnapshotLoader {
                 newsletters.enumerated().map { position, entry in
                     CatalogNewsletter(
                         id: entry.id, name: entry.name, summary: entry.description, signupPageURL: entry.signupUrl,
+                        imageURL: self.imageURL(entry.imageUrl),
                         state: entry.state.flatMap { .init(rawValue: $0.rawValue) }, lastError: entry.lastError,
                         signup: entry.signup.map(manualSignup), position: position)
                 }
             }
             try replace(CatalogFeed.self, in: context) {
                 feeds.enumerated().map { position, feed in
-                    CatalogFeed(url: feed.url, title: feed.title, summary: feed.description, position: position)
+                    CatalogFeed(
+                        url: feed.url, title: feed.title, summary: feed.description,
+                        imageURL: self.imageURL(feed.imageUrl), position: position)
                 }
             }
         }
+    }
+
+    /// The API gives a path of its own.
+    private func imageURL(_ path: String?) -> String? {
+        path.flatMap { URL(string: $0, relativeTo: baseURL)?.absoluteString }
     }
 
     func account() async throws -> ApplySnapshot {
