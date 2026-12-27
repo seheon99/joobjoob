@@ -56,9 +56,15 @@ private struct RootView: View {
             case .signedOut:
                 SignInView(session: session)
             case .signedIn(let user):
-                MainView(session: session, user: user)
-                    .modelContainer(user.store)
-                    .id(user.id)
+                Group {
+                    if let onboarding = session.onboarding {
+                        OnboardingScreen(session: session, user: user, onboarding: onboarding)
+                    } else {
+                        MainView(session: session, user: user)
+                    }
+                }
+                .modelContainer(user.store)
+                .id(user.id)
             }
         }
         .sheet(item: openedLink) { link in

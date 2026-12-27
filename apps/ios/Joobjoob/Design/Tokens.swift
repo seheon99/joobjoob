@@ -132,4 +132,6 @@ enum Radius {
     static let tile: CGFloat = 12
     static let medium: CGFloat = 16
     static let large: CGFloat = 24
+    /// A source's image in Onboarding.
+    static let sourceTile: CGFloat = 22
 }

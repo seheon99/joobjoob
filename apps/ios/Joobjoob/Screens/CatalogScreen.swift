@@ -64,14 +64,9 @@ struct CatalogScreen: View {
         .closed($sheet, for: session)
     }
 
-    private func matches(_ name: String, _ description: String?) -> Bool {
-        needle.isEmpty || name.localizedCaseInsensitiveContains(needle)
-            || description?.localizedCaseInsensitiveContains(needle) == true
-    }
-
     private var list: some View {
-        let shownFeeds = feeds.filter { matches($0.title, $0.summary) }
-        let shownNewsletters = newsletters.filter { matches($0.name, $0.summary) }
+        let shownFeeds = feeds.filter { sourceMatches(query, name: $0.title, summary: $0.summary) }
+        let shownNewsletters = newsletters.filter { sourceMatches(query, name: $0.name, summary: $0.summary) }
         return List {
             Section {
             } footer: {

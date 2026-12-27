@@ -35,13 +35,20 @@ final class AppSession {
         case signedIn(UserSession)
     }
 
+    /// Absent until the first launch, then whether its Onboarding is still to be finished.
+    private static let isOnboardingKey = "isOnboarding"
+
     private(set) var phase = Phase.starting
     /// The token of a sign-in link the app was opened with, waiting for the user to confirm it.
     private(set) var openedLink: String?
 
+    /// The first launch's, until it is finished.
+    private(set) var onboarding: Onboarding?
+
     @ObservationIgnored private let baseURL: URL
     @ObservationIgnored private let credentials: any CredentialStore
     @ObservationIgnored private let stores: UserStores
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let transport: any ClientTransport
     @ObservationIgnored private let pathMonitor: () -> any PathMonitor
     @ObservationIgnored private let clock: any SyncClock
@@ -54,12 +61,13 @@ final class AppSession {
 
     init(
         baseURL: URL, credentials: any CredentialStore = KeychainCredentials(), stores: UserStores = UserStores(),
-        transport: any ClientTransport = URLSessionTransport(),
+        defaults: UserDefaults = .standard, transport: any ClientTransport = URLSessionTransport(),
         pathMonitor: @escaping () -> any PathMonitor = { NetworkPathMonitor() }, clock: any SyncClock = SystemClock()
     ) {
         self.baseURL = baseURL
         self.credentials = credentials
         self.stores = stores
+        self.defaults = defaults
         self.transport = transport
         self.pathMonitor = pathMonitor
         self.clock = clock
@@ -79,6 +87,12 @@ final class AppSession {
         case .failedToStart: await open()
         case .starting, .signedOut: break
         }
+    }
+
+    /// It never shows again.
+    func finishOnboarding() {
+        defaults.set(false, forKey: Self.isOnboardingKey)
+        onboarding = nil
     }
 
     func continueAsGuest() async throws {
@@ -101,7 +115,7 @@ final class AppSession {
                 try await $0.sessionSignIn(path: .init(provider: provider.rawValue), body: .json(.init(idToken: idToken)))
                     .ok.body.json.token
             }
-            try await adopt(token)
+            try await adoptAccount(token)
         }
     }
 
@@ -117,7 +131,7 @@ final class AppSession {
             let token = try await signing {
                 try await $0.emailSignInSignIn(body: .json(.init(proof))).ok.body.json.token
             }
-            try await adopt(token)
+            try await adoptAccount(token)
             openedLink = nil
         }
     }
@@ -289,6 +303,17 @@ final class AppSession {
         }
     }
 
+    private var userID: UUID? {
+        if case .signedIn(let user) = phase { user.userID } else { nil }
+    }
+
+    /// A Guest User who signs in to a new account stays the same user.
+    private func adoptAccount(_ token: String) async throws {
+        let guest = userID
+        try await adopt(token)
+        onboarding?.signedIn(isNewAccount: guest != nil && userID == guest)
+    }
+
     /// The token the server answered with is kept before anything else can fail: it has revoked the one sent for it.
     private func adopt(_ token: String) async throws {
         try credentials.save(Credential(token: token))
@@ -299,7 +324,12 @@ final class AppSession {
 
     /// Whose session to open. Without one, as on the first launch, the user starts as a Guest User.
     private func keptOrGuestCredential() async throws -> Credential {
-        if let kept = try credentials.load() { return kept }
+        let kept = try credentials.load()
+        if defaults.object(forKey: Self.isOnboardingKey) == nil {
+            defaults.set(kept == nil, forKey: Self.isOnboardingKey)
+        }
+        if onboarding == nil, defaults.bool(forKey: Self.isOnboardingKey) { onboarding = Onboarding() }
+        if let kept { return kept }
         let guest = Credential(token: try await pendingGuestToken())
         try credentials.save(guest)
         guestToken = nil
@@ -360,6 +390,8 @@ final class AppSession {
     /// Forgets the token and deletes the user's store.
     private func end() async {
         try? credentials.clear()
+        // A guest who goes on from here chooses again.
+        if onboarding != nil { onboarding = Onboarding() }
         await close()
         await signOutHere()
     }
