@@ -40,7 +40,6 @@ struct CatalogScreen: View {
     }
 
     private var sync: SyncCoordinator { user.sync }
-    private var needle: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         DatasetView(sync: sync, dataset: .catalogs) {
@@ -91,7 +90,7 @@ struct CatalogScreen: View {
                     ForEach(shownNewsletters) { row($0) }
                 }
             }
-            if !needle.isEmpty, shownFeeds.isEmpty, shownNewsletters.isEmpty {
+            if !query.isEmpty, shownFeeds.isEmpty, shownNewsletters.isEmpty {
                 Text("찾는 출처가 없어요.")
                     .textStyle(.uiSmall)
                     .foregroundStyle(Color.inkMuted)

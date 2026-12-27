@@ -311,7 +311,9 @@ final class AppSession {
     private func adoptAccount(_ token: String) async throws {
         let guest = userID
         try await adopt(token)
-        onboarding?.signedIn(isNewAccount: guest != nil && userID == guest)
+        // The API may have taken the token back already.
+        if case .signedOut = phase { return }
+        onboarding?.signedIn(isExistingAccount: guest != nil && userID != nil && userID != guest)
     }
 
     /// The token the server answered with is kept before anything else can fail: it has revoked the one sent for it.

@@ -22,7 +22,7 @@ final class Onboarding {
     /// The newsletter a Guest User tapped, while they are asked whether to sign up for it.
     private(set) var asking: Source?
     private(set) var isSignedIn = false
-    /// Signed in to an account, so there is nothing left to choose.
+    /// Signed in with nothing left to choose, so what is chosen is subscribed to right away.
     private(set) var startsByItself = false
 
     /// Chosen once the user has an account.
@@ -35,6 +35,7 @@ final class Onboarding {
             if !subscribed.contains(source) { chosen.remove(at: index) }
         } else if source.kind == .newsletter, !isAccountUser {
             asking = source
+            awaitingAccount = nil
         } else {
             chosen.append(source)
         }
@@ -54,7 +55,8 @@ final class Onboarding {
         awaitingAccount = nil
     }
 
-    func signedIn(isNewAccount: Bool) {
+    /// `isExistingAccount` is whether it is known to be another account than the guest.
+    func signedIn(isExistingAccount: Bool) {
         isSignedIn = true
         // Another user's subscriptions, unless the guest became the account.
         subscribed = []
@@ -62,7 +64,7 @@ final class Onboarding {
             chosen.append(awaitingAccount)
             self.awaitingAccount = nil
         } else {
-            startsByItself = !(isNewAccount && chosen.isEmpty)
+            startsByItself = isExistingAccount || !chosen.isEmpty
         }
     }
 
@@ -70,7 +72,7 @@ final class Onboarding {
     /// tries only them.
     func subscribe(with sync: SyncCoordinator) async throws -> Outcome {
         var failure: ActionFailure?
-        for source in chosen.filter({ $0.kind == .rss }) + chosen.filter({ $0.kind == .newsletter })
+        subscribing: for source in chosen.filter({ $0.kind == .rss }) + chosen.filter({ $0.kind == .newsletter })
         where !subscribed.contains(source) {
             do {
                 switch source.kind {
@@ -79,7 +81,10 @@ final class Onboarding {
                 }
                 subscribed.insert(source)
             } catch let error as ActionFailure {
-                if source.kind == .newsletter, error.status == 409 { return .needsAddress }
+                if source.kind == .newsletter, error.status == 409 {
+                    if failure == nil { return .needsAddress }
+                    break subscribing
+                }
                 failure = failure ?? ActionFailure(message: "\(source.name): \(error.message)", status: error.status)
             }
         }

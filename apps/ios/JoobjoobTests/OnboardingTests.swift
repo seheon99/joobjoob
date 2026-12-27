@@ -147,6 +147,41 @@ struct OnboardingSignInTests {
 
         #expect(!onboarding.startsByItself)
     }
+
+    @Test func anAccountThatCannotBeToldYetStillHasToChooseASource() async throws {
+        let (app, onboarding) = try await guest()
+        app.server["GET /v1/me"] = .status(503)
+
+        try await app.session.signIn(with: .apple, idToken: "id-token")
+
+        #expect(!onboarding.startsByItself)
+    }
+
+    @Test func aSignInTheAPITakesBackStartsOnboardingOver() async throws {
+        let (app, _) = try await guest()
+        app.server["GET /v1/me"] = .status(401)
+
+        try await app.session.signIn(with: .apple, idToken: "id-token")
+
+        #expect(app.isSignedOut)
+        let onboarding = try #require(app.session.onboarding)
+        #expect(!onboarding.isSignedIn)
+        #expect(!onboarding.startsByItself)
+    }
+
+    @Test func aNewsletterTurnedDownAfterAnUnfinishedSignUpStaysOut() async throws {
+        let (app, onboarding) = try await guest()
+        onboarding.tap(feed, isAccountUser: false)
+        onboarding.tap(newsletter, isAccountUser: false)
+        onboarding.signUp(for: newsletter)
+        onboarding.tap(newsletter, isAccountUser: false)
+        onboarding.stopAsking()
+        app.server["GET /v1/me"] = me(guestID, linked: true)
+
+        try await app.session.signIn(with: .apple, idToken: "id-token")
+
+        #expect(onboarding.chosen == [feed])
+    }
 }
 
 @MainActor
@@ -181,6 +216,20 @@ struct OnboardingSubscribeTests {
 
         #expect(app.server.count(subscribeFeed) == 1)
         #expect(app.server.count(subscribeNewsletter) == 2)
+    }
+
+    @Test func aFailedFeedIsToldBeforeAskingForTheAddress() async throws {
+        let app = try Harness()
+        await app.launch()
+        app.server[subscribeFeed] = problem(502, "피드를 가져오지 못했어요.")
+        app.server[subscribeNewsletter] = problem(409, "먼저 받을 주소를 만들어 주세요.")
+        let onboarding = Onboarding()
+        onboarding.tap(feed, isAccountUser: true)
+        onboarding.tap(newsletter, isAccountUser: true)
+
+        await #expect(throws: ActionFailure(message: "A: 피드를 가져오지 못했어요.", status: 502)) {
+            try await onboarding.subscribe(with: app.coordinator)
+        }
     }
 
     @Test func aSourceThatFailsIsNamedAndCanBeLeftOut() async throws {
