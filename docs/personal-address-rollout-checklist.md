@@ -24,10 +24,10 @@ This is a blocking manual preflight for rollout of numbered Personal addresses (
    ORDER BY status, local_part;
    ```
 
-   Compare the returned full local parts with Stalwart account names using its read-only account listing (admin UI or `x:Account/get`). Each current local part must map to its intended existing account, and each retired local part must remain reserved and must not route mail to another user. Resolve any missing, unexpected, or mismatched account before rollout. Do not include account credentials or mailbox contents in release notes or this checklist. Follow the retired mailbox cleanup procedure in [ADR 0003](adr/0003-withdrawal.md).
+   Compare the returned full local parts with Stalwart account names using its read-only account listing (admin UI or `x:Account/get`), and investigate every Stalwart personal-address account that does not appear in either database result. Each current local part must map to its intended existing account. A retired local part may still have an account while it is pending the operator's manual deletion, or may be absent after cleanup under [ADR 0003](adr/0003-withdrawal.md); it must never be assigned to another user. Resolve any mismatch, unexplained account, or retired local part assigned to another user before rollout. Do not include account credentials or mailbox contents in release notes or this checklist.
 
 3. **Coordinate API, web, and iOS deployment.** The API removes the random-options contract; old clients may still call it. Plan a coordinated rollout so clients using the removed contract are not left against the new API. Verify the deployed web and iOS versions request and display/copy the server-issued full address.
 
 ## Stop conditions
 
-Do not proceed with rollout if the production `personal_addresses` count is above zero, if the current/retired local-part reconciliation has unresolved discrepancies, or if API and client deployment coordination is not in place. Record the operator, check time, query result, reconciliation outcome, and deployment plan in the release record without recording credentials or mailbox contents.
+Do not proceed with rollout if the production `personal_addresses` count is above zero, if the current/retired local-part reconciliation has unresolved discrepancies or unexplained Stalwart personal-address accounts, or if API and client deployment coordination is not in place. Record the operator, check time, query result, reconciliation outcome, and deployment plan in the release record without recording credentials or mailbox contents.
