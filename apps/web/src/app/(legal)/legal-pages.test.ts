@@ -29,7 +29,7 @@ for (const [name, Page] of [
   test(`the ${name} names its operator, contact and effective date`, () => {
     const page = open(Page);
     assert.match(page.textContent ?? "", /유세헌/);
-    assert.match(page.textContent ?? "", /시행일: 2026년 12월 10일/);
+    assert.match(page.textContent ?? "", /시행일: 2026년 12월 30일/);
     assert.ok(page.querySelector('a[href="mailto:seheonyu99@gmail.com"]'));
   });
 
