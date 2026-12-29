@@ -110,7 +110,8 @@ class LetterProcessingTests {
 				"[GeekNews Weekly] #303");
 
 		await().atMost(WAIT).until(() -> inMailbox(user, "Failed") == 1);
-		assertThat(output).contains("event=newsletter_parse_failed newsletter=geeknews-weekly sender=weekly@hada.io")
+		assertThat(output).contains("event=newsletter_parse_failed newsletter=geeknews-weekly")
+			.doesNotContain("weekly@hada.io")
 			.contains("message_id=weekly-broken@news.hada.io")
 			.contains("parser_version=geeknews-weekly/2");
 		assertThat(feed(user)).isEmpty();
@@ -136,7 +137,8 @@ class LetterProcessingTests {
 				""".formatted(user.address()));
 
 		await().atMost(WAIT).until(() -> inMailbox(user, "Failed") == 1);
-		assertThat(output).contains("event=newsletter_parse_failed newsletter=geeknews-weekly sender=weekly@hada.io")
+		assertThat(output).contains("event=newsletter_parse_failed newsletter=geeknews-weekly")
+			.doesNotContain("weekly@hada.io")
 			.contains("message_id=weekly-undecodable@news.hada.io");
 		assertThat(mails(user)).isEmpty();
 	}

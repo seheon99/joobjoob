@@ -85,7 +85,8 @@ class MailSyncTests {
 		await().atMost(WAIT).until(() -> mails(user).size() == 2);
 		await().during(Duration.ofSeconds(3)).atMost(WAIT).until(() -> mails(user).size() == 2);
 		assertThat(mails(user)).extracting(mail -> mail.get("subject")).containsExactly("Second", "First");
-		assertThat(output).contains("event=newsletter_unknown_sender sender=other@daily.test list_id=daily.test");
+		assertThat(output).contains("event=newsletter_unknown_sender list_id=daily.test")
+			.doesNotContain("other@daily.test");
 	}
 
 	@Test

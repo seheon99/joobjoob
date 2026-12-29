@@ -94,7 +94,8 @@ public class StalwartAdmin {
 					    "sysDomainQuery": true, "sysAccountQuery": true, "sysAccountGet": true,
 					    "sysAccountCreate": true,
 					    "jmapEmailGet": true, "jmapEmailChanges": true, "jmapEmailQuery": true,
-					    "jmapEmailUpdate": true, "jmapMailboxGet": true, "jmapMailboxCreate": true,
+					    "jmapEmailUpdate": true, "jmapEmailDestroy": true,
+					    "jmapMailboxGet": true, "jmapMailboxCreate": true,
 					    "jmapBlobGet": true
 					  }}}}}, "0"]]
 					""".formatted(domainId));

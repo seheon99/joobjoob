@@ -40,6 +40,8 @@ Withdrawing a user who is already gone does nothing, so retries, repeated Apple 
 2. **Backup retention.** Set `WITHDRAWAL_LEDGER_RETENTION` (ISO-8601, e.g. `P90D`) to at least the oldest database backup you keep. A backup older than the ledger could bring back a user nobody remembers deleting.
 3. **Stalwart mailboxes.** At least every 30 days, list `select handle from retired_handles` and delete every one of those Stalwart accounts that still exists (`x:Account/set` destroy, or the admin UI). Each value is the full address local part and stays reserved afterwards.
 4. **Logs.** Keep the API's log rotation in place, and don't copy container logs to longer-lived storage.
+5. **Access.** The operator alone holds Stalwart's administrator account and its password (`STALWART_PASSWORD`). The API signs in to Stalwart as `joobjoob-api`, with the permissions in `API_ACCESS` in `ansible/roles/stalwart/files/accounts.py`; changing that list takes effect only through a deployment. Review that list and the account's API keys when operators change.
+6. **Raw mail.** The API deletes mail received more than a year ago every day, destroying its Stalwart email first. After each deployment, and after any change to Stalwart permissions, check the API log for `event=mail_purge_failed`. A failed run keeps its rows and retries the next day.
 
 ## Retention and its legal basis
 

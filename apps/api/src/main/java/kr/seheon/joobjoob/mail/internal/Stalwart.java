@@ -256,6 +256,21 @@ public class Stalwart {
 		}
 	}
 
+	/**
+	 * Destroys the email, which drops its blob with it. An email already gone counts as destroyed, so a retry after a
+	 * failed database step is safe.
+	 */
+	public void destroy(String accountId, String emailId) {
+		JsonNode destroyed = call(List.of(List.of("Email/set",
+				Map.of("accountId", accountId, "destroy", List.of(emailId)), "0")))
+			.path(0);
+		requireResponse(destroyed, "Email/set");
+		JsonNode failure = destroyed.at("/1/notDestroyed").path(emailId);
+		if (!failure.isMissingNode() && !"notFound".equals(failure.path("type").asString(""))) {
+			throw new IllegalStateException("Stalwart did not destroy " + emailId + ": " + destroyed);
+		}
+	}
+
 	private static Map<String, Object> emailGet(String accountId, String resultOf, String name, String path) {
 		return Map.of("accountId", accountId, "#ids", Map.of("resultOf", resultOf, "name", name, "path", path),
 				"properties", List.of("id", "blobId", "mailboxIds", "messageId", "from", "subject", "receivedAt",
