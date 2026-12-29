@@ -53,11 +53,13 @@ class MailRetention {
 			if (mail.email() != null) {
 				stalwart.destroy(mail.account(), mail.email());
 			}
+			// The mails row first: a listener finishing the mail's event locks the mails row, then its event row.
+			// Taking them in the other order can deadlock against that listener.
 			transactions.executeWithoutResult(status -> {
+				sql.deleteFrom(MAILS).where(MAILS.ID.eq(mail.id())).execute();
 				sql.deleteFrom(EVENT_PUBLICATION)
 					.where(EVENT_PUBLICATION.SERIALIZED_EVENT.like("%" + mail.id() + "%"))
 					.execute();
-				sql.deleteFrom(MAILS).where(MAILS.ID.eq(mail.id())).execute();
 			});
 		}
 		catch (RuntimeException e) {
