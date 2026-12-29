@@ -901,7 +901,9 @@ components:
         address:
           type: string
         addressNumber:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
         displayName:
           type: string

@@ -34,29 +34,33 @@ class AddressIssuance {
 	@Transactional
 	Reservation reserve(UUID user, String handle, String displayName) {
 		if (db.fetchExists(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID.eq(user))) {
-			return new Reservation(false, null, null, null);
+			return new Reservation(null, null, null);
 		}
 		Long number = db.nextval(PERSONAL_ADDRESS_NUMBER_SEQ);
-		int inserted = db.insertInto(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS)
+		db.insertInto(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS)
 			.set(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.USER_ID, user)
 			.set(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.ADDRESS_NUMBER, number)
 			.set(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.USER_HANDLE, handle)
 			.set(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.DISPLAY_NAME, displayName)
 			.onConflict(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.USER_ID).doNothing()
 			.execute();
-		return new Reservation(inserted == 1, number, handle, displayName);
+		// A prior request may have persisted this intent before Stalwart was unavailable. Retry its
+		// exact number and handle; never allocate a replacement intent for the same user.
+		return db.select(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.ADDRESS_NUMBER,
+				PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.USER_HANDLE,
+				PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.DISPLAY_NAME)
+			.from(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS)
+			.where(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.USER_ID.eq(user))
+			.fetchSingle(r -> new Reservation(r.value1(), r.value2(), r.value3()));
 	}
 
-	/** Finalizes only the request that created the durable reservation. Existing pending intents fail closed. */
+	/** Finalizes the durable intent; Stalwart refuses an occupied name, so ambiguous success remains fail-closed. */
 	@Transactional
 	Address provision(UUID user, Reservation reservation) {
 		db.select(USERS.ID).from(USERS).where(USERS.ID.eq(user)).forUpdate().fetchSingle();
 		Optional<Address> existing = PersonalAddresses.find(db, user, stalwart);
 		if (existing.isPresent()) {
 			return existing.get();
-		}
-		if (!reservation.created()) {
-			throw unavailable();
 		}
 		Long number = reservation.number();
 		String handle = reservation.handle();
@@ -80,7 +84,7 @@ class AddressIssuance {
 		return new ResponseStatusException(HttpStatus.CONFLICT, "Address unavailable");
 	}
 
-	record Reservation(boolean created, Long number, String handle, String displayName) {
+	record Reservation(Long number, String handle, String displayName) {
 	}
 
 }

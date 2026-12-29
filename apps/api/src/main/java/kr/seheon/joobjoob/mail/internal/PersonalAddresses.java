@@ -107,7 +107,7 @@ class PersonalAddresses {
 	}
 
 	@Schema(requiredProperties = { "handle", "address" })
-	record Address(String handle, String address, Long addressNumber, String displayName) {
+	record Address(String handle, String address, @Schema(nullable = true) Long addressNumber, String displayName) {
 	}
 
 	@Schema(requiredProperties = { "displayName" })

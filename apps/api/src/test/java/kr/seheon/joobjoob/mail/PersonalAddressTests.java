@@ -144,7 +144,7 @@ class PersonalAddressTests {
 		jdbc.execute("create schema " + schema);
 		try {
 			Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").schemas(schema)
-				.defaultSchema(schema).target(MigrationVersion.fromVersion("4")).load().migrate();
+				.defaultSchema(schema).target(MigrationVersion.fromVersion("6")).load().migrate();
 			UUID account = UUID.randomUUID();
 			UUID guest = UUID.randomUUID();
 			UUID withoutAddress = UUID.randomUUID();
@@ -217,6 +217,25 @@ class PersonalAddressTests {
 			.isZero();
 		assertThat(stalwart.account(localPart).path("emailAddress").asString())
 			.isEqualTo(localPart + "@mail.example.test");
+	}
+
+	@Test
+	void aReservedAddressCanBeRetriedAfterStalwartWasUnavailableBeforeProvisioning() {
+		String user = accountUser(null);
+		UUID id = UUID.fromString((String) me(user).get("id"));
+		long number = jdbc.queryForObject("select nextval('personal_address_number_seq')", Long.class);
+		jdbc.update("insert into personal_address_issuance_reservations (user_id, address_number, user_handle) "
+				+ "values (?, ?, 'recover')", id, number);
+
+		var issued = issue(user, "recover", null);
+
+		assertThat(issued.getStatusCode().value()).isEqualTo(201);
+		assertThat(issued.getBody()).containsEntry("address", number + "-recover@mail.example.test")
+			.containsEntry("handle", "recover");
+		assertThat(jdbc.queryForObject("select count(*) from personal_address_issuance_reservations where user_id = ?",
+				Integer.class, id)).isZero();
+		assertThat(stalwart.account(number + "-recover").path("emailAddress").asString())
+			.isEqualTo(number + "-recover@mail.example.test");
 	}
 
 	@Test
