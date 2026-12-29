@@ -59,8 +59,8 @@ class IncomingMail {
 	private void process(MailReceived mail, boolean rewrite) {
 		NewsletterSource source = newsletters.sender(mail.listId(), mail.from()).orElse(null);
 		if (source == null) {
-			log.info("event=newsletter_unknown_sender sender={} list_id={} account={} message_id={}", mail.from(),
-					mail.listId(), mail.jmapAccountId(), mail.messageId());
+			log.info("event=newsletter_unknown_sender list_id={} account={} message_id={}", mail.listId(),
+					mail.jmapAccountId(), mail.messageId());
 			mails.showInMailList(mail.mail());
 			return;
 		}
@@ -97,8 +97,8 @@ class IncomingMail {
 	}
 
 	private void parseFailed(NewsletterSource source, MailReceived mail) {
-		log.warn("event=newsletter_parse_failed newsletter={} sender={} message_id={} account={} parser_version={}",
-				source.id(), mail.from(), mail.messageId(), mail.jmapAccountId(), source.parserVersion());
+		log.warn("event=newsletter_parse_failed newsletter={} message_id={} account={} parser_version={}",
+				source.id(), mail.messageId(), mail.jmapAccountId(), source.parserVersion());
 		mails.markFailed(mail.mail(), source.id());
 	}
 
