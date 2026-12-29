@@ -1,19 +1,15 @@
 package kr.seheon.joobjoob.mail.internal;
 
-import static kr.seheon.joobjoob.db.Sequences.PERSONAL_ADDRESS_NUMBER_SEQ;
 import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
-import static kr.seheon.joobjoob.db.Tables.USERS;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import kr.seheon.joobjoob.identity.Users;
 import org.jooq.DSLContext;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Issues each Account User one numbered personal address, backed by its own Stalwart account. */
@@ -32,22 +28,26 @@ class PersonalAddresses {
 
 	private final Stalwart stalwart;
 
-	private final RetiredHandles retiredHandles;
+	private final AddressIssuance issuance;
 
-	PersonalAddresses(DSLContext db, Users users, Stalwart stalwart, RetiredHandles retiredHandles) {
+	PersonalAddresses(DSLContext db, Users users, Stalwart stalwart, AddressIssuance issuance) {
 		this.db = db;
 		this.users = users;
 		this.stalwart = stalwart;
-		this.retiredHandles = retiredHandles;
+		this.issuance = issuance;
 	}
 
 	Optional<Address> find(UUID user) {
 		users.requireAccountUser(user, GUEST_REFUSED);
+		return find(db, user, stalwart);
+	}
+
+	static Optional<Address> find(DSLContext db, UUID user, Stalwart stalwart) {
 		return db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
 				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.DISPLAY_NAME)
 			.from(PERSONAL_ADDRESSES)
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
-			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), r.value4()));
+			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), r.value4(), stalwart));
 	}
 
 	/** Suggests the provider profile name, falling back to the chosen handle. */
@@ -58,36 +58,12 @@ class PersonalAddresses {
 	}
 
 	/** Issues an address once; retries return the address already issued to this user. */
-	@Transactional
 	Address issue(UUID user, String handle, String displayName) {
 		users.requireAccountUser(user, GUEST_REFUSED);
 		requireHandle(handle);
 		String name = displayName(displayName);
-		// The user row serializes requests, including requests whose first transaction is still provisioning Stalwart.
-		db.select(USERS.ID).from(USERS).where(USERS.ID.eq(user)).forUpdate().fetchSingle();
-		Optional<Address> existing = db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
-				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.DISPLAY_NAME)
-			.from(PERSONAL_ADDRESSES)
-			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
-			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), r.value4()));
-		if (existing.isPresent()) {
-			return existing.get();
-		}
-		Long number = db.nextval(PERSONAL_ADDRESS_NUMBER_SEQ);
-		String localPart = number + "-" + handle;
-		// The local part is also the Stalwart account name and the withdrawal reservation key.
-		if (db.fetchExists(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.HANDLE.eq(localPart)) ||
-				!retiredHandles.retired(List.of(localPart)).isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Address unavailable");
-		}
-		String accountId = stalwart.createAccount(localPart)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Address unavailable"));
-		db.insertInto(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID, PERSONAL_ADDRESSES.HANDLE,
-				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.USER_HANDLE, PERSONAL_ADDRESSES.DISPLAY_NAME,
-				PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID)
-			.values(user, localPart, number, handle, name, accountId)
-			.execute();
-		return address(localPart, handle, number, name);
+		AddressIssuance.Reservation reservation = issuance.reserve(user, handle, name);
+		return issuance.provision(user, reservation);
 	}
 
 	Address rename(UUID user, String displayName) {
@@ -98,11 +74,12 @@ class PersonalAddresses {
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
 			.returningResult(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
 					PERSONAL_ADDRESSES.ADDRESS_NUMBER)
-			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), name))
+			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), name, stalwart))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No address issued"));
 	}
 
-	private Address address(String localPart, String userHandle, Long addressNumber, String displayName) {
+	static Address address(String localPart, String userHandle, Long addressNumber, String displayName,
+			Stalwart stalwart) {
 		String chosenHandle = userHandle == null ? legacyHandle(localPart) : userHandle;
 		return new Address(chosenHandle, localPart + "@" + stalwart.domain(), addressNumber, displayName);
 	}

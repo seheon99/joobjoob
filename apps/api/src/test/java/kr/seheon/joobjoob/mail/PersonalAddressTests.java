@@ -145,21 +145,36 @@ class PersonalAddressTests {
 		try {
 			Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").schemas(schema)
 				.defaultSchema(schema).target(MigrationVersion.fromVersion("4")).load().migrate();
-			UUID user = UUID.randomUUID();
-			jdbc.update("insert into " + schema + ".users (id, linked_at) values (?, now())", user);
+			UUID account = UUID.randomUUID();
+			UUID guest = UUID.randomUUID();
+			UUID withoutAddress = UUID.randomUUID();
+			jdbc.update("insert into " + schema + ".users (id, linked_at) values (?, now()), (?, null), (?, now())",
+					account, guest, withoutAddress);
+			jdbc.update("insert into " + schema + ".user_identities (user_id, provider, subject, name) "
+					+ "values (?, 'google', 'legacy-account-subject', 'Account User')", account);
+			jdbc.update("insert into " + schema + ".sessions (user_id, token_hash, platform, expires_at) "
+					+ "values (?, ?, 'web', now() + interval '1 day'), (?, ?, 'ios', now() + interval '1 day')",
+					account, new byte[32], guest, new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+							0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
 			jdbc.update("insert into " + schema + ".personal_addresses (user_id, handle, display_name, stalwart_account_id) "
-					+ "values (?, 'legacy-abcdef', 'Legacy name', 'legacy-account')", user);
+					+ "values (?, 'legacy-abcdef', 'Legacy name', 'legacy-account')", account);
 
 			Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").schemas(schema)
 				.defaultSchema(schema).load().migrate();
 
 			assertThat(jdbc.queryForMap("select handle, display_name, stalwart_account_id, address_number, user_handle "
-					+ "from " + schema + ".personal_addresses where user_id = ?", user))
+					+ "from " + schema + ".personal_addresses where user_id = ?", account))
 				.containsEntry("handle", "legacy-abcdef")
 				.containsEntry("display_name", "Legacy name")
 				.containsEntry("stalwart_account_id", "legacy-account")
 				.containsEntry("address_number", null)
 				.containsEntry("user_handle", null);
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".users", Integer.class)).isEqualTo(3);
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".user_identities where user_id = ?",
+					Integer.class, account)).isEqualTo(1);
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".sessions", Integer.class)).isEqualTo(2);
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".personal_addresses where user_id = ?",
+					Integer.class, withoutAddress)).isZero();
 		} finally {
 			jdbc.execute("drop schema " + schema + " cascade");
 		}
@@ -180,6 +195,28 @@ class PersonalAddressTests {
 		assertThat(issue(user, "dave", null).getStatusCode().value()).isEqualTo(409);
 		assertThat(address(user).getStatusCode().value()).isEqualTo(404);
 		assertThat(stalwart.account(localPart).path("emailAddress").asString()).isEqualTo(localPart + "@mail.example.test");
+	}
+
+	@Test
+	void anAmbiguousProvisioningReservationFailsClosedWithoutAdoptingOrCreatingAnotherAccount() {
+		long number = jdbc.queryForObject("select nextval('personal_address_number_seq')", Long.class);
+		String localPart = number + "-reserved";
+		String domain = stalwart.jmap("[[\"x:Domain/query\",{\"filter\":{\"name\":\"mail.example.test\"}},\"0\"]]")
+			.at("/0/1/ids/0").asString();
+		stalwart.jmap("[[\"x:Account/set\",{\"create\":{\"u\":{\"@type\":\"User\",\"name\":\"%s\",\"domainId\":\"%s\"}}},\"0\"]]"
+			.formatted(localPart, domain));
+		String user = accountUser(null);
+		UUID id = UUID.fromString((String) me(user).get("id"));
+		jdbc.update("insert into personal_address_issuance_reservations (user_id, address_number, user_handle) "
+				+ "values (?, ?, 'reserved')", id, number);
+
+		assertThat(issue(user, "reserved", null).getStatusCode().value()).isEqualTo(409);
+		assertThat(issue(user, "reserved", null).getStatusCode().value()).isEqualTo(409);
+		assertThat(address(user).getStatusCode().value()).isEqualTo(404);
+		assertThat(jdbc.queryForObject("select count(*) from personal_addresses where user_id = ?", Integer.class, id))
+			.isZero();
+		assertThat(stalwart.account(localPart).path("emailAddress").asString())
+			.isEqualTo(localPart + "@mail.example.test");
 	}
 
 	@Test
