@@ -244,7 +244,7 @@ class MailRetentionTests {
 			.uri("/v1/address")
 			.header("Authorization", "Bearer " + token)
 			.contentType(MediaType.APPLICATION_JSON)
-			.body(Map.of("front", front, "back", "aaaaaa"))
+			.body(Map.of("handle", front))
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
 		return new User(token, (String) issued.get("address"));
