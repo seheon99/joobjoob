@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { getAddress } from "./get-address";
-import { getAddressOptions } from "./get-address-options";
+import { getAddressSuggestion } from "./get-address-suggestion";
 import { TOKEN_KEY } from "./get-guest-token";
 import { issueAddress } from "./issue-address";
 import { renameAddress } from "./rename-address";
@@ -13,8 +13,9 @@ const storage = {
 };
 
 const issued = {
-  handle: "alice-abc234",
-  address: "alice-abc234@joobjoob.seheon.kr",
+  handle: "1-alice",
+  address: "1-alice@joobjoob.seheon.kr",
+  addressNumber: 1,
   displayName: "Alice",
 };
 
@@ -32,32 +33,12 @@ test("an issued address is returned, a missing one is null and a guest is told t
   assert.deepEqual(await getAddress(storage), { kind: "guest" });
 });
 
-test("options are requested for the written front part", async () => {
+test("issuing sends the chosen handle and returns the server-assigned address", async () => {
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
-    .mockResolvedValue(
-      Response.json({ backs: ["abc234", "zzzzzz"], displayName: "Alice" }),
-    );
+    .mockResolvedValueOnce(Response.json(issued, { status: 201 }));
 
-  const options = await getAddressOptions("alice", storage);
-
-  assert.equal(fetchMock.mock.calls[0][0], "/v1/address/options?front=alice");
-  assert.deepEqual(options, {
-    backs: ["abc234", "zzzzzz"],
-    displayName: "Alice",
-  });
-});
-
-test("issuing sends the chosen parts and display name and explains a taken handle", async () => {
-  const fetchMock = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(Response.json(issued, { status: 201 }))
-    .mockResolvedValueOnce(new Response(null, { status: 409 }));
-
-  assert.deepEqual(
-    await issueAddress("alice", "abc234", "Alice", storage),
-    issued,
-  );
+  assert.deepEqual(await issueAddress("alice", "Alice", storage), issued);
   const [url, init] = fetchMock.mock.calls[0];
   assert.equal(url, "/v1/address");
   assert.equal(init?.method, "POST");
@@ -66,14 +47,23 @@ test("issuing sends the chosen parts and display name and explains a taken handl
     "Bearer account",
   );
   assert.deepEqual(JSON.parse(String(init?.body)), {
-    front: "alice",
-    back: "abc234",
+    handle: "alice",
     displayName: "Alice",
   });
+});
 
-  await assert.rejects(issueAddress("alice", "abc234", "", storage), {
-    message: "이미 쓰이는 주소예요. 다른 뒷부분을 골라 주세요.",
+test("address name suggestion uses the chosen handle", async () => {
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ displayName: "Alice" }));
+
+  assert.deepEqual(await getAddressSuggestion("alice", storage), {
+    displayName: "Alice",
   });
+  assert.equal(
+    fetchMock.mock.calls[0][0],
+    "/v1/address/suggestion?handle=alice",
+  );
 });
 
 test("renaming sends the new display name, and clearing sends null", async () => {

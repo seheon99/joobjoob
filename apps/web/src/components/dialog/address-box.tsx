@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
-/** The personal address on a pale navy box, with one trailing icon button. */
+/** The personal address on a pale navy box, optionally with one trailing icon button. */
 export function AddressBox({
   address,
   action,
 }: {
   address: ReactNode;
-  action: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2 self-stretch rounded-sm bg-primary-soft py-3 pr-2 pl-3.5 text-left">

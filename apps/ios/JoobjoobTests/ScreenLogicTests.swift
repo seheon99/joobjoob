@@ -138,9 +138,9 @@ struct SubscriptionImageTests {
     }
 }
 
-struct HandleFrontTests {
+struct AddressHandleTests {
     @Test func keepsOnlyWhatAHandleMayHold() {
-        #expect(handleFront("Se-Heon 9!한") == "seheon9")
-        #expect(handleFront(String(repeating: "a", count: 30)).count == 20)
+        #expect(addressHandle("Se-Heon 9!한") == "seheon9")
+        #expect(addressHandle(String(repeating: "a", count: 30)).count == 20)
     }
 }

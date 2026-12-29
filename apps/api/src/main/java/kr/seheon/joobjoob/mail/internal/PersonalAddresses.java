@@ -1,15 +1,12 @@
 package kr.seheon.joobjoob.mail.internal;
 
+import static kr.seheon.joobjoob.db.Sequences.PERSONAL_ADDRESS_NUMBER_SEQ;
 import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
 import static kr.seheon.joobjoob.db.Tables.USERS;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import kr.seheon.joobjoob.identity.Users;
@@ -19,25 +16,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Issues each Account User one personal address, backed by its own Stalwart account, and keeps its display name. */
+/** Issues each Account User one numbered personal address, backed by its own Stalwart account. */
 @Component
 class PersonalAddresses {
 
-	static final Pattern FRONT = Pattern.compile("[a-z0-9]{3,20}");
-
-	static final Pattern BACK = Pattern.compile("[a-z2-7]{6}");
+	static final Pattern HANDLE = Pattern.compile("[a-z0-9]{3,20}");
 
 	private static final String GUEST_REFUSED = "Link Google or Apple to get an address";
 
-	private static final String HANDLE_TAKEN = "Handle taken, pick another option";
-
-	private static final String BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
-
-	private static final int OPTIONS = 5;
-
 	private static final int DISPLAY_NAME_MAX = 100;
-
-	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final DSLContext db;
 
@@ -56,57 +43,51 @@ class PersonalAddresses {
 
 	Optional<Address> find(UUID user) {
 		users.requireAccountUser(user, GUEST_REFUSED);
-		return db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.DISPLAY_NAME)
+		return db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
+				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.DISPLAY_NAME)
 			.from(PERSONAL_ADDRESSES)
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
-			.fetchOptional(r -> address(r.value1(), r.value2()));
+			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), r.value4()));
 	}
 
-	/** Random back parts for {@code front} whose handles are still free, and a display name to suggest. */
-	Options options(UUID user, String front) {
+	/** Suggests the provider profile name, falling back to the chosen handle. */
+	Suggestion suggestion(UUID user, String handle) {
 		users.requireAccountUser(user, GUEST_REFUSED);
-		requireFormat(FRONT, front, "front");
-		List<String> backs = new ArrayList<>();
-		for (int i = 0; i < OPTIONS; i++) {
-			StringBuilder back = new StringBuilder();
-			for (int j = 0; j < 6; j++) {
-				back.append(BASE32.charAt(RANDOM.nextInt(BASE32.length())));
-			}
-			backs.add(back.toString());
-		}
-		// Stalwart holds every live handle, including a withdrawn user's until the operator deletes their account;
-		// retired handles stay taken after that.
-		List<String> handles = backs.stream().map(back -> front + "-" + back).toList();
-		Set<String> taken = new HashSet<>(stalwart.taken(handles));
-		taken.addAll(retiredHandles.retired(handles));
-		return new Options(backs.stream().filter(back -> !taken.contains(front + "-" + back)).toList(),
-				users.profileName(user).orElse(front));
+		requireHandle(handle);
+		return new Suggestion(users.profileName(user).orElse(handle));
 	}
 
+	/** Issues an address once; retries return the address already issued to this user. */
 	@Transactional
-	Address issue(UUID user, String front, String back, String displayName) {
+	Address issue(UUID user, String handle, String displayName) {
 		users.requireAccountUser(user, GUEST_REFUSED);
-		requireFormat(FRONT, front, "front");
-		requireFormat(BACK, back, "back");
+		requireHandle(handle);
 		String name = displayName(displayName);
-		// Serializes issuing per user, so a second request waits and is then refused.
+		// The user row serializes requests, including requests whose first transaction is still provisioning Stalwart.
 		db.select(USERS.ID).from(USERS).where(USERS.ID.eq(user)).forUpdate().fetchSingle();
-		if (db.fetchExists(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID.eq(user))) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Address already issued");
+		Optional<Address> existing = db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
+				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.DISPLAY_NAME)
+			.from(PERSONAL_ADDRESSES)
+			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
+			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), r.value4()));
+		if (existing.isPresent()) {
+			return existing.get();
 		}
-		String handle = front + "-" + back;
-		if (!retiredHandles.retired(List.of(handle)).isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, HANDLE_TAKEN);
+		Long number = db.nextval(PERSONAL_ADDRESS_NUMBER_SEQ);
+		String localPart = number + "-" + handle;
+		// The local part is also the Stalwart account name and the withdrawal reservation key.
+		if (db.fetchExists(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.HANDLE.eq(localPart)) ||
+				!retiredHandles.retired(List.of(localPart)).isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Address unavailable");
 		}
-		// shortcut: if this transaction fails after Stalwart created the account, the handle stays taken in Stalwart
-		// and the user picks another option; add a cleanup job if that ever happens in practice.
-		String accountId = stalwart.createAccount(handle)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, HANDLE_TAKEN));
+		String accountId = stalwart.createAccount(localPart)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Address unavailable"));
 		db.insertInto(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID, PERSONAL_ADDRESSES.HANDLE,
-				PERSONAL_ADDRESSES.DISPLAY_NAME, PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID)
-			.values(user, handle, name, accountId)
+				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.USER_HANDLE, PERSONAL_ADDRESSES.DISPLAY_NAME,
+				PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID)
+			.values(user, localPart, number, handle, name, accountId)
 			.execute();
-		return address(handle, name);
+		return address(localPart, handle, number, name);
 	}
 
 	Address rename(UUID user, String displayName) {
@@ -115,15 +96,24 @@ class PersonalAddresses {
 		return db.update(PERSONAL_ADDRESSES)
 			.set(PERSONAL_ADDRESSES.DISPLAY_NAME, name)
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
-			.returningResult(PERSONAL_ADDRESSES.HANDLE)
-			.fetchOptional(PERSONAL_ADDRESSES.HANDLE)
-			.map(handle -> address(handle, name))
+			.returningResult(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
+					PERSONAL_ADDRESSES.ADDRESS_NUMBER)
+			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), name))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No address issued"));
 	}
 
-	private static void requireFormat(Pattern pattern, String value, String field) {
-		if (value == null || !pattern.matcher(value).matches()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid " + field);
+	private Address address(String localPart, String userHandle, Long addressNumber, String displayName) {
+		String chosenHandle = userHandle == null ? legacyHandle(localPart) : userHandle;
+		return new Address(chosenHandle, localPart + "@" + stalwart.domain(), addressNumber, displayName);
+	}
+
+	private static String legacyHandle(String localPart) {
+		return localPart.replaceFirst("-[a-z2-7]{6}$", "");
+	}
+
+	private static void requireHandle(String handle) {
+		if (handle == null || !HANDLE.matcher(handle).matches()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid handle");
 		}
 	}
 
@@ -139,16 +129,12 @@ class PersonalAddresses {
 		return name;
 	}
 
-	private Address address(String handle, String displayName) {
-		return new Address(handle, handle + "@" + stalwart.domain(), displayName);
-	}
-
 	@Schema(requiredProperties = { "handle", "address" })
-	record Address(String handle, String address, String displayName) {
+	record Address(String handle, String address, Long addressNumber, String displayName) {
 	}
 
-	@Schema(requiredProperties = { "backs" })
-	record Options(List<String> backs, String displayName) {
+	@Schema(requiredProperties = { "displayName" })
+	record Suggestion(String displayName) {
 	}
 
 }
