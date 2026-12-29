@@ -57,10 +57,10 @@ public class Stalwart {
 	}
 
 	/**
-	 * Creates the account for {@code handle} and returns its JMAP accountId, or empty when Stalwart already holds that
-	 * name. An existing account is never adopted: it may belong to a withdrawn user whose mail it still keeps.
+	 * Creates the account for {@code handle} with its durable reservation marker. On a name collision, returns the
+	 * existing account only when its full name and marker both match this reservation.
 	 */
-	Optional<String> createAccount(String handle) {
+	Optional<String> createAccount(String handle, String reservationMarker) {
 		// Stalwart rejects a back-reference for domainId, so the domain is looked up in its own request.
 		JsonNode domainId = call(
 				List.of(List.of("x:Domain/query", Map.of("filter", Map.of("name", properties.domain())), "0")))
@@ -70,6 +70,7 @@ public class Stalwart {
 		}
 		JsonNode result = call(List.of(List.of("x:Account/set",
 				Map.of("create", Map.of("u", Map.of("@type", "User", "name", handle, "domainId", domainId.asString(),
+						"description", reservationMarker,
 						"roles", Map.of("@type", "Custom", "roleIds", Map.of()),
 						"permissions", Map.of("@type", "Merge", "enabledPermissions", Map.of("emailReceive", true),
 								"disabledPermissions", Map.of()),
@@ -82,9 +83,25 @@ public class Stalwart {
 			return Optional.of(id.asString());
 		}
 		if ("primaryKeyViolation".equals(result.at("/notCreated/u/type").asString())) {
-			return Optional.empty();
+			return accountForReservation(handle, reservationMarker);
 		}
 		throw new IllegalStateException("Stalwart did not create the account: " + result);
+	}
+
+	private Optional<String> accountForReservation(String handle, String reservationMarker) {
+		JsonNode ids = call(List.of(List.of("x:Account/query", Map.of("filter", Map.of("name", handle)), "0")))
+			.at("/0/1/ids");
+		for (JsonNode candidate : ids) {
+			String id = candidate.asString();
+			JsonNode account = call(List.of(List.of("x:Account/get",
+					Map.of("ids", List.of(id), "properties", List.of("id", "name", "description")), "0")))
+				.at("/0/1/list/0");
+			if (handle.equals(account.path("name").asString())
+					&& reservationMarker.equals(account.path("description").asString())) {
+				return Optional.of(id);
+			}
+		}
+		return Optional.empty();
 	}
 
 	/** Which of {@code handles} Stalwart already holds an account for. */

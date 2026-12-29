@@ -27,8 +27,8 @@ API_ACCESS = {
     "roles": {"@type": "Custom", "roleIds": {}},
     "permissions": {"@type": "Merge", "disabledPermissions": {}, "enabledPermissions": dict.fromkeys((
         "authenticate", "impersonate", "emailReceive",
-        "sysDomainQuery", "sysAccountQuery", "sysAccountCreate",
-        "jmapEmailGet", "jmapEmailChanges", "jmapEmailQuery", "jmapEmailUpdate",
+        "sysDomainQuery", "sysAccountQuery", "sysAccountGet", "sysAccountCreate",
+        "jmapEmailGet", "jmapEmailChanges", "jmapEmailQuery", "jmapEmailUpdate", "jmapEmailDestroy",
         "jmapMailboxGet", "jmapMailboxCreate", "jmapBlobGet",
     ), True)},
 }

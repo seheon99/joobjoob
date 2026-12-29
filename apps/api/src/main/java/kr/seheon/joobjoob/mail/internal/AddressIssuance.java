@@ -34,7 +34,7 @@ class AddressIssuance {
 	@Transactional
 	Reservation reserve(UUID user, String handle, String displayName) {
 		if (db.fetchExists(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID.eq(user))) {
-			return new Reservation(null, null, null);
+			return new Reservation(null, null, null, null);
 		}
 		Long number = db.nextval(PERSONAL_ADDRESS_NUMBER_SEQ);
 		db.insertInto(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS)
@@ -48,10 +48,11 @@ class AddressIssuance {
 		// exact number and handle; never allocate a replacement intent for the same user.
 		return db.select(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.ADDRESS_NUMBER,
 				PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.USER_HANDLE,
-				PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.DISPLAY_NAME)
+				PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.DISPLAY_NAME,
+				PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.RESERVATION_MARKER)
 			.from(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS)
 			.where(PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS.USER_ID.eq(user))
-			.fetchSingle(r -> new Reservation(r.value1(), r.value2(), r.value3()));
+			.fetchSingle(r -> new Reservation(r.value1(), r.value2(), r.value3(), r.value4()));
 	}
 
 	/** Finalizes the durable intent; Stalwart refuses an occupied name, so ambiguous success remains fail-closed. */
@@ -69,7 +70,8 @@ class AddressIssuance {
 				!retiredHandles.retired(List.of(localPart)).isEmpty()) {
 			throw unavailable();
 		}
-		String accountId = stalwart.createAccount(localPart).orElseThrow(AddressIssuance::unavailable);
+		String marker = "joobjoob:personal-address-reservation:" + reservation.marker();
+		String accountId = stalwart.createAccount(localPart, marker).orElseThrow(AddressIssuance::unavailable);
 		db.insertInto(PERSONAL_ADDRESSES, PERSONAL_ADDRESSES.USER_ID, PERSONAL_ADDRESSES.HANDLE,
 				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.USER_HANDLE, PERSONAL_ADDRESSES.DISPLAY_NAME,
 				PERSONAL_ADDRESSES.STALWART_ACCOUNT_ID)
@@ -84,7 +86,7 @@ class AddressIssuance {
 		return new ResponseStatusException(HttpStatus.CONFLICT, "Address unavailable");
 	}
 
-	record Reservation(Long number, String handle, String displayName) {
+	record Reservation(Long number, String handle, String displayName, UUID marker) {
 	}
 
 }

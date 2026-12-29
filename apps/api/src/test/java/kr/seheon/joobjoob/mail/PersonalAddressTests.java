@@ -220,6 +220,42 @@ class PersonalAddressTests {
 	}
 
 	@Test
+	void retriesAnAccountCreatedBeforeDatabaseFinalizationFailed() {
+		String user = accountUser(null);
+		UUID id = UUID.fromString((String) me(user).get("id"));
+		String function = "fail_address_finalization_" + UUID.randomUUID().toString().replace("-", "");
+		jdbc.execute("create function " + function + "() returns trigger language plpgsql as $$ begin "
+				+ "if new.user_id = '" + id + "' then raise exception 'injected finalization failure'; end if; "
+				+ "return new; end $$");
+		jdbc.execute("create trigger fail_address_finalization before insert on personal_addresses "
+				+ "for each row execute function " + function + "()");
+		try {
+			assertThat(issue(user, "recover", null).getStatusCode().is2xxSuccessful()).isFalse();
+		} finally {
+			jdbc.execute("drop trigger fail_address_finalization on personal_addresses");
+			jdbc.execute("drop function " + function + "()");
+		}
+		long reservedNumber = jdbc.queryForObject("select address_number from personal_address_issuance_reservations where user_id = ?",
+				Long.class, id);
+		String reservedMarker = jdbc.queryForObject("select 'joobjoob:personal-address-reservation:' || reservation_marker "
+				+ "from personal_address_issuance_reservations where user_id = ?", String.class, id);
+		assertThat(stalwart.account(reservedNumber + "-recover").path("description").asString())
+			.withFailMessage("Created account: %s", stalwart.account(reservedNumber + "-recover"))
+			.isEqualTo(reservedMarker);
+		var retried = issue(user, "recover", null);
+
+		assertThat(retried.getStatusCode().value()).withFailMessage("Retry failed: %s", retried).isEqualTo(201);
+		String localPart = ((String) retried.getBody().get("address")).split("@", 2)[0];
+		assertThat(issue(user, "recover", null).getBody()).isEqualTo(retried.getBody());
+		assertThat(jdbc.queryForObject("select count(*) from personal_addresses where user_id = ?", Integer.class, id))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from personal_address_issuance_reservations where user_id = ?",
+				Integer.class, id)).isZero();
+		assertThat(stalwart.account(localPart).path("description").asString())
+			.matches("joobjoob:personal-address-reservation:[0-9a-f-]{36}");
+	}
+
+	@Test
 	void aReservedAddressCanBeRetriedAfterStalwartWasUnavailableBeforeProvisioning() {
 		String user = accountUser(null);
 		UUID id = UUID.fromString((String) me(user).get("id"));

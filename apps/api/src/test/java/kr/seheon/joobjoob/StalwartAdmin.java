@@ -91,7 +91,8 @@ public class StalwartAdmin {
 					  "domainId": "%s", "roles": {"@type": "Custom", "roleIds": {}},
 					  "permissions": {"@type": "Merge", "disabledPermissions": {}, "enabledPermissions": {
 					    "authenticate": true, "impersonate": true, "emailReceive": true,
-					    "sysDomainQuery": true, "sysAccountQuery": true, "sysAccountCreate": true,
+					    "sysDomainQuery": true, "sysAccountQuery": true, "sysAccountGet": true,
+					    "sysAccountCreate": true,
 					    "jmapEmailGet": true, "jmapEmailChanges": true, "jmapEmailQuery": true,
 					    "jmapEmailUpdate": true, "jmapMailboxGet": true, "jmapMailboxCreate": true,
 					    "jmapBlobGet": true

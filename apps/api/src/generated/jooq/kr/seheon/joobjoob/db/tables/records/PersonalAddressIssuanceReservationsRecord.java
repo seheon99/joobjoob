@@ -91,6 +91,22 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
         return (String) get(3);
     }
 
+    /**
+     * Setter for
+     * <code>personal_address_issuance_reservations.reservation_marker</code>.
+     */
+    public void setReservationMarker(UUID value) {
+        set(4, value);
+    }
+
+    /**
+     * Getter for
+     * <code>personal_address_issuance_reservations.reservation_marker</code>.
+     */
+    public UUID getReservationMarker() {
+        return (UUID) get(4);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -114,13 +130,14 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
     /**
      * Create a detached, initialised PersonalAddressIssuanceReservationsRecord
      */
-    public PersonalAddressIssuanceReservationsRecord(UUID userId, Long addressNumber, String userHandle, String displayName) {
+    public PersonalAddressIssuanceReservationsRecord(UUID userId, Long addressNumber, String userHandle, String displayName, UUID reservationMarker) {
         super(PersonalAddressIssuanceReservations.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS);
 
         setUserId(userId);
         setAddressNumber(addressNumber);
         setUserHandle(userHandle);
         setDisplayName(displayName);
+        setReservationMarker(reservationMarker);
         resetTouchedOnNotNull();
     }
 }

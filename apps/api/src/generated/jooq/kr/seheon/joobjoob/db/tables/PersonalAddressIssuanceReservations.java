@@ -92,6 +92,12 @@ public class PersonalAddressIssuanceReservations extends TableImpl<PersonalAddre
      */
     public final TableField<PersonalAddressIssuanceReservationsRecord, String> DISPLAY_NAME = createField(DSL.name("display_name"), SQLDataType.CLOB, this, "");
 
+    /**
+     * The column
+     * <code>personal_address_issuance_reservations.reservation_marker</code>.
+     */
+    public final TableField<PersonalAddressIssuanceReservationsRecord, UUID> RESERVATION_MARKER = createField(DSL.name("reservation_marker"), SQLDataType.UUID.nullable(false).defaultValue(DSL.field(DSL.raw("gen_random_uuid()"), SQLDataType.UUID)), this, "");
+
     private PersonalAddressIssuanceReservations(Name alias, Table<PersonalAddressIssuanceReservationsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -176,7 +182,7 @@ public class PersonalAddressIssuanceReservations extends TableImpl<PersonalAddre
 
     @Override
     public List<UniqueKey<PersonalAddressIssuanceReservationsRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS_ADDRESS_NUMBER_KEY);
+        return Arrays.asList(Keys.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS_ADDRESS_NUMBER_KEY, Keys.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS_RESERVATION_MARKER_KEY);
     }
 
     @Override
