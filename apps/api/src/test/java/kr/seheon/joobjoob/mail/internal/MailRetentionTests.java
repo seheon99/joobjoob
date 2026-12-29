@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import kr.seheon.joobjoob.StalwartAdmin;
@@ -133,6 +134,26 @@ class MailRetentionTests {
 		jdbc.update("update personal_addresses set stalwart_account_id = ? where handle = ?", mail.account(),
 				user.handle());
 		retention.purge();
+		assertThat(rowsOf(mail.id())).isZero();
+	}
+
+	@Test
+	void aPurgedMailCannotBeReprocessed() {
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+		stalwart.deliver(user.address(), "news@weekly.test", "retention-6@weekly.test", null, "Reprocessed");
+		Mail mail = await().atMost(WAIT).until(() -> mailOf("retention-6@weekly.test"), Mail::present);
+
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+		retention.purge();
+
+		Map<String, List<String>> response = client().post()
+			.uri("/internal/reprocess")
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(Map.of("mails", List.of(mail.id().toString())))
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+		assertThat(response).containsEntry("missing", List.of(mail.id().toString()));
 		assertThat(rowsOf(mail.id())).isZero();
 	}
 
