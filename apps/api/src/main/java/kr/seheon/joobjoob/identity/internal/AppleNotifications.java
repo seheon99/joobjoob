@@ -27,9 +27,9 @@ import org.springframework.stereotype.Component;
 /**
  * Sign in with Apple server-to-server notifications: a JWT signed with Apple's keys, issued to one of our Apple
  * client IDs, whose {@code events} claim names what happened to which Apple account ({@code sub}). A deleted Apple
- * account is a withdrawal; revoked consent signs the user out everywhere but keeps the account, so signing in with
- * Apple again reaches it. Email forwarding changes need nothing: no Apple email is stored. Apple may deliver a notice
- * more than once, so every action is idempotent.
+ * account removes its Apple sign-in, and withdraws the user if Apple was their last one; revoked consent signs the
+ * user out everywhere but keeps the account, so signing in with Apple again reaches it. Email forwarding changes need
+ * nothing: no Apple email is stored. Apple may deliver a notice more than once, so every action is idempotent.
  */
 @Component
 class AppleNotifications {
@@ -44,12 +44,16 @@ class AppleNotifications {
 
 	private final Sessions sessions;
 
+	private final Identities identities;
+
 	private final Withdrawals withdrawals;
 
-	AppleNotifications(IdentityProperties properties, DSLContext sql, Sessions sessions, Withdrawals withdrawals) {
+	AppleNotifications(IdentityProperties properties, DSLContext sql, Sessions sessions, Identities identities,
+			Withdrawals withdrawals) {
 		this.decoder = decoder(properties.providers().get("apple"));
 		this.sql = sql;
 		this.sessions = sessions;
+		this.identities = identities;
 		this.withdrawals = withdrawals;
 	}
 
@@ -61,8 +65,13 @@ class AppleNotifications {
 		log.info("event=apple_notification type={}", type);
 		owner(event.get("sub")).ifPresent(user -> {
 			switch (type) {
-				// Apple documents account-delete; delivered notices have been seen to say account-deleted.
-				case "account-delete", "account-deleted" -> withdrawals.withdraw(user);
+				// Apple documents account-delete; delivered notices have been seen to say account-deleted. The account
+				// stays if it has another sign-in method; only Apple's last method withdraws it.
+				case "account-delete", "account-deleted" -> {
+					if (!identities.removeAppleIfAnotherRemains(user)) {
+						withdrawals.withdraw(user);
+					}
+				}
 				case "consent-revoked" -> sessions.revokeAll(user);
 				default -> {
 				}
