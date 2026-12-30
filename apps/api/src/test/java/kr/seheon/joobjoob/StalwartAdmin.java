@@ -7,6 +7,7 @@ import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.springframework.http.MediaType;
@@ -28,6 +29,8 @@ public class StalwartAdmin {
 	static final int HTTP_PORT = 8080;
 
 	static final String RECOVERY_ADMIN = "admin:test-admin-password";
+
+	private static final int SMTP_READ_TIMEOUT_MILLIS = 60_000;
 
 	private static final String ALIAS = "stalwart";
 
@@ -172,16 +175,18 @@ public class StalwartAdmin {
 		try (Socket socket = new Socket(smtpHost(), smtpPort());
 				var in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
 				Writer out = new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)) {
-			reply(in, "220");
+			socket.setSoTimeout(SMTP_READ_TIMEOUT_MILLIS);
+			String endpoint = smtpHost() + ":" + smtpPort();
+			reply(in, "220", "server greeting", endpoint);
 			for (String[] step : new String[][] { { "EHLO test.local", "250" }, { "MAIL FROM:<" + from + ">", "250" },
 					{ "RCPT TO:<" + to + ">", "250" }, { "DATA", "354" } }) {
 				out.write(step[0] + "\r\n");
 				out.flush();
-				reply(in, step[1]);
+				reply(in, step[1], step[0], endpoint);
 			}
 			out.write(data + ".\r\n");
 			out.flush();
-			reply(in, "250");
+			reply(in, "250", "final reply after DATA", endpoint);
 			out.write("QUIT\r\n");
 			out.flush();
 		}
@@ -190,12 +195,26 @@ public class StalwartAdmin {
 		}
 	}
 
-	private static void reply(BufferedReader in, String code) throws IOException {
+	static void reply(BufferedReader in, String code, String phase, String endpoint) throws IOException {
+		reply(in, code, phase, endpoint, SMTP_READ_TIMEOUT_MILLIS);
+	}
+
+	static void reply(BufferedReader in, String code, String phase, String endpoint, int timeoutMillis)
+			throws IOException {
 		String line;
+		long startedAt = System.nanoTime();
 		do {
-			line = in.readLine();
+			try {
+				line = in.readLine();
+			}
+			catch (SocketTimeoutException e) {
+				throw new IllegalStateException("SMTP timed out waiting for " + phase + " (" + code + ") from "
+						+ endpoint + " after " + timeoutMillis + " ms; elapsed phase time="
+						+ Duration.ofNanos(System.nanoTime() - startedAt).toMillis() + " ms", e);
+			}
 			if (line == null || !line.startsWith(code)) {
-				throw new IllegalStateException("SMTP expected " + code + " but got " + line);
+				throw new IllegalStateException("SMTP expected " + code + " for " + phase + " from " + endpoint
+						+ " but got " + line);
 			}
 		}
 		while (line.length() > 3 && line.charAt(3) == '-');
