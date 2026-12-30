@@ -7,6 +7,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import kr.seheon.joobjoob.StalwartAdmin;
 import kr.seheon.joobjoob.StalwartTestConfiguration;
 import kr.seheon.joobjoob.TestcontainersConfiguration;
@@ -22,6 +25,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
@@ -49,6 +53,9 @@ class MailRetentionTests {
 
 	@Autowired
 	Mails mails;
+
+	@Autowired
+	TransactionTemplate transactions;
 
 	@Test
 	void aMailOlderThanAYearIsDeletedFromStalwartAndTheDatabase() {
@@ -155,6 +162,39 @@ class MailRetentionTests {
 			.body(new ParameterizedTypeReference<>() {});
 		assertThat(response).containsEntry("missing", List.of(mail.id().toString()));
 		assertThat(rowsOf(mail.id())).isZero();
+	}
+
+	@Test
+	void aPurgeWaitsForAListenerThatHoldsTheMailRow() throws Exception {
+		// A listener finishing the mail's event locks the mails row, then its event row. Holding the mails row here
+		// while the purge waits, then taking the event row, reproduces that order; the purge must not deadlock on it.
+		stalwart.spamScore(100);
+		var user = userWithAddress();
+		stalwart.deliver(user.address(), "news@weekly.test", "retention-7@weekly.test", null, "Listener");
+		Mail mail = await().atMost(WAIT).until(() -> mailOf("retention-7@weekly.test"), Mail::present);
+		await().atMost(WAIT).until(() -> eventsOf(mail.id()) > 0);
+		String event = jdbc.queryForObject("select id::text from event_publication where serialized_event like ? limit 1",
+				String.class, "%" + mail.id() + "%");
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+
+		var executor = Executors.newSingleThreadExecutor();
+		try {
+			Future<?> purge = transactions.execute(status -> {
+				jdbc.update("update mails set in_mail_list = in_mail_list where id = ?::uuid", mail.id());
+				Future<?> started = executor.submit(retention::purge);
+				await().atMost(WAIT).until(() -> jdbc.queryForObject("select count(*) from pg_stat_activity"
+						+ " where wait_event_type = 'Lock' and query ilike '%delete from%'", Integer.class) > 0);
+				jdbc.update("update event_publication set status = status where id = ?::uuid", UUID.fromString(event));
+				return started;
+			});
+			purge.get(WAIT.toSeconds(), TimeUnit.SECONDS);
+		}
+		finally {
+			executor.shutdownNow();
+		}
+
+		assertThat(rowsOf(mail.id())).isZero();
+		assertThat(eventsOf(mail.id())).isZero();
 	}
 
 	private record Mail(UUID id, String account, String email) {
