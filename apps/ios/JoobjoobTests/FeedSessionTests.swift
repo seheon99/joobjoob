@@ -267,6 +267,80 @@ struct FeedSessionTests {
         #expect(try app.library().map(\.id) == [articleID(1)])
     }
 
+    @Test func libraryDiscardRemovesThePickedRowAndUndoRestoresItWithoutReturningItToTheFeed() async throws {
+        let app = try await LibraryHarness([libraryArticle(1)])
+
+        #expect(app.session.discard(articleID(1)))
+        #expect(try app.pickedIDs() == [])
+        await app.session.settled()
+        #expect(app.states(of: 1) == ["DISCARDED"])
+        #expect(app.session.undo())
+        #expect(try app.pickedIDs() == [articleID(1)])
+        await app.session.settled()
+        #expect(app.states(of: 1) == ["DISCARDED", "PICKED"])
+        #expect(!app.session.canUndo)
+    }
+
+    @Test func libraryUndoAppliesOnlyToTheLatestSuccessfulDiscard() async throws {
+        let app = try await LibraryHarness([libraryArticle(1), libraryArticle(2)])
+
+        #expect(app.session.discard(articleID(1)))
+        await app.session.settled()
+        #expect(app.session.discard(articleID(2)))
+        await app.session.settled()
+        #expect(app.session.undo())
+        await app.session.settled()
+        #expect(app.states(of: 1) == ["DISCARDED"])
+        #expect(app.states(of: 2) == ["DISCARDED", "PICKED"])
+        #expect(try app.pickedIDs() == [articleID(2)])
+    }
+
+    @Test func aFailedLibraryDiscardRestoresItsRowAndDoesNotCreateAnUndo() async throws {
+        let app = try await LibraryHarness([libraryArticle(1)])
+        app.server[stateRoute(1)] = .status(500)
+
+        #expect(app.session.discard(articleID(1)))
+        #expect(try app.pickedIDs() == [])
+        await app.session.settled()
+        #expect(try app.pickedIDs() == [articleID(1)])
+        #expect(!app.session.canUndo)
+        #expect(app.session.saveFailures == 1)
+    }
+
+    @Test func aFailedLaterDiscardKeepsThePreviousSuccessfulDiscardUndoable() async throws {
+        let app = try await LibraryHarness([libraryArticle(1), libraryArticle(2)])
+        #expect(app.session.discard(articleID(1)))
+        await app.session.settled()
+        app.server[stateRoute(2)] = .status(500)
+        #expect(app.session.discard(articleID(2)))
+        await app.session.settled()
+
+        #expect(app.session.canUndo)
+        #expect(app.session.undo())
+        await app.session.settled()
+        #expect(app.states(of: 1) == ["DISCARDED", "PICKED"])
+    }
+
+    @Test func openingTheLibraryAgainLoadsCurrentServerDecisions() async throws {
+        let app = try await LibraryHarness([libraryArticle(1, state: "PICKED")])
+        app.server["GET /v1/library"] = library(picked: [article(1)])
+        await app.session.refresh()
+        await app.session.settled()
+        app.server["GET /v1/library"] = library(discarded: [article(1)])
+        await app.session.refresh()
+        await app.session.settled()
+        #expect(try app.pickedIDs() == [])
+        #expect(try app.discardedIDs() == [articleID(1)])
+    }
+
+    @Test func anArticleReturnedByTheFeedContractAsDiscardedIsNotOfferedAgain() async throws {
+        let app = try await FeedHarness([feedArticle(2), feedArticle(3)]) { server in
+            server["GET /v1/library"] = library(discarded: [article(1)])
+        }
+
+        #expect(app.ids == [2, 3])
+    }
+
     /// The Library's own sync was still under way, and its answer from before the Pick.
     @Test func aPickSurvivesALibrarySyncThatWasUnderWay() async throws {
         let gate = WriteGate()
@@ -404,4 +478,38 @@ struct FeedSessionTests {
 
 private func date(_ text: String) -> Date {
     try! Date(text, strategy: .iso8601)
+}
+
+@MainActor
+private struct LibraryHarness {
+    let app: Harness
+    let session: LibrarySession
+    var server: FakeServer { app.server }
+
+    init(_ items: [String]) async throws {
+        app = try Harness()
+        app.server["GET /v1/library"] = library(picked: items)
+        for number in 1...3 { app.server[stateRoute(number)] = stored(number, "PICKED") }
+        session = LibrarySession(sync: app.coordinator)
+        app.coordinator.start()
+        await app.coordinator.settled()
+    }
+
+    func states(of number: Int) -> [String] {
+        (server.bodies[stateRoute(number)] ?? []).map { body in
+            ["PICKED", "DISCARDED"].first { body.contains($0) } ?? body
+        }
+    }
+
+    func pickedIDs() throws -> [UUID] {
+        try app.all(Article.self).filter { !$0.isDiscarded }.map(\.id).sorted { $0.uuidString < $1.uuidString }
+    }
+
+    func discardedIDs() throws -> [UUID] {
+        try app.all(Article.self).filter(\.isDiscarded).map(\.id)
+    }
+}
+
+private func libraryArticle(_ number: Int) -> String {
+    article(number, title: "Article \(number)")
 }
