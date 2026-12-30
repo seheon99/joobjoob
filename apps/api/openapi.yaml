@@ -1377,6 +1377,8 @@ components:
         feedId:
           type: string
           format: uuid
+        imageUrl:
+          type: string
         kind:
           type: string
         title:

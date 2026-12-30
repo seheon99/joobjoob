@@ -26,42 +26,6 @@ final class UserRequest {
     }
 }
 
-/// A source's first letter on a tile whose tone stays the same for the same name.
-struct SourceMark: View {
-    let name: String
-
-    @ScaledMetric private var side: CGFloat = 40
-
-    private static let tones: [(Color, Color)] = [
-        (Color(rgb: 0xE3ECF7), Color(rgb: 0x23466E)),
-        (Color(rgb: 0xF6E7DA), Color(rgb: 0x7A3F14)),
-        (Color(rgb: 0xE2F0E6), Color(rgb: 0x275C36)),
-        (Color(rgb: 0xEFE6F5), Color(rgb: 0x5B3478)),
-        (Color(rgb: 0xF5E3E3), Color(rgb: 0x7A2A2A)),
-        (.fill, .inkSecondary),
-    ]
-
-    var body: some View {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        // As the web picks it, so a source looks the same in both.
-        let hash = trimmed.unicodeScalars.reduce(Int32(0)) { $0 &* 31 &+ Int32(bitPattern: $1.value) }
-        let tone = Self.tones[Int(hash.magnitude % UInt32(Self.tones.count))]
-        Text(String(trimmed.prefix(1)))
-            .font(.custom(TextStyle.uiHeading.fontName, fixedSize: side * 0.38))
-            .foregroundStyle(tone.1)
-            .frame(width: side, height: side)
-            .background(tone.0, in: RoundedRectangle(cornerRadius: Radius.tile))
-            .accessibilityHidden(true)
-    }
-}
-
-extension Color {
-    fileprivate init(rgb: UInt32) {
-        self.init(
-            red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
-    }
-}
-
 /// A source's image, as the Catalog has it, or a neutral placeholder while there is none.
 struct SourceImage: View {
     let url: String?
@@ -84,24 +48,18 @@ struct SourceImage: View {
     }
 }
 
-/// A source, or anything listed like one: its image or mark, a title and a line under it.
+/// A source, or anything listed like one: its image, a name and a line under it.
 struct SourceRow<Trailing: View>: View {
     let name: String
-    var title: String?
     var detail: String?
-    /// Given in 카탈로그 and 구독.
-    var image: SourceImage?
+    let image: SourceImage
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: Spacing.space(3)) {
-            if let image {
-                image
-            } else {
-                SourceMark(name: name)
-            }
+            image
             VStack(alignment: .leading, spacing: Spacing.space(1)) {
-                Text(title ?? name)
+                Text(name)
                     .textStyle(.uiLabel)
                     .foregroundStyle(Color.ink)
                     .lineLimit(2)
@@ -119,8 +77,8 @@ struct SourceRow<Trailing: View>: View {
 }
 
 extension SourceRow where Trailing == EmptyView {
-    init(name: String, title: String? = nil, detail: String? = nil) {
-        self.init(name: name, title: title, detail: detail) { EmptyView() }
+    init(name: String, detail: String? = nil, image: SourceImage) {
+        self.init(name: name, detail: detail, image: image) { EmptyView() }
     }
 }
 

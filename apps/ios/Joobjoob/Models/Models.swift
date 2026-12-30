@@ -25,6 +25,8 @@ final class Article {
     var isAd: Bool
     var sourceKind: SourceKind
     var sourceTitle: String?
+    /// The stored image of the article's source, as a whole address.
+    var sourceImageURL: String?
     var feedID: UUID?
     var isDiscarded: Bool
     var isRead: Bool
@@ -36,8 +38,8 @@ final class Article {
     init(
         id: UUID, title: String, summary: String? = nil, url: String, imageURL: String? = nil,
         publishedAt: Date? = nil, isAd: Bool = false, sourceKind: SourceKind, sourceTitle: String? = nil,
-        feedID: UUID? = nil, isDiscarded: Bool, isRead: Bool = false, decidedAt: Date, letterHTML: String? = nil,
-        letterText: String? = nil
+        sourceImageURL: String? = nil, feedID: UUID? = nil, isDiscarded: Bool, isRead: Bool = false,
+        decidedAt: Date, letterHTML: String? = nil, letterText: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -48,6 +50,7 @@ final class Article {
         self.isAd = isAd
         self.sourceKind = sourceKind
         self.sourceTitle = sourceTitle
+        self.sourceImageURL = sourceImageURL
         self.feedID = feedID
         self.isDiscarded = isDiscarded
         self.isRead = isRead

@@ -136,13 +136,15 @@ struct Harness {
     }
 }
 
-func article(_ number: Int, kind: String = "rss", title: String = "Title", decidedAt: String = "2026-12-01T09:00:00Z")
-    -> String
-{
-    """
-    {"id":"\(articleID(number).uuidString)","title":"\(title)","url":"https://a.test/\(number)","ad":false,
-     "source":{"kind":"\(kind)","title":"Source"},"decidedAt":"\(decidedAt)"}
-    """
+func article(
+    _ number: Int, kind: String = "rss", title: String = "Title", decidedAt: String = "2026-12-01T09:00:00Z",
+    sourceImage: String? = nil
+) -> String {
+    let image = sourceImage.map { #","imageUrl":"\#($0)""# } ?? ""
+    return """
+        {"id":"\(articleID(number).uuidString)","title":"\(title)","url":"https://a.test/\(number)","ad":false,
+         "source":{"kind":"\(kind)","title":"Source"\(image)},"decidedAt":"\(decidedAt)"}
+        """
 }
 
 func articleID(_ number: Int) -> UUID {

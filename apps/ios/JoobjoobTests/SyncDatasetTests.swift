@@ -27,6 +27,24 @@ struct SyncDatasetTests {
         #expect(app.server.tokens == ["Bearer secret"])
     }
 
+    @Test func aLibraryArticleIsStoredWithTheImageAddressOfItsSource() async throws {
+        let app = try Harness()
+        app.server["GET /v1/library"] = library(
+            picked: [article(1, kind: "newsletter", sourceImage: "/v1/source-images/news.hada.io.png"), article(2)],
+            discarded: [article(3, sourceImage: "/v1/source-images/f.test.png")])
+        app.server[letterRoute(1)] = .status(404)
+
+        await app.launch()
+
+        let stored = try app.all(Article.self).sorted { $0.url < $1.url }
+        // A path on the API is stored as a whole address; a source may have none.
+        #expect(stored.map(\.sourceImageURL) == [
+            baseURL.appending(path: "v1/source-images/news.hada.io.png").absoluteString,
+            nil,
+            baseURL.appending(path: "v1/source-images/f.test.png").absoluteString,
+        ])
+    }
+
     @Test func subscriptionsCatalogsAndAccountAreStored() async throws {
         let app = try Harness()
         app.server["GET /v1/subscriptions"] = .ok("""

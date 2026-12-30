@@ -7,11 +7,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import kr.seheon.joobjoob.SourceImages;
+import kr.seheon.joobjoob.feed.NewsletterImages;
 import org.springframework.stereotype.Component;
 
 /** The catalog: every {@link NewsletterSource} bean, keyed by id. */
 @Component
-public class Newsletters {
+public class Newsletters implements NewsletterImages {
 
 	private final Map<String, NewsletterSource> byId;
 
@@ -26,6 +28,11 @@ public class Newsletters {
 
 	public Optional<NewsletterSource> byId(String id) {
 		return Optional.ofNullable(byId.get(id));
+	}
+
+	@Override
+	public String imageUrl(String id) {
+		return byId(id).map(source -> SourceImages.of(source.signupUrl())).orElse(null);
 	}
 
 	/** The newsletter a mail comes from: by {@code List-Id} first, then by {@code From}. */

@@ -68,9 +68,9 @@ struct LibraryScreen: View {
     }
 
     @ViewBuilder private func row(_ article: Article) -> some View {
-        let source = article.sourceTitle ?? ""
         let content = SourceRow(
-            name: source.isEmpty ? article.title : source, title: article.title, detail: source)
+            name: article.title, detail: article.sourceTitle ?? "",
+            image: SourceImage(url: article.sourceImageURL))
         if article.letterHTML != nil || article.letterText != nil {
             NavigationLink(value: article.persistentModelID) { content }
         } else {
