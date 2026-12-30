@@ -53,6 +53,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # The app uses only Apple's OS encryption (HTTPS, Keychain), so no export declaration is needed.
+        ITSAppUsesNonExemptEncryption: false
         # ADR 0004's typefaces, converted from apps/web/public/fonts, where their OFL texts also come from.
         UIAppFonts:
           - SpoqaHanSansNeo-Regular.otf

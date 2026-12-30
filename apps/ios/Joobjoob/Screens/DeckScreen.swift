@@ -7,7 +7,7 @@ struct DeckScreen: View {
 
     @Query private var subscriptions: [RssSubscription]
     @Query private var records: [SyncRecord]
-    @State private var page: OpenedPage?
+    @Environment(\.openURL) private var openURL
     @State private var toast: Int?
 
     private var session: FeedSession { user.feed }
@@ -44,7 +44,6 @@ struct DeckScreen: View {
             guard toast != nil, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             toast = nil
         }
-        .safariSheet($page)
     }
 
     @ViewBuilder private var content: some View {
@@ -77,7 +76,7 @@ struct DeckScreen: View {
                 DeckCard(article: article, canDecide: session.canDecide && index == 0) { decision in
                     decide(decision, article)
                 } open: {
-                    page = OpenedPage(article.url)
+                    if let url = webURL(article.url) { openURL(url) }
                 }
                 .scaleEffect(index == 0 ? 1 : 0.96)
                 .offset(y: index == 0 ? 0 : 12)

@@ -1,4 +1,3 @@
-import SafariServices
 import SwiftUI
 
 /// What a screen asks on the user's behalf, one at a time: whether it is under way, and why the last one failed.
@@ -124,32 +123,7 @@ extension SourceRow where Trailing == EmptyView {
     }
 }
 
-/// The original page, inside the app.
-struct SafariView: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
-    }
-
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
-}
-
-struct OpenedPage: Identifiable {
-    let url: URL
-    var id: URL { url }
-
-    init?(_ address: String) {
-        guard let url = webURL(address) else { return nil }
-        self.url = url
-    }
-}
-
 extension View {
-    func safariSheet(_ page: Binding<OpenedPage?>) -> some View {
-        sheet(item: page) { SafariView(url: $0.url).ignoresSafeArea() }
-    }
-
     /// Only one sheet can be up: one of a screen's gives way to the sign-in link the app was opened with.
     func closed<Item>(_ item: Binding<Item?>, for session: AppSession) -> some View {
         onChange(of: session.openedLink) {

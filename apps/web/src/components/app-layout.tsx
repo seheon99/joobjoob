@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { Link } from "@/components/base/link";
 import { PageHeader } from "@/components/page-header";
+import { SupportLink } from "@/components/support-link";
 import { UnsubscribeNotice } from "@/components/unsubscribe-notice";
 import { useRssSubscriptions } from "@/hooks/use-rss-subscriptions";
 import { switchAccount } from "@/lib/account/switch-account";
@@ -59,7 +60,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-app flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-      {header && <PageHeader title={header[0]} count={header[1]} />}
+      {header && (
+        <PageHeader
+          title={header[0]}
+          count={header[1]}
+          action={path === "/" ? <SupportLink /> : undefined}
+        />
+      )}
       <main
         className={`flex min-h-0 w-full flex-1 flex-col ${path === "/" || path === "/library" ? "" : "overflow-y-auto"}`}
       >
