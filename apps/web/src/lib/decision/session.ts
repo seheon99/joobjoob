@@ -4,6 +4,11 @@ import type { Article } from "@/lib/reader/types";
 /** A Pick or Discard that can be undone; the same object marks its article as decided. */
 export type DecideStep = { article: Article };
 export type Toast = { id: number; message: string };
+export type LibraryDiscard = {
+  article: Article;
+  expiresAt: number;
+  id: number;
+};
 
 /** What the user did this session; the Feed on screen is the server Feed seen through it. */
 export type Session = {
@@ -16,6 +21,12 @@ export type Session = {
   /** Undo history, a stack with the latest step last. */
   history: DecideStep[];
   toast: Toast | null;
+  /** Picked rows hidden while this session's Library discard writes are current. */
+  hiddenLibrary: Record<string, Article>;
+  /** Articles optimistically restored to Picked while the Library cache refreshes. */
+  restoredLibrary: Record<string, Article>;
+  /** The latest successful Library discard that can still be undone. */
+  libraryDiscard: LibraryDiscard | null;
 };
 
 export const session = createStore<Session>(() => ({
@@ -24,4 +35,7 @@ export const session = createStore<Session>(() => ({
   undone: {},
   history: [],
   toast: null,
+  hiddenLibrary: {},
+  restoredLibrary: {},
+  libraryDiscard: null,
 }));

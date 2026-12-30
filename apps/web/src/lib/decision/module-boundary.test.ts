@@ -6,7 +6,7 @@ import { test } from "vitest";
 const src = resolve(import.meta.dirname, "../..");
 const decision = import.meta.dirname;
 /** The Decision module's interface; everything else in it is private. */
-const PUBLIC = ["use-feed", "switch-user"];
+const PUBLIC = ["use-feed", "use-library-decision", "switch-user"];
 
 test("only the Decision module's interface is imported from outside it", () => {
   const leaks = readdirSync(src, { recursive: true, encoding: "utf8" })
