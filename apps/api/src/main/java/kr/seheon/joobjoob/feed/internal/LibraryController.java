@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import kr.seheon.joobjoob.feed.NewsletterImages;
 import kr.seheon.joobjoob.feed.internal.ArticleRows.FeedArticle;
 import org.jooq.DSLContext;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,8 +32,11 @@ class LibraryController {
 
 	private final DSLContext db;
 
-	LibraryController(DSLContext db) {
+	private final NewsletterImages newsletters;
+
+	LibraryController(DSLContext db, NewsletterImages newsletters) {
 		this.db = db;
+		this.newsletters = newsletters;
 	}
 
 	/** The caller's decided articles in three lists, each newest decision first; the feed order doesn't apply. */
@@ -40,7 +44,7 @@ class LibraryController {
 	@GetMapping("/v1/library")
 	Library library(@AuthenticationPrincipal UUID user) {
 		Library library = new Library(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
-		ArticleRows.selectArticles(db)
+		ArticleRows.selectArticles(db, newsletters)
 			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.ne(RECEIVED.column()))
 			.orderBy(USER_ARTICLE_STATES.DECIDED_AT.desc(), USER_ARTICLE_STATES.ARTICLE_ID.asc())
 			.fetch()

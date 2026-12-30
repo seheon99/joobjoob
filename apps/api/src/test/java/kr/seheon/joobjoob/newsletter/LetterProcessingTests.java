@@ -62,7 +62,8 @@ class LetterProcessingTests {
 		assertThat(feed.get(2)).containsEntry("url",
 				"https://ads.example.com/landing?utm_source=geeknews&utm_medium=newsletter");
 		assertThat(feed.getFirst()).containsEntry("url", "https://news.hada.io/topic?id=20101")
-			.containsEntry("source", Map.of("kind", "newsletter", "title", "GeekNews Weekly"));
+			.containsEntry("source",
+					Map.of("kind", "newsletter", "title", "GeekNews Weekly", "imageUrl", "/v1/source-images/news.hada.io.png"));
 		await().atMost(WAIT).until(() -> inMailbox(user, "Processed") == 1);
 		assertThat(mails(user)).isEmpty();
 		assertThat(jdbc.queryForList("""

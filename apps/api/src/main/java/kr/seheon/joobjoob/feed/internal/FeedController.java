@@ -14,6 +14,7 @@ import static org.jooq.impl.DSL.when;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
+import kr.seheon.joobjoob.feed.NewsletterImages;
 import kr.seheon.joobjoob.feed.internal.ArticleRows.FeedArticle;
 import org.jooq.DSLContext;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,8 +26,11 @@ class FeedController {
 
 	private final DSLContext db;
 
-	FeedController(DSLContext db) {
+	private final NewsletterImages newsletters;
+
+	FeedController(DSLContext db, NewsletterImages newsletters) {
 		this.db = db;
+		this.newsletters = newsletters;
 	}
 
 	/** The caller's Received articles in their feed order, newest first unless they chose oldest first. */
@@ -39,7 +43,7 @@ class FeedController {
 			.where(RSS_SUBSCRIPTIONS.FEED_ID.eq(RSS_SNAPSHOTS.FEED_ID),
 				RSS_SUBSCRIPTIONS.USER_ID.eq(USER_ARTICLE_STATES.USER_ID),
 				RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT.isNull()));
-		List<FeedArticle> articles = ArticleRows.selectArticles(db)
+		List<FeedArticle> articles = ArticleRows.selectArticles(db, newsletters)
 			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.eq(RECEIVED.column()),
 				RSS_SNAPSHOTS.FEED_ID.isNull().or(subscribed))
 			.orderBy(when(oldestFirst, USER_ARTICLE_STATES.SORT_AT).asc(), USER_ARTICLE_STATES.SORT_AT.desc(),

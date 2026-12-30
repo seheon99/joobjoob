@@ -54,6 +54,7 @@ final class SnapshotLoader {
                         id: id, title: article.title, summary: article.summary, url: article.url,
                         imageURL: article.imageUrl, publishedAt: article.publishedAt, isAd: article.ad,
                         sourceKind: SourceKind(server: article.source.kind), sourceTitle: article.source.title,
+                        sourceImageURL: self.imageURL(article.source.imageUrl),
                         feedID: article.source.feedId.flatMap(UUID.init(uuidString:)), isDiscarded: isDiscarded,
                         isRead: isRead, decidedAt: article.decidedAt, letterHTML: letter?.html,
                         letterText: letter?.text)

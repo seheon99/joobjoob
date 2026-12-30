@@ -84,6 +84,8 @@ struct FeedImportSheet: View {
     var address: String?
 
     @Environment(\.dismiss) private var dismiss
+    /// For the feed's image.
+    @Query private var catalogFeeds: [CatalogFeed]
     @State private var url = ""
     @State private var preview: FeedPreview?
     @State private var count = 0.0
@@ -150,7 +152,9 @@ struct FeedImportSheet: View {
         let picked = Int(count)
         return Form {
             Section {
-                SourceRow(name: preview.title, detail: "RSS · \(urlHost(preview.url))")
+                SourceRow(
+                    name: preview.title, detail: "RSS · \(urlHost(preview.url))",
+                    image: SourceImage(url: catalogFeeds.imageURL(ofFeed: preview.url)))
             }
             Section("가져올 이전 소식") {
                 VStack(spacing: Spacing.space(2)) {
