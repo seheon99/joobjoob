@@ -105,11 +105,11 @@ struct AddressActionTests {
         let harness = try Harness()
         await harness.launch()
         harness.server["POST /v1/address"] = Reply(
-            status: 201, json: #"{"handle":"me-x","address":"me-x@a.test","displayName":"나"}"#)
-        harness.server["PATCH /v1/address"] = .ok(#"{"handle":"me-x","address":"me-x@a.test"}"#)
+            status: 201, json: #"{"handle":"me","address":"17-me@a.test","addressNumber":17,"displayName":"나"}"#)
+        harness.server["PATCH /v1/address"] = .ok(#"{"handle":"me","address":"17-me@a.test","addressNumber":17}"#)
 
-        try await harness.coordinator.issueAddress(front: "me", back: "x", displayName: "나")
-        #expect(try harness.all(PersonalAddress.self).map(\.address) == ["me-x@a.test"])
+        try await harness.coordinator.issueAddress(handle: "me", displayName: "나")
+        #expect(try harness.all(PersonalAddress.self).map(\.address) == ["17-me@a.test"])
         #expect(try harness.all(PersonalAddress.self).map(\.displayName) == ["나"])
 
         try await harness.coordinator.renameAddress("")
@@ -121,7 +121,7 @@ struct AddressActionTests {
         harness.server["POST /v1/address"] = problem(400, "Invalid front")
 
         await #expect(throws: ActionFailure(message: "주소를 만들지 못했어요.", status: 400)) {
-            try await harness.coordinator.issueAddress(front: "me", back: "x", displayName: "")
+            try await harness.coordinator.issueAddress(handle: "me", displayName: "")
         }
     }
 }

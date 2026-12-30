@@ -30,6 +30,7 @@ export type SignInLink = { email: string; purpose: "SIGN_IN" | "LINK" };
 export type PersonalAddress = {
   handle: string;
   address: string;
+  addressNumber: number | null;
   displayName: string | null;
 };
 

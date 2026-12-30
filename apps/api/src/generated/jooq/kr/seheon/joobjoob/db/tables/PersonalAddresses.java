@@ -13,6 +13,7 @@ import java.util.UUID;
 import javax.annotation.processing.Generated;
 
 import kr.seheon.joobjoob.db.DefaultSchema;
+import kr.seheon.joobjoob.db.Indexes;
 import kr.seheon.joobjoob.db.Keys;
 import kr.seheon.joobjoob.db.tables.Mails.MailsPath;
 import kr.seheon.joobjoob.db.tables.Users.UsersPath;
@@ -22,6 +23,7 @@ import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -105,6 +107,16 @@ public class PersonalAddresses extends TableImpl<PersonalAddressesRecord> {
      */
     public final TableField<PersonalAddressesRecord, OffsetDateTime> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.TIMESTAMPWITHTIMEZONE)), this, "");
 
+    /**
+     * The column <code>personal_addresses.address_number</code>.
+     */
+    public final TableField<PersonalAddressesRecord, Long> ADDRESS_NUMBER = createField(DSL.name("address_number"), SQLDataType.BIGINT, this, "");
+
+    /**
+     * The column <code>personal_addresses.user_handle</code>.
+     */
+    public final TableField<PersonalAddressesRecord, String> USER_HANDLE = createField(DSL.name("user_handle"), SQLDataType.CLOB, this, "");
+
     private PersonalAddresses(Name alias, Table<PersonalAddressesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -180,6 +192,11 @@ public class PersonalAddresses extends TableImpl<PersonalAddressesRecord> {
     }
 
     @Override
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.PERSONAL_ADDRESSES_ADDRESS_NUMBER_KEY);
+    }
+
+    @Override
     public UniqueKey<PersonalAddressesRecord> getPrimaryKey() {
         return Keys.PERSONAL_ADDRESSES_PKEY;
     }
@@ -221,7 +238,7 @@ public class PersonalAddresses extends TableImpl<PersonalAddressesRecord> {
     @Override
     public List<Check<PersonalAddressesRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name("personal_addresses_handle_check"), "((handle ~ '^[a-z0-9]{3,20}-[a-z2-7]{6}$'::text))", true)
+            Internal.createCheck(this, DSL.name("personal_addresses_address_number_check"), "((((address_number IS NULL) AND (user_handle IS NULL) AND (handle ~ '^[a-z0-9]{3,20}-[a-z2-7]{6}$'::text)) OR ((address_number > 0) AND (user_handle IS NOT NULL) AND (user_handle ~ '^[a-z0-9]{3,20}$'::text) AND (handle = (((address_number)::text || '-'::text) || user_handle)))))", true)
         );
     }
 

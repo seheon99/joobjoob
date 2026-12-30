@@ -18,6 +18,7 @@ import kr.seheon.joobjoob.db.tables.ListPickedArticles;
 import kr.seheon.joobjoob.db.tables.Mails;
 import kr.seheon.joobjoob.db.tables.NewsletterRequests;
 import kr.seheon.joobjoob.db.tables.NewsletterSubscriptions;
+import kr.seheon.joobjoob.db.tables.PersonalAddressIssuanceReservations;
 import kr.seheon.joobjoob.db.tables.PersonalAddresses;
 import kr.seheon.joobjoob.db.tables.RetiredHandles;
 import kr.seheon.joobjoob.db.tables.RssFeeds;
@@ -37,6 +38,7 @@ import org.jooq.Catalog;
 import org.jooq.Configuration;
 import org.jooq.Field;
 import org.jooq.Result;
+import org.jooq.Sequence;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SchemaImpl;
@@ -137,6 +139,11 @@ public class DefaultSchema extends SchemaImpl {
     public final NewsletterSubscriptions NEWSLETTER_SUBSCRIPTIONS = NewsletterSubscriptions.NEWSLETTER_SUBSCRIPTIONS;
 
     /**
+     * The table <code>personal_address_issuance_reservations</code>.
+     */
+    public final PersonalAddressIssuanceReservations PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS = PersonalAddressIssuanceReservations.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS;
+
+    /**
      * The table <code>personal_addresses</code>.
      */
     public final PersonalAddresses PERSONAL_ADDRESSES = PersonalAddresses.PERSONAL_ADDRESSES;
@@ -215,6 +222,13 @@ public class DefaultSchema extends SchemaImpl {
     }
 
     @Override
+    public final List<Sequence<?>> getSequences() {
+        return Arrays.asList(
+            Sequences.PERSONAL_ADDRESS_NUMBER_SEQ
+        );
+    }
+
+    @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             ArticleOccurrences.ARTICLE_OCCURRENCES,
@@ -225,6 +239,7 @@ public class DefaultSchema extends SchemaImpl {
             Mails.MAILS,
             NewsletterRequests.NEWSLETTER_REQUESTS,
             NewsletterSubscriptions.NEWSLETTER_SUBSCRIPTIONS,
+            PersonalAddressIssuanceReservations.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS,
             PersonalAddresses.PERSONAL_ADDRESSES,
             RetiredHandles.RETIRED_HANDLES,
             RssFeeds.RSS_FEEDS,

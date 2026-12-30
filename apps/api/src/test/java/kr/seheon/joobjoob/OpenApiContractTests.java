@@ -169,6 +169,8 @@ class OpenApiContractTests {
 		assertThat(required("NewsletterSubscriptionEntry")).contains("newsletterId", "name", "state", "actions");
 		assertThat(required("NewsletterRequestEntry")).contains("id", "nameOrUrl", "status");
 		assertThat(required("Address")).contains("address", "handle").doesNotContain("displayName");
+		assertThat(contract().at("/components/schemas/Address/properties/addressNumber/type").toString())
+			.isEqualTo("[\"integer\",\"null\"]");
 	}
 
 	@Test

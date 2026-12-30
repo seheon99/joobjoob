@@ -108,18 +108,16 @@ extension SyncCoordinator {
         }
     }
 
-    /// The random parts offered for a front part, and the name to suggest.
-    func addressOptions(front: String) async throws -> (backs: [String], displayName: String?) {
-        try await asking(String(localized: "주소 후보를 불러오지 못했어요.")) {
-            let options = try await client.personalAddressOptions(query: .init(front: front)).ok.body.json
-            return (options.backs, options.displayName)
+    func addressSuggestion(handle: String) async throws -> String {
+        try await asking(String(localized: "주소 이름을 불러오지 못했어요.")) {
+            try await client.personalAddressSuggestion(query: .init(handle: handle)).ok.body.json.displayName
         }
     }
 
-    func issueAddress(front: String, back: String, displayName: String) async throws {
+    func issueAddress(handle: String, displayName: String) async throws {
         let address = try await asking(String(localized: "주소를 만들지 못했어요.")) {
             try await client.personalAddressIssue(
-                body: .json(.init(back: back, displayName: displayName, front: front))
+                body: .json(.init(displayName: displayName, handle: handle))
             ).created.body.json
         }
         store(address)

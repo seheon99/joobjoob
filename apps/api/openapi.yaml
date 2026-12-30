@@ -107,12 +107,12 @@ paths:
           description: Conflict
       tags:
       - personal-address-controller
-  /v1/address/options:
+  /v1/address/suggestion:
     get:
-      operationId: personalAddressOptions
+      operationId: personalAddressSuggestion
       parameters:
       - in: query
-        name: front
+        name: handle
         required: true
         schema:
           type: string
@@ -121,7 +121,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Options"
+                $ref: "#/components/schemas/Suggestion"
           description: OK
         "400":
           content:
@@ -900,6 +900,11 @@ components:
       properties:
         address:
           type: string
+        addressNumber:
+          type:
+          - integer
+          - "null"
+          format: int64
         displayName:
           type: string
         handle:
@@ -1025,12 +1030,12 @@ components:
     IssueRequest:
       type: object
       properties:
-        back:
-          type: string
         displayName:
           type: string
-        front:
+        handle:
           type: string
+      required:
+      - handle
     Letter:
       type: object
       properties:
@@ -1208,17 +1213,6 @@ components:
       - name
       - newsletterId
       - state
-    Options:
-      type: object
-      properties:
-        backs:
-          type: array
-          items:
-            type: string
-        displayName:
-          type: string
-      required:
-      - backs
     Preview:
       type: object
       properties:
@@ -1460,6 +1454,13 @@ components:
           type: string
       required:
       - kind
+    Suggestion:
+      type: object
+      properties:
+        displayName:
+          type: string
+      required:
+      - displayName
     Token:
       type: object
       properties:

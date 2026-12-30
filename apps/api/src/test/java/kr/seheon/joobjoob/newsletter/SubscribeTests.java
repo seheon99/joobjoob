@@ -377,12 +377,16 @@ class SubscribeTests {
 			.get("id");
 		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
 		String front = "s" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+		Map<String, Object> request = new java.util.HashMap<>();
+		request.put("handle", front);
+		if (displayName != null) {
+			request.put("displayName", displayName);
+		}
 		Map<String, Object> issued = client().post()
 			.uri("/v1/address")
 			.header("Authorization", "Bearer " + token)
 			.contentType(MediaType.APPLICATION_JSON)
-			.body(displayName == null ? Map.of("front", front, "back", "aaaaaa")
-					: Map.of("front", front, "back", "aaaaaa", "displayName", displayName))
+			.body(request)
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
 		return new User(token, (String) issued.get("address"));

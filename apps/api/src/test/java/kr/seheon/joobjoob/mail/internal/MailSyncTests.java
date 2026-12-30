@@ -61,6 +61,18 @@ class MailSyncTests {
 	}
 
 	@Test
+	void mailSentOverSmtpToANumberedAddressAppearsInTheMailList() {
+		stalwart.spamScore(100);
+		var user = numberedUserWithAddress();
+
+		stalwart.deliver(user.address(), "news@weekly.test", "numbered-1@weekly.test", null, "Numbered mail");
+
+		await().atMost(WAIT).until(() -> mails(user).size() == 1);
+		assertThat(mails(user).getFirst()).containsEntry("from", "news@weekly.test")
+			.containsEntry("subject", "Numbered mail");
+	}
+
+	@Test
 	void laterMailIsAddedAndTheSameMessageIsListedOnce(CapturedOutput output) {
 		stalwart.spamScore(100);
 		var user = userWithAddress();
@@ -254,9 +266,23 @@ class MailSyncTests {
 			.uri("/v1/address")
 			.header("Authorization", "Bearer " + token)
 			.contentType(MediaType.APPLICATION_JSON)
-			.body(Map.of("front", front, "back", "aaaaaa"))
+			.body(Map.of("handle", front))
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
+		return new User(token, (String) issued.get("address"));
+	}
+
+	private User numberedUserWithAddress() {
+		String token = client().post().uri("/v1/guest-tokens").retrieve()
+			.body(new ParameterizedTypeReference<Map<String, String>>() {}).get("token");
+		Object id = client().get().uri("/v1/me").header("Authorization", "Bearer " + token)
+			.retrieve().body(new ParameterizedTypeReference<Map<String, Object>>() {}).get("id");
+		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		String handle = "numbered";
+		Map<String, Object> issued = client().post().uri("/v1/address").header("Authorization", "Bearer " + token)
+			.contentType(MediaType.APPLICATION_JSON).body(Map.of("handle", handle)).retrieve()
+			.body(new ParameterizedTypeReference<>() {});
+		assertThat(issued.get("address")).asString().matches("[1-9][0-9]*-numbered@mail\\.example\\.test");
 		return new User(token, (String) issued.get("address"));
 	}
 

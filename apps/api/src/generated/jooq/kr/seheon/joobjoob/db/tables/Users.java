@@ -15,6 +15,7 @@ import kr.seheon.joobjoob.db.Keys;
 import kr.seheon.joobjoob.db.tables.Articles.ArticlesPath;
 import kr.seheon.joobjoob.db.tables.NewsletterRequests.NewsletterRequestsPath;
 import kr.seheon.joobjoob.db.tables.NewsletterSubscriptions.NewsletterSubscriptionsPath;
+import kr.seheon.joobjoob.db.tables.PersonalAddressIssuanceReservations.PersonalAddressIssuanceReservationsPath;
 import kr.seheon.joobjoob.db.tables.PersonalAddresses.PersonalAddressesPath;
 import kr.seheon.joobjoob.db.tables.RssFeeds.RssFeedsPath;
 import kr.seheon.joobjoob.db.tables.RssSubscriptions.RssSubscriptionsPath;
@@ -207,6 +208,19 @@ public class Users extends TableImpl<UsersRecord> {
             _newsletterSubscriptions = new NewsletterSubscriptionsPath(this, null, Keys.NEWSLETTER_SUBSCRIPTIONS__NEWSLETTER_SUBSCRIPTIONS_USER_ID_FKEY.getInverseKey());
 
         return _newsletterSubscriptions;
+    }
+
+    private transient PersonalAddressIssuanceReservationsPath _personalAddressIssuanceReservations;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>personal_address_issuance_reservations</code> table
+     */
+    public PersonalAddressIssuanceReservationsPath personalAddressIssuanceReservations() {
+        if (_personalAddressIssuanceReservations == null)
+            _personalAddressIssuanceReservations = new PersonalAddressIssuanceReservationsPath(this, null, Keys.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS__PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS_USER_ID_FKEY.getInverseKey());
+
+        return _personalAddressIssuanceReservations;
     }
 
     private transient PersonalAddressesPath _personalAddresses;

@@ -153,11 +153,15 @@ The number of **Articles** the user chooses to receive through a **Historical im
 _Avoid_: Lookback period, import range, history window
 
 **Personal address**:
-An Account User's own mail address at joobjoob, made of their handle. It never changes once issued.
+An Account User's own mail address at joobjoob. A newly issued Personal address has a unique positive **Address number** and the chosen **Handle**, formatted as `<address-number>-<handle>@joobjoob.seheon.kr`. Personal addresses issued before numbering was introduced may retain their prior form and have no Address number. An address never changes once issued.
 _Avoid_: Inbox address, alias, forwarding address
 
+**Address number**:
+The positive decimal number assigned to a newly issued Personal address. It is globally unique, and a retired number is never reused. Personal addresses issued before numbering was introduced may have no Address number.
+_Avoid_: ID
+
 **Handle**:
-Everything before the at-sign of a personal address: a front part the user writes, followed by a random part the user picks from the options offered. The handle is unique and never changes. The front part on its own isn't unique.
+The 3–20 lowercase ASCII letters and digits the user chooses for a Personal address. Handles may repeat across Accounts and never change once issued.
 _Avoid_: Username, local part
 
 **Display name**:

@@ -1,8 +1,5 @@
 "use client";
-import {
-  ArrowPathIcon,
-  DocumentDuplicateIcon,
-} from "@heroicons/react/24/outline";
+import { DocumentDuplicateIcon } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
 import { Link } from "@/components/base/link";
 import { AddressBox } from "@/components/dialog/address-box";
@@ -10,16 +7,16 @@ import { CenterDialog } from "@/components/dialog/center-dialog";
 import { DialogButton } from "@/components/dialog/dialog-button";
 import { DoneMark } from "@/components/dialog/done-mark";
 import { SheetField } from "@/components/sheet/sheet-field";
-import { getAddressOptions } from "@/lib/api/get-address-options";
+import { getAddressSuggestion } from "@/lib/api/get-address-suggestion";
 import { issueAddress } from "@/lib/api/issue-address";
 import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
 import type { CatalogNewsletter, PersonalAddress } from "@/lib/api/types";
 
-const FRONT = /^[a-z0-9]{3,20}$/;
+const HANDLE = /^[a-z0-9]{3,20}$/;
 const DOMAIN = "joobjoob.seheon.kr";
 
 /**
- * Making the personal address: pick a name and an ID, confirm the address (it can't be changed later),
+ * Making the personal address: pick a name and handle, confirm it (it can't be changed later),
  * then create it, and subscribe to `newsletter` in the same go when there is one.
  */
 export function AddressFlow({
@@ -38,15 +35,11 @@ export function AddressFlow({
 }) {
   const [step, setStep] = useState<"form" | "confirm" | "done">("form");
   const [displayName, setDisplayName] = useState("");
-  const [front, setFront] = useState("");
-  const [backs, setBacks] = useState<string[]>([]);
-  const [pick, setPick] = useState(0);
-  const [round, setRound] = useState(0);
+  const [handle, setHandle] = useState("");
   const [issued, setIssued] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const valid = FRONT.test(front);
-  const back = backs[pick];
+  const valid = HANDLE.test(handle);
 
   useEffect(() => {
     if (open) {
@@ -55,37 +48,27 @@ export function AddressFlow({
     }
   }, [open]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` asks for a fresh set of back parts once every offered one has been shown.
   useEffect(() => {
-    setBacks([]);
-    setPick(0);
-    if (!FRONT.test(front)) return;
+    if (!valid) return;
     const timer = setTimeout(() => {
-      getAddressOptions(front, window.localStorage)
-        .then((options) => {
-          setBacks(options.backs);
-          setDisplayName((current) => current || options.displayName);
-        })
+      getAddressSuggestion(handle, window.localStorage)
+        .then((suggestion) =>
+          setDisplayName((current) => current || suggestion.displayName),
+        )
         .catch((error) =>
           setFeedback(error instanceof Error ? error.message : "실패했어요."),
         );
     }, 300);
     return () => clearTimeout(timer);
-  }, [front, round]);
-
-  function reroll() {
-    if (pick + 1 < backs.length) setPick(pick + 1);
-    else setRound((n) => n + 1);
-  }
+  }, [handle, valid]);
 
   async function create() {
-    if (!back) return;
+    if (!valid) return;
     setBusy(true);
     setFeedback("");
     try {
       const address = await issueAddress(
-        front,
-        back,
+        handle,
         displayName,
         window.localStorage,
       );
@@ -104,7 +87,7 @@ export function AddressFlow({
     }
   }
 
-  const address = valid && back ? `${front}-${back}@${DOMAIN}` : null;
+  const address = valid ? `번호-${handle}@${DOMAIN}` : null;
   const createLabel = newsletter ? "주소 만들고 구독하기" : "주소 만들기";
   const status = (
     <p role="status" className="text-u-small text-negative empty:hidden">
@@ -118,7 +101,7 @@ export function AddressFlow({
         onClose={onClose}
         closable
         title="뉴스레터 주소"
-        description="뉴스레터를 받을 이메일 주소를 만들어 봐요."
+        description="뉴스레터 주소 번호는 만들 때 정해져요."
         actions={
           <>
             <DialogButton onClick={onClose}>취소</DialogButton>
@@ -139,22 +122,22 @@ export function AddressFlow({
           onChange={(e) => setDisplayName(e.target.value)}
         />
         <SheetField
-          label="아이디"
+          label="주소 이름"
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
           placeholder="영문 소문자, 숫자 3~20자"
           maxLength={20}
-          value={front}
+          value={handle}
           onChange={(e) =>
-            setFront(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))
+            setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))
           }
         />
         <AddressBox
           address={
             address ? (
               <>
-                {front}-{back}
+                <span className="text-ink-muted">번호</span>-{handle}
                 <br />@{DOMAIN}
               </>
             ) : (
@@ -162,18 +145,6 @@ export function AddressFlow({
                 아이디를 입력하면 주소를 만들어 드려요
               </span>
             )
-          }
-          action={
-            <button
-              type="button"
-              aria-label="다른 주소로 바꾸기"
-              title="다른 주소로 바꾸기"
-              disabled={!address}
-              onClick={reroll}
-              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-primary disabled:opacity-40"
-            >
-              <ArrowPathIcon className="size-5" />
-            </button>
           }
         />
         {status}
@@ -188,8 +159,9 @@ export function AddressFlow({
             <span className="font-bold wrap-anywhere text-primary">
               {address}
             </span>{" "}
-            주소로 {newsletter ? "만들고 구독할까요?" : "만들까요?"} 주소를 한
-            번 만든 뒤에는 바꿀 수 없어요.
+            이름으로 주소를 만들게요. 번호는 서버에서 정해져요.{" "}
+            {newsletter ? "만들고 구독할까요?" : "만들까요?"} 주소를 한 번 만든
+            뒤에는 바꿀 수 없어요.
           </>
         }
         actions={

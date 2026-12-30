@@ -16,6 +16,7 @@ import kr.seheon.joobjoob.db.tables.ListPickedArticles;
 import kr.seheon.joobjoob.db.tables.Mails;
 import kr.seheon.joobjoob.db.tables.NewsletterRequests;
 import kr.seheon.joobjoob.db.tables.NewsletterSubscriptions;
+import kr.seheon.joobjoob.db.tables.PersonalAddressIssuanceReservations;
 import kr.seheon.joobjoob.db.tables.PersonalAddresses;
 import kr.seheon.joobjoob.db.tables.RetiredHandles;
 import kr.seheon.joobjoob.db.tables.RssFeeds;
@@ -122,6 +123,11 @@ public class Tables {
      * The table <code>newsletter_subscriptions</code>.
      */
     public static final NewsletterSubscriptions NEWSLETTER_SUBSCRIPTIONS = NewsletterSubscriptions.NEWSLETTER_SUBSCRIPTIONS;
+
+    /**
+     * The table <code>personal_address_issuance_reservations</code>.
+     */
+    public static final PersonalAddressIssuanceReservations PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS = PersonalAddressIssuanceReservations.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS;
 
     /**
      * The table <code>personal_addresses</code>.

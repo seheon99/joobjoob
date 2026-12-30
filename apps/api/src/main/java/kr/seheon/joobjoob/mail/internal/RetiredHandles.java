@@ -11,8 +11,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Handles of withdrawn users. Stalwart keeps the withdrawn user's account until the operator deletes it by hand, and
- * this keeps the handle taken after that, so mail still sent to the old address never reaches a new owner.
+ * Full local parts of withdrawn users' addresses. Stalwart keeps each account until the operator deletes it by hand,
+ * and this keeps the local part taken after that, so mail still sent to the old address never reaches a new owner.
  */
 @Component
 class RetiredHandles {
@@ -33,13 +33,13 @@ class RetiredHandles {
 			.execute();
 	}
 
-	Set<String> retired(Collection<String> handles) {
-		if (handles.isEmpty()) {
+	Set<String> retired(Collection<String> localParts) {
+		if (localParts.isEmpty()) {
 			return Set.of();
 		}
 		return db.select(RETIRED_HANDLES.HANDLE)
 			.from(RETIRED_HANDLES)
-			.where(RETIRED_HANDLES.HANDLE.in(handles))
+			.where(RETIRED_HANDLES.HANDLE.in(localParts))
 			.fetchSet(RETIRED_HANDLES.HANDLE);
 	}
 
