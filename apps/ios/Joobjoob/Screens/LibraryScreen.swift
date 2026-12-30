@@ -15,6 +15,7 @@ struct LibraryScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var undoMessage = false
     @State private var lastHapticCount = 0
+    @State private var failureToast: Int?
 
     var body: some View {
         NavigationStack {
@@ -39,15 +40,31 @@ struct LibraryScreen: View {
             }
             .navigationTitle("보관함")
             .onAppear { Task { await user.library.refresh() } }
-            .onChange(of: user.library.successfulDiscards) { _, count in
+            .onChange(of: user.library.acceptedDiscards) { _, count in
                 guard count > lastHapticCount else { return }
                 lastHapticCount = count
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+            .onChange(of: user.library.successfulDiscards) { _, _ in
                 undoMessage = true
                 Task {
                     try? await Task.sleep(for: .seconds(4))
                     undoMessage = false
                 }
+            }
+            .overlay(alignment: .bottom) {
+                if failureToast != nil {
+                    Toast(message: String(localized: "저장하지 못해 되돌렸어요."))
+                        .padding(.bottom, undoMessage && user.library.canUndo ? 64 : 0)
+                }
+            }
+            .onChange(of: user.library.saveFailures) { _, count in
+                failureToast = count
+                AccessibilityNotification.Announcement(String(localized: "저장하지 못해 되돌렸어요.")).post()
+            }
+            .task(id: failureToast) {
+                guard failureToast != nil, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+                failureToast = nil
             }
             .overlay(alignment: .bottom) {
                 if undoMessage && user.library.canUndo {

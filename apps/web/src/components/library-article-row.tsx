@@ -2,6 +2,7 @@
 import { EllipsisHorizontalIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { type PointerEvent, useRef, useState } from "react";
 import { SourceMark } from "@/components/list/source-mark";
+import { isHorizontalSwipe } from "@/lib/is-horizontal-swipe";
 import type { LibraryArticle } from "@/lib/reader/types";
 
 const REVEAL = 48;
@@ -41,7 +42,7 @@ export function LibraryArticleRow({
     const x = event.clientX - start.x;
     const y = event.clientY - start.y;
     if (!start.horizontal && (Math.abs(x) > 10 || Math.abs(y) > 10)) {
-      if (Math.abs(y) >= Math.abs(x)) {
+      if (!isHorizontalSwipe(x, y)) {
         drag.current = null;
         return;
       }
