@@ -11,7 +11,7 @@ struct LibraryScreen: View {
 
     @Query(sort: \Article.decidedAt, order: .reverse) private var articles: [Article]
     @State private var shelf = Shelf.picked
-    @State private var page: OpenedPage?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
@@ -41,7 +41,6 @@ struct LibraryScreen: View {
                 }
             }
         }
-        .safariSheet($page)
     }
 
     private func title(_ shelf: Shelf) -> String {
@@ -75,7 +74,7 @@ struct LibraryScreen: View {
             NavigationLink(value: article.persistentModelID) { content }
         } else {
             Button {
-                page = OpenedPage(article.url)
+                if let url = webURL(article.url) { openURL(url) }
             } label: {
                 content
             }
@@ -87,7 +86,7 @@ struct LibraryScreen: View {
 private struct LetterScreen: View {
     let article: Article
 
-    @State private var page: OpenedPage?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -109,10 +108,9 @@ private struct LetterScreen: View {
         .navigationTitle("레터")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let original = OpenedPage(article.url) {
-                Button("원문 열기") { page = original }
+            if let original = webURL(article.url) {
+                Button("원문 열기") { openURL(original) }
             }
         }
-        .safariSheet($page)
     }
 }
