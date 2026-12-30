@@ -39,10 +39,12 @@ struct LibraryScreen: View {
             }
             .navigationTitle("보관함")
             .onAppear { Task { await user.library.refresh() } }
-            .onChange(of: user.library.successfulDiscards) { _, count in
+            .onChange(of: user.library.acceptedDiscards) { _, count in
                 guard count > lastHapticCount else { return }
                 lastHapticCount = count
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+            .onChange(of: user.library.successfulDiscards) { _, _ in
                 undoMessage = true
                 Task {
                     try? await Task.sleep(for: .seconds(4))

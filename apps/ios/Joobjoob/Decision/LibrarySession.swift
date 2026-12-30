@@ -7,6 +7,7 @@ import SwiftData
 @Observable
 final class LibrarySession {
     private(set) var saveFailures = 0
+    private(set) var acceptedDiscards = 0
     private(set) var successfulDiscards = 0
 
     private struct Discard {
@@ -37,6 +38,7 @@ final class LibrarySession {
         latestDiscard = Discard(article: article)
         article.isDiscarded = true
         write(article, discarded: true)
+        acceptedDiscards += 1
         return true
     }
 

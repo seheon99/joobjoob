@@ -5,12 +5,12 @@ import { showFailure } from "./show-failure";
 import { withoutEntry } from "./without-entry";
 
 const UNDO_MS = 4000;
-let discardId = 0;
+let libraryDiscardSequence = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Hides a Picked Library row now and persists its Discarded state. */
 export function discardLibrary(article: Article) {
-  const id = ++discardId;
+  const id = ++libraryDiscardSequence;
   session.setState(({ hiddenLibrary, restoredLibrary }) => ({
     hiddenLibrary: { ...hiddenLibrary, [article.id]: article },
     restoredLibrary: withoutEntry(restoredLibrary, article.id),
@@ -33,35 +33,4 @@ export function discardLibrary(article: Article) {
         session.setState({ libraryDiscard: null });
     }, UNDO_MS);
   });
-}
-
-/** Restores the latest eligible Library discard to Picked. */
-export function undoLibraryDiscard() {
-  const discard = session.getState().libraryDiscard;
-  if (!discard || discard.expiresAt < Date.now()) return;
-  clearTimeout(timer);
-  session.setState(({ hiddenLibrary, restoredLibrary }) => ({
-    libraryDiscard: null,
-    hiddenLibrary: withoutEntry(hiddenLibrary, discard.article.id),
-    restoredLibrary: {
-      ...restoredLibrary,
-      [discard.article.id]: discard.article,
-    },
-  }));
-  void queueWrite(discard.article.id, "PICKED").then((outcome) => {
-    if (outcome !== "failed" && outcome !== "dropped") return;
-    session.setState(({ hiddenLibrary, restoredLibrary }) => ({
-      restoredLibrary: withoutEntry(restoredLibrary, discard.article.id),
-      hiddenLibrary: {
-        ...hiddenLibrary,
-        [discard.article.id]: discard.article,
-      },
-    }));
-    showFailure();
-  });
-}
-
-export function expireLibraryDiscard(id: number) {
-  if (session.getState().libraryDiscard?.id === id)
-    session.setState({ libraryDiscard: null });
 }

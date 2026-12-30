@@ -125,9 +125,17 @@ final class SyncCoordinator {
             return
         }
         let refresh = Task { @MainActor in
+            edits[dataset] = nil
+            defer {
+                edits[dataset] = nil
+                refreshes[dataset] = nil
+            }
             do {
                 let apply = try await load()
-                try save(apply)
+                try save { context in
+                    try apply(context)
+                    for edit in edits[dataset] ?? [] { try edit(context) }
+                }
                 synced.insert(dataset)
                 failures[dataset] = nil
             } catch {
@@ -136,7 +144,6 @@ final class SyncCoordinator {
         }
         refreshes[dataset] = refresh
         await refresh.value
-        refreshes[dataset] = nil
     }
 
     /// Adds a dataset this doesn't store itself. `load` uses `client`; what it returns runs once it has succeeded.
@@ -149,7 +156,9 @@ final class SyncCoordinator {
     /// time, over a sync that was under way, so it makes its models itself. Does nothing once stopped.
     func update(_ dataset: SyncDataset, _ edit: @escaping ApplySnapshot) throws {
         guard !isStopped else { return }
-        if flights[dataset] != nil { edits[dataset, default: []].append(edit) }
+        if flights[dataset] != nil || refreshes[dataset] != nil {
+            edits[dataset, default: []].append(edit)
+        }
         try save(edit)
     }
 
