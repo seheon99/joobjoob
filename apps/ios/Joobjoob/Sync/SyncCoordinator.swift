@@ -53,6 +53,7 @@ final class SyncCoordinator {
     @ObservationIgnored private var notBefore = Date.distantPast
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var refreshes: [SyncDataset: Task<Void, Never>] = [:]
 
     init(
         baseURL: URL, token: String, store: ModelContainer, transport: any ClientTransport = URLSessionTransport(),
@@ -113,6 +114,29 @@ final class SyncCoordinator {
     /// The manual retry button.
     func retry(_ dataset: SyncDataset) {
         sync(dataset)
+    }
+
+    /// Reloads a snapshot from the server after its screen is opened again.
+    func refresh(_ dataset: SyncDataset) async {
+        guard !isStopped, let load = loads[dataset] else { return }
+        if let flight = flights[dataset] { await flight.value }
+        if let refresh = refreshes[dataset] {
+            await refresh.value
+            return
+        }
+        let refresh = Task { @MainActor in
+            do {
+                let apply = try await load()
+                try save(apply)
+                synced.insert(dataset)
+                failures[dataset] = nil
+            } catch {
+                failures[dataset] = classify(cause(of: error))
+            }
+        }
+        refreshes[dataset] = refresh
+        await refresh.value
+        refreshes[dataset] = nil
     }
 
     /// Adds a dataset this doesn't store itself. `load` uses `client`; what it returns runs once it has succeeded.
