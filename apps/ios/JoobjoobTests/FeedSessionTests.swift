@@ -278,7 +278,7 @@ struct FeedSessionTests {
 
         #expect(app.session.discard(articleID(1)))
         await app.session.settled()
-        request.release()
+        await request.release()
         await refresh.value
 
         #expect(try app.pickedIDs() == [])

@@ -87,11 +87,11 @@ final class LibrarySession {
                     let stored = try context.fetch(FetchDescriptor<Article>(predicate: #Predicate { $0.id == id })).first
                     stored?.isDiscarded = !discarded
                     if discarded {
-                        if latestDiscard?.article.id == id {
-                            latestDiscard = previousUndo.removeValue(forKey: id)
+                        if self.latestDiscard?.article.id == id {
+                            self.latestDiscard = self.previousUndo.removeValue(forKey: id)
                         }
                     } else {
-                        latestDiscard = Discard(article: stored ?? snapshot.asArticle(discardedAt: .now))
+                        self.latestDiscard = Discard(article: stored ?? snapshot.asArticle(discardedAt: .now))
                     }
                 }
             }
