@@ -12,12 +12,14 @@ final class UserSession: Identifiable {
     let store: ModelContainer
     let sync: SyncCoordinator
     let feed: FeedSession
+    let library: LibrarySession
 
     init(userID: UUID, store: ModelContainer, sync: SyncCoordinator) {
         self.userID = userID
         self.store = store
         self.sync = sync
         feed = FeedSession(sync: sync)
+        library = LibrarySession(sync: sync)
     }
 }
 
