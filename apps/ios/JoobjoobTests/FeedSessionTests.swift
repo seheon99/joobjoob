@@ -327,6 +327,21 @@ struct FeedSessionTests {
         #expect(app.session.saveFailures == 1)
     }
 
+    @Test func aFailedLibraryUndoRestoresTheDiscardedRowAndReportsTheFailure() async throws {
+        let app = try await LibraryHarness([libraryArticle(1)])
+        #expect(app.session.discard(articleID(1)))
+        await app.session.settled()
+        app.server[stateRoute(1)] = .status(500)
+
+        #expect(app.session.undo())
+        #expect(try app.pickedIDs() == [articleID(1)])
+        await app.session.settled()
+
+        #expect(try app.pickedIDs() == [])
+        #expect(try app.discardedIDs() == [articleID(1)])
+        #expect(app.session.saveFailures == 1)
+    }
+
     @Test func aFailedLaterDiscardKeepsThePreviousSuccessfulDiscardUndoable() async throws {
         let app = try await LibraryHarness([libraryArticle(1), libraryArticle(2)])
         #expect(app.session.discard(articleID(1)))

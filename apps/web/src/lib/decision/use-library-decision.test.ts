@@ -97,3 +97,32 @@ test("after successive discards, undo restores only the latest article", async (
   assert.equal(writes[2].state, "PICKED");
   await act(async () => writes[2].resolve(Response.json({})));
 });
+
+test("a failed Library undo returns the article to Discarded and reports the failure", async () => {
+  const writes: { state: string; resolve: (r: Response) => void }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    (_input, init = {}) =>
+      new Promise((resolve) =>
+        writes.push({ state: JSON.parse(String(init.body)).state, resolve }),
+      ),
+  );
+  const { result } = renderHook(() => useLibraryDecision());
+
+  act(() => result.current.discard(article));
+  await waitFor(() => assert.equal(writes.length, 1));
+  await act(async () => writes[0].resolve(Response.json({})));
+  await waitFor(() => assert.ok(result.current.libraryDiscard));
+
+  act(() => result.current.undo());
+  assert.deepEqual(
+    result.current.restoredArticles.map(({ id }) => id),
+    ["a"],
+  );
+  await waitFor(() => assert.equal(writes.length, 2));
+  assert.equal(writes[1].state, "PICKED");
+  await act(async () => writes[1].resolve(new Response(null, { status: 500 })));
+
+  await waitFor(() => assert.deepEqual(result.current.hiddenIds, ["a"]));
+  assert.deepEqual(result.current.restoredArticles, []);
+  assert.match(result.current.toast?.message ?? "", /되돌렸어요/);
+});
