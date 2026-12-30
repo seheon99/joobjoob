@@ -54,6 +54,25 @@ class AppleNotificationTests {
 	}
 
 	@Test
+	void aDeletedAppleAccountWithAnotherSignInMethodKeepsTheAccountAndTheOtherMethod() {
+		ApiClient api = new ApiClient(port);
+		String account = appleAccount("a-linked");
+		UUID id = id(account);
+		assertThat(api.linkGoogle(account, "g-linked")).isEqualTo(204);
+
+		assertThat(notify(StubIdentityProvider.KEY, "apple-client", "account-delete", "a-linked")).isEqualTo(200);
+		assertThat(notify(StubIdentityProvider.KEY, "apple-client", "account-delete", "a-linked")).isEqualTo(200);
+
+		assertThat(meStatus(account)).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from users where id = ?", Integer.class, id)).isOne();
+		assertThat(jdbc.queryForObject("select count(*) from user_identities where user_id = ? and provider = 'apple'",
+				Integer.class, id)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from user_identities where user_id = ? and provider = 'google'",
+				Integer.class, id)).isOne();
+		assertThat(api.identities(account)).extracting(identity -> identity.get("provider")).containsExactly("google");
+	}
+
+	@Test
 	void revokedConsentSignsTheUserOutEverywhereButKeepsTheAccount() {
 		String first = appleAccount("a-revoked");
 		UUID id = id(first);

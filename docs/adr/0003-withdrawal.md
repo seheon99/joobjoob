@@ -4,7 +4,7 @@ status: accepted
 
 # Withdrawal deletes the user outright and keeps only weekly totals, retired handles and a ledger outside the database
 
-> **Implemented for #45 in #87.** `DELETE /v1/me` (Account User or Guest User) and Apple's `account-delete` notice both call `Withdrawals.withdraw` in `apps/api/.../identity/internal`.
+> **Implemented for #45 in #87.** `DELETE /v1/me` (Account User or Guest User) and Apple's `account-delete` notice both call `Withdrawals.withdraw` in `apps/api/.../identity/internal`. Apple's notice withdraws only when Apple was the account's last sign-in method; otherwise it removes just the Apple sign-in method (#177).
 
 A withdrawal, or a Guest User's data deletion, is one irreversible transaction. Every table that holds a user's data cascades from `users`, so deleting the user row deletes their identities, sessions, subscriptions, requests, personal address row, mail rows, private feeds and articles, article states and state changes. Event publications whose serialized event mentions the user are deleted too. The one exception is `sign_in_emails`, whose rows outlive the user by about a day. Apart from those, only what `UserWithdrawing` listeners keep outlives the user; they run synchronously before the delete, in the same transaction:
 
@@ -55,10 +55,11 @@ Withdrawing a user who is already gone does nothing, so retries, repeated Apple 
 - **Soft delete (a `deleted_at` flag):** rejected. #45 allows soft delete only for internal records that can't identify anyone, and a user row with its data identifies them.
 - **Keep per-user state changes under a fresh random id:** rejected. An id swap doesn't make data anonymous; exact times and rare articles still single people out.
 - **Free the address local part for re-issue:** rejected. The withdrawn user's newsletters would keep delivering their mail to the next owner.
-- **An Apple-specific deletion path:** rejected. Apple's `account-delete` is a withdrawal, through the same code.
+- **An Apple-specific deletion path:** rejected for withdrawal. Apple's `account-delete` withdraws through `Withdrawals.withdraw`, and only when Apple is the last sign-in method. With another method, it only removes the Apple sign-in method.
 
 ## Consequences
 
 - Apple notices must have been issued within the last 7 days; one replayed later is refused.
+- Apple's `account-delete` with another sign-in method (email or Google) leaves the account and its data in place; only the Apple sign-in method is removed.
 - Sign in with Apple's `consent-revoked` is not a withdrawal: it revokes every session and keeps the account and its Apple link, so signing in with Apple again reaches the same data.
 - Everyone's weekly consumption is `Consumption.weekTotal`: the live state changes of that week plus the withdrawn users' weekly total. Per-user CIR history of withdrawn users is gone.

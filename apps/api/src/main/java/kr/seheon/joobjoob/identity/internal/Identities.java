@@ -93,6 +93,23 @@ class Identities {
 		sql.deleteFrom(USER_IDENTITIES).where(USER_IDENTITIES.ID.eq(identity)).execute();
 	}
 
+	/**
+	 * Removes the Apple sign-in method if the account has another one, and reports whether it did. Apple was the last
+	 * method when it returns false, and nothing changes.
+	 */
+	@Transactional
+	boolean removeAppleIfAnotherRemains(UUID user) {
+		lock(user);
+		List<Identity> own = of(user);
+		if (own.stream().allMatch(identity -> "apple".equals(identity.provider()))) {
+			return false;
+		}
+		sql.deleteFrom(USER_IDENTITIES)
+			.where(USER_IDENTITIES.USER_ID.eq(user).and(USER_IDENTITIES.PROVIDER.eq("apple")))
+			.execute();
+		return true;
+	}
+
 	// One change at a time per user, so two removals can't both leave "the other one".
 	private void lock(UUID user) {
 		sql.select(USERS.ID).from(USERS).where(USERS.ID.eq(user)).forUpdate().fetch();
