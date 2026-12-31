@@ -4,6 +4,7 @@ import { Link } from "@/components/base/link";
 import { STATE_LABEL } from "@/components/catalog-section";
 import { ListRow } from "@/components/list/list-row";
 import { SourceMark } from "@/components/list/source-mark";
+import { SwipeableRow } from "@/components/swipeable-row";
 import { getSubscriptions } from "@/lib/api/get-subscriptions";
 import { markUnsubscribed } from "@/lib/api/mark-unsubscribed";
 import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
@@ -99,6 +100,47 @@ export function SubscriptionSection() {
                     )
                   }
                 />
+              ) : item.actions.includes("UNSUBSCRIBE") &&
+                item.unsubscribeUrl ? (
+                <SwipeableRow
+                  key={item.newsletterId}
+                  sourceName={item.name}
+                  actionLabel="구독 해지"
+                  fullSwipeActivates={false}
+                  actionHref={item.unsubscribeUrl}
+                  disabled={busy !== null}
+                  onAction={() => unsubscribed(item)}
+                >
+                  <SourceMark name={item.name} />
+                  <div className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-3 pr-1">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <div className="flex min-w-0 items-center gap-2 text-u-body font-medium wrap-anywhere text-ink">
+                        {item.name}
+                        {item.actions.includes("RETRY") && (
+                          <span className="flex-none rounded-xs bg-negative/10 px-1.5 text-u-small font-medium text-negative">
+                            오류
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-u-small text-ink-secondary">
+                        {STATE_LABEL[item.state]}
+                        {item.latestLetterAt &&
+                          ` · 최근 레터 ${formatDate(item.latestLetterAt)}`}
+                        {item.lastError && ` · ${item.lastError}`}
+                      </div>
+                    </div>
+                    {item.actions.includes("RETRY") && (
+                      <button
+                        type="button"
+                        className={smallButton}
+                        disabled={busy !== null}
+                        onClick={() => retry(item)}
+                      >
+                        다시 시도
+                      </button>
+                    )}
+                  </div>
+                </SwipeableRow>
               ) : (
                 <ListRow
                   key={item.newsletterId}
