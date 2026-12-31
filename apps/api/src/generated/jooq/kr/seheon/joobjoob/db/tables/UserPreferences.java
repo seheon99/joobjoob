@@ -8,7 +8,6 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -72,7 +71,7 @@ public class UserPreferences extends TableImpl<UserPreferencesRecord> {
     /**
      * The column <code>user_preferences.user_id</code>.
      */
-    public final TableField<UserPreferencesRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<UserPreferencesRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>user_preferences.feed_order</code>.

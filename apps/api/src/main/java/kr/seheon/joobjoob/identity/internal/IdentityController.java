@@ -38,7 +38,7 @@ class IdentityController {
 
 	/** The caller's sign-in methods, oldest first; none for a Guest User. */
 	@GetMapping("/v1/identities")
-	IdentityList list(@AuthenticationPrincipal UUID user) {
+	IdentityList list(@AuthenticationPrincipal Long user) {
 		return new IdentityList(identities.of(user));
 	}
 
@@ -46,7 +46,7 @@ class IdentityController {
 	@ErrorResponses({ HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT })
 	@PostMapping("/v1/identities/social/{provider}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void add(@AuthenticationPrincipal UUID user, @PathVariable String provider,
+	void add(@AuthenticationPrincipal Long user, @PathVariable String provider,
 			@RequestBody SessionController.SignInRequest request) {
 		users.requireAccountUser(user, GUEST);
 		var idToken = idTokens.require(user, provider, request.idToken());
@@ -57,7 +57,7 @@ class IdentityController {
 	@ErrorResponses({ HttpStatus.FORBIDDEN, HttpStatus.CONFLICT, HttpStatus.GONE })
 	@PostMapping("/v1/identities/email")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void addEmail(@AuthenticationPrincipal UUID user, @RequestBody EmailProofRequest request) {
+	void addEmail(@AuthenticationPrincipal Long user, @RequestBody EmailProofRequest request) {
 		users.requireAccountUser(user, GUEST);
 		identities.addEmail(user, proofs.require(request, SignInPurpose.LINK, user));
 	}
@@ -66,7 +66,7 @@ class IdentityController {
 	@ErrorResponses({ HttpStatus.NOT_FOUND, HttpStatus.CONFLICT })
 	@DeleteMapping("/v1/identities/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void remove(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
+	void remove(@AuthenticationPrincipal Long user, @PathVariable UUID id) {
 		identities.remove(user, id);
 	}
 

@@ -22,7 +22,7 @@ public class Addresses {
 	}
 
 	/** The user's issued address and display name (null when cleared), if an address was issued. */
-	public Optional<Address> of(UUID user) {
+	public Optional<Address> of(Long user) {
 		return db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.DISPLAY_NAME)
 			.from(PERSONAL_ADDRESSES)
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))

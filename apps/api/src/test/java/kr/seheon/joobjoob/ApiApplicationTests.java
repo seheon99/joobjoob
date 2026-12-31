@@ -44,8 +44,8 @@ class ApiApplicationTests {
 
 	@Test
 	void privateContentCanOnlyBeLinkedWithinItsOwner() {
-		UUID owner = insertId("insert into users default values");
-		UUID other = insertId("insert into users default values");
+		Long owner = insertUser("insert into users default values");
+		Long other = insertUser("insert into users default values");
 		UUID feed = insertId("insert into rss_feeds (owner_id, title, feed_url) values (?, 'Feed', 'https://example.org/rss')", owner);
 		UUID snapshot = insertId("""
 			insert into rss_snapshots (feed_id, captured_at, content_hash, content_size)
@@ -90,8 +90,8 @@ class ApiApplicationTests {
 
 	@Test
 	void newsletterOccurrencesStayPrivateAndNewslettersAreCatalogIds() {
-		UUID owner = insertId("insert into users (linked_at) values (now())");
-		UUID address = insertId("insert into personal_addresses (user_id, handle, stalwart_account_id) values (?, 'test-owners', 'b')", owner);
+		Long owner = insertUser("insert into users (linked_at) values (now())");
+		UUID address = insertId("insert into personal_addresses (user_id, handle, stalwart_account_id) values (?, ?, 'b')", owner, owner + "+testowners");
 		assertThat(jdbc.queryForObject("select to_regclass('newsletters') is null", Boolean.class)).isTrue();
 		jdbc.update("insert into newsletter_subscriptions (user_id, newsletter_id) values (?, 'example-weekly')", owner);
 		UUID mail = insertId("""
@@ -116,8 +116,8 @@ class ApiApplicationTests {
 
 	@Test
 	void pickedListShowsUnreadPicksByMostRecentDecision() {
-		UUID user = insertId("insert into users default values");
-		UUID other = insertId("insert into users default values");
+		Long user = insertUser("insert into users default values");
+		Long other = insertUser("insert into users default values");
 		jdbc.update("insert into user_preferences (user_id, feed_order) values (?, 'oldest_first')", user);
 		String article = "insert into articles (title, url, url_hash) values ('Article', 'https://example.org/article', sha256('article'::bytea))";
 		UUID earlier = insertId(article);
@@ -153,6 +153,10 @@ class ApiApplicationTests {
 
 	private UUID insertId(String sql, Object... args) {
 		return jdbc.queryForObject(sql + " returning id", UUID.class, args);
+	}
+
+	private Long insertUser(String sql) {
+		return jdbc.queryForObject(sql + " returning id", Long.class);
 	}
 
 }

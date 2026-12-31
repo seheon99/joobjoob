@@ -26,7 +26,7 @@ import org.jooq.impl.SQLDataType;
 public class Sequences {
 
     /**
-     * The sequence <code>personal_address_number_seq</code>
+     * The sequence <code>user_id_seq</code>
      */
-    public static final Sequence<Long> PERSONAL_ADDRESS_NUMBER_SEQ = Internal.createSequence("personal_address_number_seq", DefaultSchema.DEFAULT_SCHEMA, DSL.comment(""), SQLDataType.BIGINT.nullable(false), null, null, null, null, false, null);
+    public static final Sequence<Long> USER_ID_SEQ = Internal.createSequence("user_id_seq", DefaultSchema.DEFAULT_SCHEMA, DSL.comment(""), SQLDataType.BIGINT.nullable(false), null, null, null, null, false, null);
 }

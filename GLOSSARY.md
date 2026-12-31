@@ -101,6 +101,10 @@ _Avoid_: Reader, customer, member
 A user identified only by a guest token.
 _Avoid_: Anonymous user, visitor
 
+**User ID**:
+The positive 64-bit integer assigned to a User from one sequence shared by Guest Users and Account Users. It is never reused, including after Withdrawal or database restore.
+_Avoid_: Address number
+
 **Account User**:
 A user signed in with Google, Apple or a sign-in link.
 _Avoid_: Member, registered user
@@ -153,15 +157,11 @@ The number of **Articles** the user chooses to receive through a **Historical im
 _Avoid_: Lookback period, import range, history window
 
 **Personal address**:
-An Account User's own mail address at joobjoob. A newly issued Personal address has a unique positive **Address number** and the chosen **Handle**, formatted as `<address-number>-<handle>@joobjoob.seheon.kr`. Personal addresses issued before numbering was introduced may retain their prior form and have no Address number. An address never changes once issued.
+An Account User's own mail address at joobjoob. It is formatted as `<user-id>+<handle>@users.joobjoob.seheon.kr`. The Handle is unique only within that User, and an address never changes once issued.
 _Avoid_: Inbox address, alias, forwarding address
 
-**Address number**:
-The positive decimal number assigned to a newly issued Personal address. It is globally unique, and a retired number is never reused. Personal addresses issued before numbering was introduced may have no Address number.
-_Avoid_: ID
-
 **Handle**:
-The 3–20 lowercase ASCII letters and digits the user chooses for a Personal address. Handles may repeat across Accounts and never change once issued.
+The 3–20 lowercase ASCII letters and digits the user chooses for a Personal address. Handles may repeat across Accounts and never change once issued. It follows the User ID after a literal plus sign in the address.
 _Avoid_: Username, local part
 
 **Display name**:

@@ -47,15 +47,15 @@ public class UserIdentitiesRecord extends UpdatableRecordImpl<UserIdentitiesReco
     /**
      * Setter for <code>user_identities.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>user_identities.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(1);
+    public Long getUserId() {
+        return (Long) get(1);
     }
 
     /**
@@ -137,7 +137,7 @@ public class UserIdentitiesRecord extends UpdatableRecordImpl<UserIdentitiesReco
     /**
      * Create a detached, initialised UserIdentitiesRecord
      */
-    public UserIdentitiesRecord(UUID id, UUID userId, String provider, String subject, String name, OffsetDateTime createdAt) {
+    public UserIdentitiesRecord(UUID id, Long userId, String provider, String subject, String name, OffsetDateTime createdAt) {
         super(UserIdentities.USER_IDENTITIES);
 
         setId(id);

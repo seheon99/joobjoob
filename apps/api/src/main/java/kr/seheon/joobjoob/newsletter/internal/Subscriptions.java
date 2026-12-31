@@ -57,7 +57,7 @@ class Subscriptions {
 		this.db = db;
 	}
 
-	Map<String, Subscription> of(UUID user) {
+	Map<String, Subscription> of(Long user) {
 		return db.select(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID, NEWSLETTER_SUBSCRIPTIONS.STATE,
 				NEWSLETTER_SUBSCRIPTIONS.LAST_ERROR, NEWSLETTER_SUBSCRIPTIONS.LAST_LETTER_AT,
 				NEWSLETTER_SUBSCRIPTIONS.UNSUBSCRIBE_URL)
@@ -72,7 +72,7 @@ class Subscriptions {
 	}
 
 	/** Starts (or restarts) a subscription as requested. */
-	void request(UUID user, String newsletter) {
+	void request(Long user, String newsletter) {
 		db.insertInto(NEWSLETTER_SUBSCRIPTIONS)
 			.set(NEWSLETTER_SUBSCRIPTIONS.USER_ID, user)
 			.set(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID, newsletter)
@@ -87,16 +87,16 @@ class Subscriptions {
 	}
 
 	/** Moves a still-requested subscription on after its signup; a confirmation that already arrived wins. */
-	void signedUp(UUID user, String newsletter, State state, String error) {
+	void signedUp(Long user, String newsletter, State state, String error) {
 		move(user, newsletter, state, error, EnumSet.of(State.REQUESTED));
 	}
 
-	void confirmed(UUID user, String newsletter) {
+	void confirmed(Long user, String newsletter) {
 		move(user, newsletter, State.CONFIRMING, null, EnumSet.of(State.REQUESTED, State.NEEDS_ACTION, State.CONFIRMING));
 	}
 
 	/** A confirmation that couldn't be followed never knocks back an active or unsubscribed subscription. */
-	void confirmationFailed(UUID user, String newsletter, String error) {
+	void confirmationFailed(Long user, String newsletter, String error) {
 		move(user, newsletter, State.NEEDS_ACTION, error,
 				EnumSet.of(State.REQUESTED, State.CONFIRMING, State.NEEDS_ACTION, State.STALE));
 	}
@@ -107,7 +107,7 @@ class Subscriptions {
 	 * Only the newest letter sets the date and the unsubscribe link, so reprocessing an old letter never moves them
 	 * back; a letter without an http(s) link keeps the last one.
 	 */
-	void letterParsed(UUID user, String newsletter, Instant receivedAt, String unsubscribeUrl) {
+	void letterParsed(Long user, String newsletter, Instant receivedAt, String unsubscribeUrl) {
 		var received = receivedAt.atOffset(ZoneOffset.UTC);
 		var lastLetter = NEWSLETTER_SUBSCRIPTIONS.LAST_LETTER_AT;
 		var unsubscribe = NEWSLETTER_SUBSCRIPTIONS.UNSUBSCRIBE_URL;
@@ -137,7 +137,7 @@ class Subscriptions {
 	}
 
 	/** Marks a subscription unsubscribed; false when the user never subscribed. */
-	boolean unsubscribed(UUID user, String newsletter) {
+	boolean unsubscribed(Long user, String newsletter) {
 		return move(user, newsletter, State.UNSUBSCRIBED, null, EnumSet.allOf(State.class)) > 0;
 	}
 
@@ -145,7 +145,7 @@ class Subscriptions {
 	 * Moves {@code newsletter}'s active and confirming subscriptions whose newest letter, confirmation or activation
 	 * is older than {@code before} to stale, returning their users. A stale subscription isn't moved again.
 	 */
-	List<UUID> markStale(String newsletter, Instant before) {
+	List<Long> markStale(String newsletter, Instant before) {
 		return db.update(NEWSLETTER_SUBSCRIPTIONS)
 			.set(NEWSLETTER_SUBSCRIPTIONS.STATE, State.STALE.value())
 			.set(State.STALE.enteredAt(), currentOffsetDateTime())
@@ -158,7 +158,7 @@ class Subscriptions {
 	}
 
 	/** Moves the subscription to {@code state} only while it is in one of {@code from}. */
-	private int move(UUID user, String newsletter, State state, String error, Set<State> from) {
+	private int move(Long user, String newsletter, State state, String error, Set<State> from) {
 		return db.update(NEWSLETTER_SUBSCRIPTIONS)
 			.set(NEWSLETTER_SUBSCRIPTIONS.STATE, state.value())
 			.set(NEWSLETTER_SUBSCRIPTIONS.LAST_ERROR, error)
@@ -168,7 +168,7 @@ class Subscriptions {
 			.execute();
 	}
 
-	private static Condition subscription(UUID user, String newsletter) {
+	private static Condition subscription(Long user, String newsletter) {
 		return NEWSLETTER_SUBSCRIPTIONS.USER_ID.eq(user).and(NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID.eq(newsletter));
 	}
 

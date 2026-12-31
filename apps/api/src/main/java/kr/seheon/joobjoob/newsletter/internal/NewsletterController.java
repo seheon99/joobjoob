@@ -104,7 +104,7 @@ class NewsletterController {
 	}
 
 	@GetMapping("/v1/newsletters")
-	NewsletterCatalog catalog(@AuthenticationPrincipal UUID user) {
+	NewsletterCatalog catalog(@AuthenticationPrincipal Long user) {
 		Map<String, Subscription> subscribed = subscriptions.of(user);
 		var address = addresses.of(user).orElse(null);
 		return new NewsletterCatalog(newsletters.all()
@@ -117,7 +117,7 @@ class NewsletterController {
 	/** Subscribes, or retries a subscription that isn't active: the newsletter's signup runs again. */
 	@ErrorResponses({ HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT })
 	@PostMapping("/v1/newsletter-subscriptions")
-	Entry subscribe(@AuthenticationPrincipal UUID user, @RequestBody SubscribeRequest request) {
+	Entry subscribe(@AuthenticationPrincipal Long user, @RequestBody SubscribeRequest request) {
 		users.requireAccountUser(user, "뉴스레터를 구독하려면 계정을 연결해 주세요.");
 		var address = addresses.of(user)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "먼저 받을 주소를 만들어 주세요."));
@@ -142,7 +142,7 @@ class NewsletterController {
 
 	/** The subscription list. */
 	@GetMapping("/v1/subscriptions")
-	SubscriptionList subscriptions(@AuthenticationPrincipal UUID user) {
+	SubscriptionList subscriptions(@AuthenticationPrincipal Long user) {
 		var address = addresses.of(user).orElse(null);
 		List<SubscriptionListEntry> entries = new ArrayList<>(subscriptions.of(user)
 			.entrySet()
@@ -160,7 +160,7 @@ class NewsletterController {
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN })
 	@PostMapping("/v1/newsletter-requests")
 	@ResponseStatus(HttpStatus.CREATED)
-	NewsletterRequestEntry request(@AuthenticationPrincipal UUID user, @RequestBody NewRequest request) {
+	NewsletterRequestEntry request(@AuthenticationPrincipal Long user, @RequestBody NewRequest request) {
 		users.requireAccountUser(user, "뉴스레터를 요청하려면 계정을 연결해 주세요.");
 		String nameOrUrl = request.nameOrUrl() == null ? "" : request.nameOrUrl().strip();
 		if (nameOrUrl.isEmpty() || nameOrUrl.length() > 500) {
@@ -172,7 +172,7 @@ class NewsletterController {
 	/** Marks a subscription unsubscribed after the user opened its unsubscribe link. */
 	@ErrorResponses({ HttpStatus.NOT_FOUND })
 	@PostMapping("/v1/newsletter-subscriptions/{newsletterId}/unsubscribed")
-	NewsletterSubscriptionEntry unsubscribed(@AuthenticationPrincipal UUID user, @PathVariable String newsletterId) {
+	NewsletterSubscriptionEntry unsubscribed(@AuthenticationPrincipal Long user, @PathVariable String newsletterId) {
 		NewsletterSource source = newsletters.byId(newsletterId).orElse(null);
 		if (source == null || !subscriptions.unsubscribed(user, newsletterId)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독하지 않은 뉴스레터예요.");

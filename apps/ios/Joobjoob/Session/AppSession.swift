@@ -312,18 +312,19 @@ final class AppSession {
     /// A Guest User who signs in to a new account stays the same user.
     private func adoptAccount(_ token: String) async throws {
         let guest = userID
-        try await adopt(token)
+        let accepted = try await adopt(token)
         // The API may have taken the token back already.
-        if case .signedOut = phase { return }
+        guard accepted else { return }
         onboarding?.signedIn(isExistingAccount: guest != nil && userID != nil && userID != guest)
     }
 
     /// The token the server answered with is kept before anything else can fail: it has revoked the one sent for it.
-    private func adopt(_ token: String) async throws {
+    @discardableResult
+    private func adopt(_ token: String) async throws -> Bool {
         try credentials.save(Credential(token: token))
         guestToken = nil
         await close()
-        await open()
+        return await open()
     }
 
     /// Whose session to open. Without one, as on the first launch, the user starts as a Guest User.
@@ -341,28 +342,38 @@ final class AppSession {
     }
 
     /// Makes the kept token's session. A token that was kept without its user needs the API to say whose it is.
-    private func open() async {
-        guard !isOpening else { return }
+    private func open() async -> Bool {
+        guard !isOpening else { return false }
         isOpening = true
         defer { isOpening = false }
         phase = .starting
+        var recoveredOldSession = false
         do {
             var credential = try await keptOrGuestCredential()
-            let userID: UUID
-            if let known = credential.userID {
-                userID = known
-            } else {
-                let answer: Components.Schemas.Me
-                do {
-                    answer = try await client(token: credential.token).sessionMe().ok.body.json
-                } catch where (cause(of: error) as? HTTPFailure)?.status == 401 {
-                    return await end()
+            let answer: Components.Schemas.Me
+            do {
+                answer = try await client(token: credential.token).sessionMe().ok.body.json
+            } catch where (cause(of: error) as? HTTPFailure)?.status == 401 {
+                // The UUID-era session ended at the #217 reset. Clear its local snapshot and
+                // continue with a fresh Guest User so an installed app can recover in place.
+                guard credential.userID != nil, credential.serverUserID == nil else {
+                    try credentials.clear()
+                    try stores.deleteAll()
+                    phase = .signedOut
+                    return false
                 }
-                guard let asked = UUID(uuidString: answer.id) else { throw URLError(.badServerResponse) }
-                userID = asked
-                credential.userID = asked
+                recoveredOldSession = true
+                try credentials.clear()
+                try stores.deleteAll()
+                let token = try await pendingGuestToken()
+                credential = Credential(token: token)
                 try credentials.save(credential)
+                answer = try await client(token: token).sessionMe().ok.body.json
             }
+            let userID = credential.userID ?? UserIdentifier.localID(answer.id)
+            credential.userID = userID
+            credential.serverUserID = answer.id
+            try credentials.save(credential)
             try stores.deleteAll(except: userID)
             let store = try stores.container(for: userID)
             let sync = SyncCoordinator(
@@ -372,8 +383,10 @@ final class AppSession {
             phase = .signedIn(user)
             watch(sync)
             sync.start()
+            return !recoveredOldSession
         } catch {
             phase = .failedToStart
+            return false
         }
     }
 

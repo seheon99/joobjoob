@@ -69,7 +69,7 @@ class RssSubscriptionController {
 
 	/** The RSS feeds the caller is subscribed to, oldest subscription first. */
 	@GetMapping("/v1/rss-subscriptions")
-	RssSubscriptions subscriptions(@AuthenticationPrincipal UUID user) {
+	RssSubscriptions subscriptions(@AuthenticationPrincipal Long user) {
 		return new RssSubscriptions(db.select(RSS_FEEDS.ID, RSS_FEEDS.FEED_URL, RSS_FEEDS.TITLE)
 			.from(RSS_SUBSCRIPTIONS)
 			.join(RSS_FEEDS).on(RSS_FEEDS.ID.eq(RSS_SUBSCRIPTIONS.FEED_ID))
@@ -92,7 +92,7 @@ class RssSubscriptionController {
 
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.BAD_GATEWAY })
 	@PostMapping("/v1/rss-subscriptions/preview")
-	Preview preview(@AuthenticationPrincipal UUID user, @RequestBody PreviewRequest request) {
+	Preview preview(@AuthenticationPrincipal Long user, @RequestBody PreviewRequest request) {
 		String url = normalizedUrl(request == null ? null : request.url());
 		Optional<UUID> existing = findFeed(user, url, false);
 		var subscribedTitle = db.select(RSS_FEEDS.TITLE)
@@ -118,7 +118,7 @@ class RssSubscriptionController {
 
 	@DeleteMapping("/v1/rss-subscriptions/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void unsubscribe(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
+	void unsubscribe(@AuthenticationPrincipal Long user, @PathVariable UUID id) {
 		db.update(RSS_SUBSCRIPTIONS)
 			.set(RSS_SUBSCRIPTIONS.UNSUBSCRIBED_AT, currentOffsetDateTime())
 			.where(RSS_SUBSCRIPTIONS.USER_ID.eq(user))
@@ -130,7 +130,7 @@ class RssSubscriptionController {
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.CONFLICT, HttpStatus.BAD_GATEWAY })
 	@PostMapping("/v1/rss-subscriptions")
 	@ResponseStatus(HttpStatus.CREATED)
-	SubscribedFeed subscribe(@AuthenticationPrincipal UUID user,
+	SubscribedFeed subscribe(@AuthenticationPrincipal Long user,
 			// Read as a map to refuse a non-integer importCount and the retired lookbackDays, which a record would
 			// coerce or ignore; the contract still names the fields.
 			@io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
@@ -178,7 +178,7 @@ class RssSubscriptionController {
 		return new SubscribedFeed(subscription, url, parsed.title());
 	}
 
-	private Optional<UUID> findFeed(UUID user, String url, boolean lock) {
+	private Optional<UUID> findFeed(Long user, String url, boolean lock) {
 		// Keep an existing private subscription attached to its history if its URL is later added to the catalog.
 		var query = db.select(RSS_FEEDS.ID)
 			.from(RSS_FEEDS)
@@ -189,7 +189,7 @@ class RssSubscriptionController {
 		return (lock ? query.forUpdate() : query).fetchOptional(RSS_FEEDS.ID);
 	}
 
-	private List<NewArticle> availableArticles(UUID user, UUID feed, List<NewArticle> entries) {
+	private List<NewArticle> availableArticles(Long user, UUID feed, List<NewArticle> entries) {
 		Set<String> seen = articles.receivedRssKeys(user, feed);
 		return entries.stream().filter(article -> !seen.contains(article.key())).toList();
 	}

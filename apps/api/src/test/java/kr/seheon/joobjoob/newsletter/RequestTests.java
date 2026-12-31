@@ -132,7 +132,7 @@ class RequestTests {
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
 			.get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		jdbc.update("update users set linked_at = now() where id = ?", id);
 		return token;
 	}
 

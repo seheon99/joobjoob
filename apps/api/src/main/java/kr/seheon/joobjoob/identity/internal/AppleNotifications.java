@@ -79,7 +79,7 @@ class AppleNotifications {
 		});
 	}
 
-	private Optional<UUID> owner(Object subject) {
+	private Optional<Long> owner(Object subject) {
 		if (!(subject instanceof String sub)) {
 			return Optional.empty();
 		}

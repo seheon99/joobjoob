@@ -48,7 +48,7 @@ class EmailSignInController {
 	@ErrorResponses({ HttpStatus.TOO_MANY_REQUESTS, HttpStatus.SERVICE_UNAVAILABLE })
 	@PostMapping("/v1/sign-in-emails")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void send(@AuthenticationPrincipal UUID user, @RequestBody SignInEmailRequest request) {
+	void send(@AuthenticationPrincipal Long user, @RequestBody SignInEmailRequest request) {
 		if (!mailer.configured()) {
 			throw unavailable();
 		}
@@ -64,7 +64,7 @@ class EmailSignInController {
 	/** Whose link this is and what it will do, without using it, so a client can ask before going ahead. */
 	@ErrorResponses({ HttpStatus.GONE })
 	@PostMapping("/v1/sign-in-emails/preview")
-	SignInLink preview(@AuthenticationPrincipal UUID user, @RequestBody SignInLinkRequest request) {
+	SignInLink preview(@AuthenticationPrincipal Long user, @RequestBody SignInLinkRequest request) {
 		SignInEmails.Proof proof = proofs.link(request.linkToken(), user);
 		return new SignInLink(proof.email(), proof.purpose());
 	}
@@ -76,7 +76,7 @@ class EmailSignInController {
 	 */
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.CONFLICT, HttpStatus.GONE })
 	@PostMapping("/v1/sessions/email")
-	SessionController.Token signIn(@AuthenticationPrincipal UUID user,
+	SessionController.Token signIn(@AuthenticationPrincipal Long user,
 			@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody EmailProofRequest request) {
 		SignInEmails.Proof proof = proofs.require(request, SignInPurpose.SIGN_IN, user);
 		// BearerTokenFilter has already authenticated this header, so the prefix is present.

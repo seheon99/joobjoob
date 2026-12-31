@@ -14,11 +14,11 @@ final class FakeCredentials: CredentialStore {
     func clear() throws { credential = nil }
 }
 
-let guestID = UUID(uuidString: "0193a5b0-0000-7000-8000-0000000000aa")!
-let accountID = UUID(uuidString: "0193a5b0-0000-7000-8000-0000000000bb")!
+let guestID = UserIdentifier.localID(1)
+let accountID = UserIdentifier.localID(2)
 
 func me(_ id: UUID, linked: Bool = false) -> Reply {
-    .ok(#"{"id":"\#(id.uuidString)","linked":\#(linked)}"#)
+	.ok(#"{"id":\#(id == guestID ? 1 : 2),"linked":\#(linked)}"#)
 }
 
 func token(_ value: String, status: Int = 200) -> Reply {

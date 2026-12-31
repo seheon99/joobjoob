@@ -338,7 +338,7 @@ class RssSubscriptionTests {
 			.header("Authorization", "Bearer " + reader)
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {});
-		UUID readerId = UUID.fromString(me.get("id").toString());
+		Long readerId = Long.valueOf(me.get("id").toString());
 
 		subscribe(reader, url, 0);
 		assertThat(feed(reader)).isEmpty();

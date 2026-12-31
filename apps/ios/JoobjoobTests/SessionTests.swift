@@ -13,7 +13,7 @@ struct SessionTests {
         await app.settle()
 
         #expect(app.user?.userID == guestID)
-        #expect(app.credentials.credential == Credential(token: "guest-token", userID: guestID))
+        #expect(app.credentials.credential == Credential(token: "guest-token", userID: guestID, serverUserID: 1))
         #expect(app.storedUsers == [guestID.uuidString])
         #expect(app.server.count("GET /v1/feed") == 1)
         #expect(app.server.count("GET /v1/library") == 1)
@@ -54,7 +54,7 @@ struct SessionTests {
         await app.session.start()
 
         #expect(app.user?.userID == accountID)
-        #expect(app.server.requests.isEmpty)
+        #expect(app.server.requests == ["GET /v1/me"])
     }
 
     @Test func a401ReturnsToSignInAndDeletesTheStore() async {
@@ -67,6 +67,18 @@ struct SessionTests {
         #expect(app.isSignedOut)
         #expect(app.credentials.credential == nil)
         #expect(app.storedUsers.isEmpty)
+    }
+
+    @Test func anEndedPreResetSessionStartsAgainAsANewGuest() async {
+        let app = SessionHarness(signedIn: Credential(token: "old-token", userID: accountID))
+        app.server.replies["GET /v1/me"] = [.status(401), me(guestID)]
+
+        await app.session.start()
+        await app.settle()
+
+        #expect(app.user?.userID == guestID)
+        #expect(app.credentials.credential?.token == "guest-token")
+        #expect(app.storedUsers == [guestID.uuidString])
     }
 
     @Test(arguments: [SocialProvider.apple, .google])
@@ -85,7 +97,7 @@ struct SessionTests {
         #expect(app.server.count("POST /v1/guest-tokens") == 1)
         #expect(app.server.authorization["POST /v1/sessions/\(provider.rawValue)"] == "Bearer guest-token")
         #expect(app.server.bodies["POST /v1/sessions/\(provider.rawValue)"]?.first?.contains("id-token") == true)
-        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID))
+        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID, serverUserID: 2))
         #expect(app.user?.userID == accountID)
     }
 
@@ -174,7 +186,7 @@ struct SessionTests {
         await app.session.foreground()
 
         #expect(app.user?.userID == accountID)
-        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID))
+        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID, serverUserID: 2))
     }
 
     @Test func theMailedCodeSignsIn() async throws {
@@ -273,7 +285,7 @@ struct SessionTests {
         try await app.session.link(.google, idToken: "id-token")
         #expect(try stored() == [.email, .google])
 
-        app.server["GET /v1/me"] = .ok(#"{"id":"\#(accountID.uuidString)","linked":true,"provider":"google"}"#)
+        app.server["GET /v1/me"] = .ok(#"{"id":2,"linked":true,"provider":"google"}"#)
         try await app.session.removeSignInMethod(guestID)
         await app.user?.sync.foreground()
         await app.settle()

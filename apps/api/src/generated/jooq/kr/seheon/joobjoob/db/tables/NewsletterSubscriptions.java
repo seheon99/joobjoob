@@ -8,7 +8,6 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -74,7 +73,7 @@ public class NewsletterSubscriptions extends TableImpl<NewsletterSubscriptionsRe
     /**
      * The column <code>newsletter_subscriptions.user_id</code>.
      */
-    public final TableField<NewsletterSubscriptionsRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<NewsletterSubscriptionsRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>newsletter_subscriptions.newsletter_id</code>.

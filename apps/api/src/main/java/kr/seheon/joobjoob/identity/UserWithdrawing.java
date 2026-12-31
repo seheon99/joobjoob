@@ -8,5 +8,5 @@ import java.util.UUID;
  * totals) and the whole withdrawal commits or rolls back as one. A withdrawal replayed after a backup restore
  * publishes it again.
  */
-public record UserWithdrawing(UUID user) {
+public record UserWithdrawing(Long user) {
 }

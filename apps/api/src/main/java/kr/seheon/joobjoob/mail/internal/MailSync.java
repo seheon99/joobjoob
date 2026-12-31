@@ -112,7 +112,7 @@ class MailSync {
 		}
 	}
 
-	private record Address(UUID id, UUID user, String state) {
+	private record Address(UUID id, Long user, String state) {
 	}
 
 }

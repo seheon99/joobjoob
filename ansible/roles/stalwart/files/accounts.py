@@ -59,7 +59,15 @@ def create(kind, value, authorization=None, **arguments):
 def find_account(name, domain, authorization=None):
     """The domain's id, created if missing, and the account called name in it, or None."""
     domains = call("x:Domain/query", {"filter": {"name": domain}}, authorization)["ids"]
-    domain_id = domains[0] if domains else create("Domain", {"name": domain}, authorization)["id"]
+    domain_id = domains[0] if domains else create("Domain", {
+        "name": domain, "subAddressing": {"@type": "Disabled"},
+    }, authorization)["id"]
+    if domains:
+        current = call("x:Domain/get", {"ids": [domain_id]}, authorization)["list"][0]
+        if current.get("subAddressing") != {"@type": "Disabled"}:
+            call("x:Domain/set", {"update": {
+                domain_id: {"subAddressing": {"@type": "Disabled"}},
+            }}, authorization)
     ids = call("x:Account/query", {"filter": {"name": name}}, authorization)["ids"]
     accounts = call("x:Account/get", {"ids": ids}, authorization)["list"]
     return domain_id, next((item for item in accounts if item["domainId"] == domain_id), None)

@@ -76,7 +76,7 @@ public class UserArticleStates extends TableImpl<UserArticleStatesRecord> {
     /**
      * The column <code>user_article_states.user_id</code>.
      */
-    public final TableField<UserArticleStatesRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<UserArticleStatesRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>user_article_states.article_id</code>.

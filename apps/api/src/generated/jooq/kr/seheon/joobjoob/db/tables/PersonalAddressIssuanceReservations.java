@@ -72,13 +72,7 @@ public class PersonalAddressIssuanceReservations extends TableImpl<PersonalAddre
     /**
      * The column <code>personal_address_issuance_reservations.user_id</code>.
      */
-    public final TableField<PersonalAddressIssuanceReservationsRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
-
-    /**
-     * The column
-     * <code>personal_address_issuance_reservations.address_number</code>.
-     */
-    public final TableField<PersonalAddressIssuanceReservationsRecord, Long> ADDRESS_NUMBER = createField(DSL.name("address_number"), SQLDataType.BIGINT.nullable(false), this, "");
+    public final TableField<PersonalAddressIssuanceReservationsRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column
@@ -182,7 +176,7 @@ public class PersonalAddressIssuanceReservations extends TableImpl<PersonalAddre
 
     @Override
     public List<UniqueKey<PersonalAddressIssuanceReservationsRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS_ADDRESS_NUMBER_KEY, Keys.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS_RESERVATION_MARKER_KEY);
+        return Arrays.asList(Keys.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS_RESERVATION_MARKER_KEY);
     }
 
     @Override
@@ -205,7 +199,6 @@ public class PersonalAddressIssuanceReservations extends TableImpl<PersonalAddre
     @Override
     public List<Check<PersonalAddressIssuanceReservationsRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name("personal_address_issuance_reservations_address_number_check"), "((address_number > 0))", true),
             Internal.createCheck(this, DSL.name("personal_address_issuance_reservations_user_handle_check"), "((user_handle ~ '^[a-z0-9]{3,20}$'::text))", true)
         );
     }

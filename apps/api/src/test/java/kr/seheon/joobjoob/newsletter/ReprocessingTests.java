@@ -132,7 +132,7 @@ class ReprocessingTests {
 		// Deciding has no /v1 endpoint yet (#65), so the first article is Picked directly.
 		jdbc.update("""
 				update user_article_states s set state = 'picked', decided_at = now()
-				from articles a where a.id = s.article_id and a.title = 'Old 1' and s.user_id = ?::uuid""",
+				from articles a where a.id = s.article_id and a.title = 'Old 1' and s.user_id = ?""",
 				user.id());
 
 		trial.add(sender, "New");
@@ -141,7 +141,7 @@ class ReprocessingTests {
 		assertThat(feed(user)).extracting(article -> article.get("title")).containsExactly("New 2");
 		assertThat(feed(user).getFirst()).containsEntry("url", "https://example.com/New/2");
 		assertThat(jdbc.queryForList("""
-				select a.title from list_picked_articles(?::uuid) p join articles a on a.id = p.article_id""",
+				select a.title from list_picked_articles(?) p join articles a on a.id = p.article_id""",
 				String.class, user.id())).containsExactly("Old 1");
 	}
 
@@ -164,7 +164,7 @@ class ReprocessingTests {
 				// Queue the decision first. Keep both HTTP requests pending until they reach the state row.
 				int blocker = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
 				jdbc.queryForObject("""
-						select article_id from user_article_states where user_id = ?::uuid and article_id = ?::uuid
+						select article_id from user_article_states where user_id = ? and article_id = ?::uuid
 						for update
 						""", UUID.class, user.id(), article);
 				calls.add(pool.submit(() -> client().put()
@@ -207,7 +207,7 @@ class ReprocessingTests {
 		var user = userWithAddress();
 		String sender = sender();
 		trial.add(sender, "Gone");
-		jdbc.update("delete from users where id = ?::uuid", user.id());
+		jdbc.update("delete from users where id = ?", user.id());
 
 		stalwart.deliver(user.address(), sender, sender + "-1", null, "Letter #1");
 
@@ -360,7 +360,7 @@ class ReprocessingTests {
 			.size();
 	}
 
-	private record User(String id, String token, String address) {
+	private record User(Long id, String token, String address) {
 
 		String handle() {
 			return address.substring(0, address.indexOf('@'));
@@ -374,13 +374,13 @@ class ReprocessingTests {
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, String>>() {})
 			.get("token");
-		String id = (String) client().get()
+		Long id = ((Number) client().get()
 			.uri("/v1/me")
 			.header("Authorization", "Bearer " + token)
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
-			.get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+			.get("id")).longValue();
+		jdbc.update("update users set linked_at = now() where id = ?", id);
 		String front = "r" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
 		Map<String, Object> issued = client().post()
 			.uri("/v1/address")

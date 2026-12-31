@@ -108,9 +108,9 @@ extension SyncCoordinator {
         }
     }
 
-    func addressSuggestion(handle: String) async throws -> String {
+    func addressSuggestion(handle: String) async throws -> Components.Schemas.Suggestion {
         try await asking(String(localized: "주소 이름을 불러오지 못했어요.")) {
-            try await client.personalAddressSuggestion(query: .init(handle: handle)).ok.body.json.displayName
+            try await client.personalAddressSuggestion(query: .init(handle: handle)).ok.body.json
         }
     }
 

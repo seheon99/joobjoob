@@ -13,12 +13,11 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Withdrawn users' ids with the day of withdrawal, one {@code <uuid> <yyyy-mm-dd>} line each, in a file kept outside
+	 * Withdrawn users' ids with the day of withdrawal, one {@code <user-id> <yyyy-mm-dd>} line each, in a file kept outside
  * the database so a database restore can't roll it back. Entries live only while a database backup may still hold
  * the user; nothing else about the user is written.
  */
@@ -39,7 +38,7 @@ class WithdrawalLedger {
 	}
 
 	/** Appends {@code user} and forces it to disk before the withdrawal commits. */
-	synchronized void record(UUID user) {
+	synchronized void record(Long user) {
 		try {
 			Files.createDirectories(path.toAbsolutePath().getParent());
 			try (FileChannel file = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -53,7 +52,7 @@ class WithdrawalLedger {
 		}
 	}
 
-	synchronized List<UUID> users() {
+	synchronized List<Long> users() {
 		return entries().stream().map(Entry::user).distinct().toList();
 	}
 
@@ -66,6 +65,7 @@ class WithdrawalLedger {
 			.map(entry -> entry.user() + " " + entry.day())
 			.toList();
 		try {
+			Files.createDirectories(path.toAbsolutePath().getParent());
 			Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
 			Files.write(temporary, kept, StandardCharsets.UTF_8);
 			Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -84,7 +84,8 @@ class WithdrawalLedger {
 				.stream()
 				.filter(line -> !line.isBlank())
 				.map(line -> line.split(" "))
-				.map(parts -> new Entry(UUID.fromString(parts[0]), LocalDate.parse(parts[1])))
+			.filter(parts -> parts.length == 2 && parts[0].matches("[1-9][0-9]*"))
+			.map(parts -> new Entry(Long.parseLong(parts[0]), LocalDate.parse(parts[1])))
 				.toList();
 		}
 		catch (IOException e) {
@@ -96,7 +97,7 @@ class WithdrawalLedger {
 		return LocalDate.now(ZoneOffset.UTC);
 	}
 
-	private record Entry(UUID user, LocalDate day) {
+	private record Entry(Long user, LocalDate day) {
 	}
 
 }

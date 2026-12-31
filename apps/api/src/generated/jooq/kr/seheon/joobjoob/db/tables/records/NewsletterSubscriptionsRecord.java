@@ -5,7 +5,6 @@ package kr.seheon.joobjoob.db.tables.records;
 
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -33,15 +32,15 @@ public class NewsletterSubscriptionsRecord extends UpdatableRecordImpl<Newslette
     /**
      * Setter for <code>newsletter_subscriptions.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(0, value);
     }
 
     /**
      * Getter for <code>newsletter_subscriptions.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(0);
+    public Long getUserId() {
+        return (Long) get(0);
     }
 
     /**
@@ -205,7 +204,7 @@ public class NewsletterSubscriptionsRecord extends UpdatableRecordImpl<Newslette
     // -------------------------------------------------------------------------
 
     @Override
-    public Record2<UUID, String> key() {
+    public Record2<Long, String> key() {
         return (Record2) super.key();
     }
 
@@ -223,7 +222,7 @@ public class NewsletterSubscriptionsRecord extends UpdatableRecordImpl<Newslette
     /**
      * Create a detached, initialised NewsletterSubscriptionsRecord
      */
-    public NewsletterSubscriptionsRecord(UUID userId, String newsletterId, String state, String lastError, OffsetDateTime requestedAt, OffsetDateTime confirmingAt, OffsetDateTime activeAt, OffsetDateTime needsActionAt, OffsetDateTime staleAt, OffsetDateTime unsubscribedAt, OffsetDateTime lastLetterAt, String unsubscribeUrl) {
+    public NewsletterSubscriptionsRecord(Long userId, String newsletterId, String state, String lastError, OffsetDateTime requestedAt, OffsetDateTime confirmingAt, OffsetDateTime activeAt, OffsetDateTime needsActionAt, OffsetDateTime staleAt, OffsetDateTime unsubscribedAt, OffsetDateTime lastLetterAt, String unsubscribeUrl) {
         super(NewsletterSubscriptions.NEWSLETTER_SUBSCRIPTIONS);
 
         setUserId(userId);

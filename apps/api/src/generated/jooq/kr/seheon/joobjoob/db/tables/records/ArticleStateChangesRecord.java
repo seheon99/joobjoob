@@ -47,15 +47,15 @@ public class ArticleStateChangesRecord extends UpdatableRecordImpl<ArticleStateC
     /**
      * Setter for <code>article_state_changes.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>article_state_changes.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(1);
+    public Long getUserId() {
+        return (Long) get(1);
     }
 
     /**
@@ -151,7 +151,7 @@ public class ArticleStateChangesRecord extends UpdatableRecordImpl<ArticleStateC
     /**
      * Create a detached, initialised ArticleStateChangesRecord
      */
-    public ArticleStateChangesRecord(UUID id, UUID userId, UUID articleId, String fromState, String toState, Short consumption, OffsetDateTime changedAt) {
+    public ArticleStateChangesRecord(UUID id, Long userId, UUID articleId, String fromState, String toState, Short consumption, OffsetDateTime changedAt) {
         super(ArticleStateChanges.ARTICLE_STATE_CHANGES);
 
         setId(id);

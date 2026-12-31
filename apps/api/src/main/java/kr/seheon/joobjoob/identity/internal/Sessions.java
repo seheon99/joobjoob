@@ -47,7 +47,7 @@ class Sessions {
 
 	@Transactional
 	String openGuest() {
-		UUID user = sql.insertInto(USERS)
+		Long user = sql.insertInto(USERS)
 			.defaultValues()
 			.returningResult(USERS.ID)
 			.fetchSingle()
@@ -61,13 +61,13 @@ class Sessions {
 	 * token never turns into an account credential.
 	 */
 	@Transactional
-	String signIn(UUID user, String token, String provider, Jwt idToken) {
+	String signIn(Long user, String token, String provider, Jwt idToken) {
 		return signIn(user, token, provider, idToken.getSubject(), idToken.getClaimAsString("name"));
 	}
 
 	/** {@link #signIn(UUID, String, String, Jwt)} for the address of a sign-in link or code, which is spent. */
 	@Transactional
-	String signInByEmail(UUID user, String token, SignInEmails.Proof proof) {
+	String signInByEmail(Long user, String token, SignInEmails.Proof proof) {
 		if (!emails.consume(proof.id())) {
 			throw new ResponseStatusException(HttpStatus.GONE);
 		}
@@ -75,8 +75,8 @@ class Sessions {
 		return signIn(user, token, "email", proof.email(), null);
 	}
 
-	private String signIn(UUID user, String token, String provider, String subject, String name) {
-		UUID owner = sql.select(USER_IDENTITIES.USER_ID)
+	private String signIn(Long user, String token, String provider, String subject, String name) {
+		Long owner = sql.select(USER_IDENTITIES.USER_ID)
 			.from(USER_IDENTITIES)
 			.where(USER_IDENTITIES.PROVIDER.eq(provider).and(USER_IDENTITIES.SUBJECT.eq(subject)))
 			.fetchOptional(USER_IDENTITIES.USER_ID)
@@ -86,7 +86,7 @@ class Sessions {
 	}
 
 	@Transactional
-	void logout(UUID user, String token) {
+	void logout(Long user, String token) {
 		if (!linked(user)) {
 			// Revoking a guest token would strand the guest's data with no way back in.
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Guests cannot log out");
@@ -95,19 +95,19 @@ class Sessions {
 	}
 
 	/** Signs the user out on every device; the account and its identities stay. */
-	void revokeAll(UUID user) {
+	void revokeAll(Long user) {
 		sql.update(SESSIONS)
 			.set(SESSIONS.REVOKED_AT, currentOffsetDateTime())
 			.where(SESSIONS.USER_ID.eq(user).and(SESSIONS.REVOKED_AT.isNull()))
 			.execute();
 	}
 
-	boolean linked(UUID user) {
+	boolean linked(Long user) {
 		return users.isAccountUser(user);
 	}
 
 	/** The identity the user signed in with, the first one if there were several; empty for a Guest User. */
-	Optional<Identity> identity(UUID user) {
+	Optional<Identity> identity(Long user) {
 		return sql.select(USER_IDENTITIES.PROVIDER, USER_IDENTITIES.NAME)
 			.from(USER_IDENTITIES)
 			.where(USER_IDENTITIES.USER_ID.eq(user))
@@ -119,7 +119,7 @@ class Sessions {
 	record Identity(String provider, String name) {
 	}
 
-	Optional<UUID> resolve(String token) {
+	Optional<Long> resolve(String token) {
 		return sql.update(SESSIONS)
 			.set(SESSIONS.LAST_SEEN_AT, currentOffsetDateTime())
 			.set(SESSIONS.EXPIRES_AT, SESSION_EXPIRY)
@@ -130,7 +130,7 @@ class Sessions {
 			.fetchOptional(SESSIONS.USER_ID);
 	}
 
-	private UUID link(UUID user, String provider, String subject, String name) {
+	private Long link(Long user, String provider, String subject, String name) {
 		if (linked(user)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Already signed in to another account");
 		}
@@ -145,7 +145,7 @@ class Sessions {
 		return user;
 	}
 
-	private String open(UUID user) {
+	private String open(Long user) {
 		byte[] bytes = new byte[32];
 		RANDOM.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
