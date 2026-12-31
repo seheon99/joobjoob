@@ -47,15 +47,15 @@ public class SessionsRecord extends UpdatableRecordImpl<SessionsRecord> {
     /**
      * Setter for <code>sessions.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>sessions.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(1);
+    public Long getUserId() {
+        return (Long) get(1);
     }
 
     /**
@@ -165,7 +165,7 @@ public class SessionsRecord extends UpdatableRecordImpl<SessionsRecord> {
     /**
      * Create a detached, initialised SessionsRecord
      */
-    public SessionsRecord(UUID id, UUID userId, byte[] tokenHash, String platform, OffsetDateTime createdAt, OffsetDateTime lastSeenAt, OffsetDateTime expiresAt, OffsetDateTime revokedAt) {
+    public SessionsRecord(UUID id, Long userId, byte[] tokenHash, String platform, OffsetDateTime createdAt, OffsetDateTime lastSeenAt, OffsetDateTime expiresAt, OffsetDateTime revokedAt) {
         super(Sessions.SESSIONS);
 
         setId(id);

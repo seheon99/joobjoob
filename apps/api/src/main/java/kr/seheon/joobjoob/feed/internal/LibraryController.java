@@ -42,7 +42,7 @@ class LibraryController {
 	/** The caller's decided articles in three lists, each newest decision first; the feed order doesn't apply. */
 	// shortcut: no pagination; add a cursor on (decided_at, article_id) once libraries get long.
 	@GetMapping("/v1/library")
-	Library library(@AuthenticationPrincipal UUID user) {
+	Library library(@AuthenticationPrincipal Long user) {
 		Library library = new Library(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 		ArticleRows.selectArticles(db, newsletters)
 			.where(USER_ARTICLE_STATES.USER_ID.eq(user), USER_ARTICLE_STATES.STATE.ne(RECEIVED.column()))

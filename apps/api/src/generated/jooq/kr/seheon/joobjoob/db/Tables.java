@@ -4,8 +4,6 @@
 package kr.seheon.joobjoob.db;
 
 
-import java.util.UUID;
-
 import javax.annotation.processing.Generated;
 
 import kr.seheon.joobjoob.db.tables.ArticleOccurrences;
@@ -80,7 +78,7 @@ public class Tables {
      */
     public static Result<UserArticleStatesRecord> LIST_PICKED_ARTICLES(
           Configuration configuration
-        , UUID targetUserId
+        , Long targetUserId
     ) {
         return configuration.dsl().selectFrom(kr.seheon.joobjoob.db.tables.ListPickedArticles.LIST_PICKED_ARTICLES.call(
               targetUserId
@@ -91,7 +89,7 @@ public class Tables {
      * Get <code>list_picked_articles</code> as a table.
      */
     public static ListPickedArticles LIST_PICKED_ARTICLES(
-          UUID targetUserId
+          Long targetUserId
     ) {
         return kr.seheon.joobjoob.db.tables.ListPickedArticles.LIST_PICKED_ARTICLES.call(
             targetUserId
@@ -102,7 +100,7 @@ public class Tables {
      * Get <code>list_picked_articles</code> as a table.
      */
     public static ListPickedArticles LIST_PICKED_ARTICLES(
-          Field<UUID> targetUserId
+          Field<Long> targetUserId
     ) {
         return kr.seheon.joobjoob.db.tables.ListPickedArticles.LIST_PICKED_ARTICLES.call(
             targetUserId

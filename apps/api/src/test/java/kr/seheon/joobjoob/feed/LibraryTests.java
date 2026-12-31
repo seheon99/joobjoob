@@ -100,7 +100,7 @@ class LibraryTests {
 		assertThat(tokenInQuery).isEqualTo(401);
 	}
 
-	private record Guest(String token, UUID id) {
+	private record Guest(String token, Long id) {
 	}
 
 	private Guest guest() {
@@ -114,7 +114,7 @@ class LibraryTests {
 			.header("Authorization", "Bearer " + token)
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
-		return new Guest(token, UUID.fromString((String) me.get("id")));
+		return new Guest(token, Long.valueOf(me.get("id").toString()));
 	}
 
 	/** Puts a private newsletter article in the guest's feed as Received, the way a letter's piece arrives. */

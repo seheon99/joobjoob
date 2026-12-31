@@ -41,7 +41,7 @@ class AppleNotificationTests {
 	@Test
 	void aDeletedAppleAccountWithdrawsTheUserAndARepeatedNoticeIsHarmless() {
 		String account = appleAccount("a-deleted");
-		UUID id = id(account);
+		Long id = id(account);
 
 		assertThat(notify(StubIdentityProvider.KEY, "apple-client", "account-delete", "a-deleted")).isEqualTo(200);
 		// Apple's docs say account-delete; live notices have been seen to say account-deleted.
@@ -57,7 +57,7 @@ class AppleNotificationTests {
 	void aDeletedAppleAccountWithAnotherSignInMethodKeepsTheAccountAndTheOtherMethod() {
 		ApiClient api = new ApiClient(port);
 		String account = appleAccount("a-linked");
-		UUID id = id(account);
+		Long id = id(account);
 		assertThat(api.linkGoogle(account, "g-linked")).isEqualTo(204);
 
 		assertThat(notify(StubIdentityProvider.KEY, "apple-client", "account-delete", "a-linked")).isEqualTo(200);
@@ -75,7 +75,7 @@ class AppleNotificationTests {
 	@Test
 	void revokedConsentSignsTheUserOutEverywhereButKeepsTheAccount() {
 		String first = appleAccount("a-revoked");
-		UUID id = id(first);
+		Long id = id(first);
 		String second = appleAccount("a-revoked");
 
 		assertThat(notify(StubIdentityProvider.KEY, "apple-client", "consent-revoked", "a-revoked")).isEqualTo(200);
@@ -169,13 +169,13 @@ class AppleNotificationTests {
 			.get("token");
 	}
 
-	private UUID id(String bearer) {
+	private Long id(String bearer) {
 		Map<String, Object> me = client().get()
 			.uri("/v1/me")
 			.header("Authorization", "Bearer " + bearer)
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
-		return UUID.fromString((String) me.get("id"));
+		return Long.valueOf(me.get("id").toString());
 	}
 
 	private int meStatus(String bearer) {

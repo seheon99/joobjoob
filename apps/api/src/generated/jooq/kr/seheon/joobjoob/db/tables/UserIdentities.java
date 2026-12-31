@@ -79,7 +79,7 @@ public class UserIdentities extends TableImpl<UserIdentitiesRecord> {
     /**
      * The column <code>user_identities.user_id</code>.
      */
-    public final TableField<UserIdentitiesRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<UserIdentitiesRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>user_identities.provider</code>.

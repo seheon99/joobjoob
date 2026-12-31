@@ -5,7 +5,6 @@ package kr.seheon.joobjoob.db.tables.records;
 
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -33,15 +32,15 @@ public class UsersRecord extends UpdatableRecordImpl<UsersRecord> {
     /**
      * Setter for <code>users.id</code>.
      */
-    public void setId(UUID value) {
+    public void setId(Long value) {
         set(0, value);
     }
 
     /**
      * Getter for <code>users.id</code>.
      */
-    public UUID getId() {
-        return (UUID) get(0);
+    public Long getId() {
+        return (Long) get(0);
     }
 
     /**
@@ -77,7 +76,7 @@ public class UsersRecord extends UpdatableRecordImpl<UsersRecord> {
     // -------------------------------------------------------------------------
 
     @Override
-    public Record1<UUID> key() {
+    public Record1<Long> key() {
         return (Record1) super.key();
     }
 
@@ -95,7 +94,7 @@ public class UsersRecord extends UpdatableRecordImpl<UsersRecord> {
     /**
      * Create a detached, initialised UsersRecord
      */
-    public UsersRecord(UUID id, OffsetDateTime createdAt, OffsetDateTime linkedAt) {
+    public UsersRecord(Long id, OffsetDateTime createdAt, OffsetDateTime linkedAt) {
         super(Users.USERS);
 
         setId(id);

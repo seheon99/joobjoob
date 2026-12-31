@@ -47,7 +47,7 @@ class WithdrawalTests {
 	@Test
 	void deletingAGuestsDataRemovesEveryRowThatPointsAtThem() {
 		String guest = guestToken();
-		UUID id = id(guest);
+		Long id = id(guest);
 		receiveAndPick(guest, id);
 		signInNonce(guest);
 
@@ -60,7 +60,7 @@ class WithdrawalTests {
 	@Test
 	void aWithdrawnAccountIsGoneAndSigningInAgainStartsAFreshOne() {
 		String account = googleAccount("g-withdraw");
-		UUID id = id(account);
+		Long id = id(account);
 		requestNewsletter(account, "https://weekly.example");
 		receiveAndPick(account, id);
 
@@ -80,7 +80,7 @@ class WithdrawalTests {
 	@Test
 	void consumptionOutlivesTheUserOnlyAsAWeeklyTotal() {
 		String guest = guestToken();
-		UUID id = id(guest);
+		Long id = id(guest);
 		receiveAndPick(guest, id);
 		LocalDate week = LocalDate.now(ZoneId.of("Asia/Seoul")).with(DayOfWeek.MONDAY);
 		long before = consumption.weekTotal(week);
@@ -91,14 +91,38 @@ class WithdrawalTests {
 		assertThat(consumption.count(id, Instant.EPOCH, Instant.now().plusSeconds(60))).isZero();
 	}
 
+	@Test
+	void withdrawalMatchesTheExactNumericUserFieldInStoredEvents() {
+		String guest = guestToken();
+		Long id = id(guest);
+		UUID targetEvent = UUID.randomUUID();
+		UUID embeddedNumberEvent = UUID.randomUUID();
+		UUID unrelatedNumberEvent = UUID.randomUUID();
+		insertEvent(targetEvent, "{\"user\":" + id + ",\"mail\":\"target\"}");
+		insertEvent(embeddedNumberEvent, "{\"user\":" + (id + 100) + ",\"mail\":\"other\"}");
+		insertEvent(unrelatedNumberEvent, "{\"user\":" + (id + 1) + ",\"note\":\"mentions " + id + "\"}");
+
+		withdraw(guest);
+
+		assertThat(jdbc.queryForObject("select count(*) from event_publication where id = ?", Integer.class, targetEvent))
+			.isZero();
+		assertThat(jdbc.queryForObject("select count(*) from event_publication where id in (?, ?)", Integer.class,
+				embeddedNumberEvent, unrelatedNumberEvent)).isEqualTo(2);
+	}
+
+	private void insertEvent(UUID id, String event) {
+		jdbc.update("insert into event_publication (id, listener_id, event_type, serialized_event, publication_date) "
+				+ "values (?, 'withdraw-test', 'event', ?, now())", id, event);
+	}
+
 	/**
 	 * Every user_id or owner_id column in the schema, so a table added later is covered without touching this test.
 	 * Also scans the event publication log, whose serialized events may carry the user id.
 	 */
-	private List<String> rowsPointingAt(UUID id) {
+	private List<String> rowsPointingAt(Long id) {
 		List<Map<String, Object>> columns = jdbc.queryForList("""
 				select table_name, column_name from information_schema.columns
-				where table_schema = 'public' and column_name in ('id', 'user_id', 'owner_id') and data_type = 'uuid'
+				where table_schema = 'public' and column_name in ('id', 'user_id', 'owner_id') and data_type = 'bigint'
 				  and (column_name <> 'id' or table_name = 'users')
 				""");
 		List<String> found = new java.util.ArrayList<>(columns.stream()
@@ -107,7 +131,7 @@ class WithdrawalTests {
 			.map(column -> column.get("table_name") + "." + column.get("column_name"))
 			.toList());
 		if (jdbc.queryForObject("select count(*) from event_publication where serialized_event like ?", Integer.class,
-				"%" + id + "%") > 0) {
+				"%\"user\": " + id + "%") > 0) {
 			found.add("event_publication.serialized_event");
 		}
 		return found;
@@ -153,7 +177,7 @@ class WithdrawalTests {
 	}
 
 	/** A private article in the user's feed, then a Pick through the API, so a state change is recorded too. */
-	private void receiveAndPick(String bearer, UUID user) {
+	private void receiveAndPick(String bearer, Long user) {
 		byte[] hash = new byte[32];
 		new java.util.Random().nextBytes(hash);
 		UUID article = jdbc.queryForObject("""
@@ -185,13 +209,13 @@ class WithdrawalTests {
 			.get("token");
 	}
 
-	private UUID id(String bearer) {
+	private Long id(String bearer) {
 		Map<String, Object> me = client().get()
 			.uri("/v1/me")
 			.header("Authorization", "Bearer " + bearer)
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
-		return UUID.fromString((String) me.get("id"));
+		return Long.valueOf(me.get("id").toString());
 	}
 
 	private int meStatus(String bearer) {

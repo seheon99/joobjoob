@@ -4,7 +4,6 @@ import static kr.seheon.joobjoob.db.Tables.PERSONAL_ADDRESSES;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.regex.Pattern;
 import kr.seheon.joobjoob.identity.Users;
 import org.jooq.DSLContext;
@@ -37,28 +36,27 @@ class PersonalAddresses {
 		this.issuance = issuance;
 	}
 
-	Optional<Address> find(UUID user) {
+	Optional<Address> find(Long user) {
 		users.requireAccountUser(user, GUEST_REFUSED);
 		return find(db, user, stalwart);
 	}
 
-	static Optional<Address> find(DSLContext db, UUID user, Stalwart stalwart) {
-		return db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
-				PERSONAL_ADDRESSES.ADDRESS_NUMBER, PERSONAL_ADDRESSES.DISPLAY_NAME)
+	static Optional<Address> find(DSLContext db, Long user, Stalwart stalwart) {
+		return db.select(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.DISPLAY_NAME)
 			.from(PERSONAL_ADDRESSES)
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
-			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), r.value4(), stalwart));
+			.fetchOptional(r -> address(r.value1(), r.value2(), stalwart));
 	}
 
 	/** Suggests the provider profile name, falling back to the chosen handle. */
-	Suggestion suggestion(UUID user, String handle) {
+	Suggestion suggestion(Long user, String handle) {
 		users.requireAccountUser(user, GUEST_REFUSED);
 		requireHandle(handle);
-		return new Suggestion(users.profileName(user).orElse(handle));
+		return new Suggestion(users.profileName(user).orElse(handle), user + "+" + handle + "@" + stalwart.domain());
 	}
 
 	/** Issues an address once; retries return the address already issued to this user. */
-	Address issue(UUID user, String handle, String displayName) {
+	Address issue(Long user, String handle, String displayName) {
 		users.requireAccountUser(user, GUEST_REFUSED);
 		requireHandle(handle);
 		String name = displayName(displayName);
@@ -66,26 +64,19 @@ class PersonalAddresses {
 		return issuance.provision(user, reservation);
 	}
 
-	Address rename(UUID user, String displayName) {
+	Address rename(Long user, String displayName) {
 		users.requireAccountUser(user, GUEST_REFUSED);
 		String name = displayName(displayName);
 		return db.update(PERSONAL_ADDRESSES)
 			.set(PERSONAL_ADDRESSES.DISPLAY_NAME, name)
 			.where(PERSONAL_ADDRESSES.USER_ID.eq(user))
-			.returningResult(PERSONAL_ADDRESSES.HANDLE, PERSONAL_ADDRESSES.USER_HANDLE,
-					PERSONAL_ADDRESSES.ADDRESS_NUMBER)
-			.fetchOptional(r -> address(r.value1(), r.value2(), r.value3(), name, stalwart))
+			.returningResult(PERSONAL_ADDRESSES.HANDLE)
+			.fetchOptional(r -> address(r.value1(), name, stalwart))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No address issued"));
 	}
 
-	static Address address(String localPart, String userHandle, Long addressNumber, String displayName,
-			Stalwart stalwart) {
-		String chosenHandle = userHandle == null ? legacyHandle(localPart) : userHandle;
-		return new Address(chosenHandle, localPart + "@" + stalwart.domain(), addressNumber, displayName);
-	}
-
-	private static String legacyHandle(String localPart) {
-		return localPart.replaceFirst("-[a-z2-7]{6}$", "");
+	static Address address(String localPart, String displayName, Stalwart stalwart) {
+		return new Address(localPart.substring(localPart.indexOf('+') + 1), localPart + "@" + stalwart.domain(), displayName);
 	}
 
 	private static void requireHandle(String handle) {
@@ -107,11 +98,11 @@ class PersonalAddresses {
 	}
 
 	@Schema(requiredProperties = { "handle", "address" })
-	record Address(String handle, String address, @Schema(nullable = true) Long addressNumber, String displayName) {
+	record Address(String handle, String address, String displayName) {
 	}
 
-	@Schema(requiredProperties = { "displayName" })
-	record Suggestion(String displayName) {
+	@Schema(requiredProperties = { "displayName", "address" })
+	record Suggestion(String displayName, String address) {
 	}
 
 }

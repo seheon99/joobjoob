@@ -37,7 +37,7 @@ public class Articles {
 	}
 
 	/** Keys from this feed that already have a state for the recipient, including discarded articles. */
-	public Set<String> receivedRssKeys(UUID recipient, UUID feed) {
+	public Set<String> receivedRssKeys(Long recipient, UUID feed) {
 		return Set.copyOf(db.selectDistinct(ARTICLE_OCCURRENCES.ARTICLE_KEY)
 			.from(ARTICLE_OCCURRENCES)
 			.join(RSS_SNAPSHOTS).on(RSS_SNAPSHOTS.ID.eq(ARTICLE_OCCURRENCES.SNAPSHOT_ID))
@@ -88,7 +88,7 @@ public class Articles {
 
 	/** Delivers selected entries while the caller holds the recipient's active subscription lock. */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void deliverRssEntries(UUID recipient, UUID snapshot, List<String> keys) {
+	public void deliverRssEntries(Long recipient, UUID snapshot, List<String> keys) {
 		if (keys.isEmpty()) {
 			return;
 		}
@@ -97,14 +97,14 @@ public class Articles {
 
 	/** Delivers entries first observed after a subscription started. The caller holds the subscription lock. */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void deliverNewRssEntries(UUID recipient, UUID snapshot, Instant subscribedAt) {
+	public void deliverNewRssEntries(Long recipient, UUID snapshot, Instant subscribedAt) {
 		var earlier = ARTICLE_OCCURRENCES.as("earlier");
 		deliver(recipient, snapshot, notExists(selectOne().from(earlier)
 			.where(earlier.ARTICLE_ID.eq(ARTICLES.ID))
 			.and(earlier.OBSERVED_AT.le(subscribedAt.atOffset(ZoneOffset.UTC)))));
 	}
 
-	private void deliver(UUID recipient, UUID snapshot, Condition eligible) {
+	private void deliver(Long recipient, UUID snapshot, Condition eligible) {
 		db.insertInto(USER_ARTICLE_STATES, USER_ARTICLE_STATES.USER_ID, USER_ARTICLE_STATES.ARTICLE_ID,
 				USER_ARTICLE_STATES.URL_HASH, USER_ARTICLE_STATES.SORT_AT)
 			.select(db.select(val(recipient, USER_ARTICLE_STATES.USER_ID), ARTICLES.ID, ARTICLES.URL_HASH,
@@ -126,7 +126,7 @@ public class Articles {
 	 */
 	// shortcut: pieces a new parse no longer finds are kept as they are; delete them by hand if a fix shrinks a letter.
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void receiveFromLetter(UUID recipient, UUID mail, Instant receivedAt, String sourceTitle,
+	public void receiveFromLetter(Long recipient, UUID mail, Instant receivedAt, String sourceTitle,
 			String parserVersion, List<LetterArticle> articles, boolean rewrite) {
 		var received = receivedAt.atOffset(ZoneOffset.UTC);
 		// Withdrawal locks the user before cascading through mail. Take the owner lock in that order.
@@ -164,7 +164,7 @@ public class Articles {
 		}
 	}
 
-	private void rewrite(UUID recipient, UUID id, LetterArticle article, String sourceTitle, String parserVersion) {
+	private void rewrite(Long recipient, UUID id, LetterArticle article, String sourceTitle, String parserVersion) {
 		var forRecipient = USER_ARTICLE_STATES.USER_ID.eq(recipient).and(USER_ARTICLE_STATES.ARTICLE_ID.eq(id));
 		// Pick and Discard take the same row lock. Read the state after acquiring it.
 		String state = db.select(USER_ARTICLE_STATES.STATE).from(USER_ARTICLE_STATES)

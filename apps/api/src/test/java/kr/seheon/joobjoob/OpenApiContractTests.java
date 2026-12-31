@@ -164,13 +164,15 @@ class OpenApiContractTests {
 			.doesNotContain("summary", "imageUrl", "publishedAt");
 		assertThat(required("LibraryArticle")).contains("id", "title", "url", "ad", "source", "decidedAt");
 		assertThat(required("Me")).contains("id", "linked").doesNotContain("provider", "name");
+		assertThat(contract().at("/components/schemas/Me/properties/id/type").asText()).isEqualTo("integer");
+		assertThat(contract().at("/components/schemas/Me/properties/id/format").asText()).isEqualTo("int64");
 		assertThat(required("Entry")).contains("id", "name", "description", "signupUrl").doesNotContain("state");
 		assertThat(required("SubscribedFeed")).contains("id", "url", "title");
 		assertThat(required("NewsletterSubscriptionEntry")).contains("newsletterId", "name", "state", "actions");
 		assertThat(required("NewsletterRequestEntry")).contains("id", "nameOrUrl", "status");
 		assertThat(required("Address")).contains("address", "handle").doesNotContain("displayName");
-		assertThat(contract().at("/components/schemas/Address/properties/addressNumber/type").toString())
-			.isEqualTo("[\"integer\",\"null\"]");
+		assertThat(required("Suggestion")).contains("displayName", "address");
+		assertThat(contract().at("/components/schemas/Address/properties/addressNumber").isMissingNode()).isTrue();
 	}
 
 	@Test

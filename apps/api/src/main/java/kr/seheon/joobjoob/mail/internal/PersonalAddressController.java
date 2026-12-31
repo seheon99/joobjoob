@@ -27,26 +27,26 @@ class PersonalAddressController {
 
 	@ErrorResponses({ HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND })
 	@GetMapping
-	PersonalAddresses.Address address(@AuthenticationPrincipal UUID user) {
+	PersonalAddresses.Address address(@AuthenticationPrincipal Long user) {
 		return addresses.find(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN })
 	@GetMapping("/suggestion")
-	PersonalAddresses.Suggestion suggestion(@AuthenticationPrincipal UUID user, @RequestParam String handle) {
+	PersonalAddresses.Suggestion suggestion(@AuthenticationPrincipal Long user, @RequestParam String handle) {
 		return addresses.suggestion(user, handle);
 	}
 
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.CONFLICT, HttpStatus.FORBIDDEN })
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	PersonalAddresses.Address issue(@AuthenticationPrincipal UUID user, @RequestBody IssueRequest request) {
+	PersonalAddresses.Address issue(@AuthenticationPrincipal Long user, @RequestBody IssueRequest request) {
 		return addresses.issue(user, request.handle(), request.displayName());
 	}
 
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND })
 	@PatchMapping
-	PersonalAddresses.Address rename(@AuthenticationPrincipal UUID user, @RequestBody RenameRequest request) {
+	PersonalAddresses.Address rename(@AuthenticationPrincipal Long user, @RequestBody RenameRequest request) {
 		return addresses.rename(user, request.displayName());
 	}
 

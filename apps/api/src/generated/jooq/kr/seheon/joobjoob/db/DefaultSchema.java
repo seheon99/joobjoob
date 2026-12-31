@@ -6,7 +6,6 @@ package kr.seheon.joobjoob.db;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -94,7 +93,7 @@ public class DefaultSchema extends SchemaImpl {
      */
     public static Result<UserArticleStatesRecord> LIST_PICKED_ARTICLES(
           Configuration configuration
-        , UUID targetUserId
+        , Long targetUserId
     ) {
         return configuration.dsl().selectFrom(kr.seheon.joobjoob.db.tables.ListPickedArticles.LIST_PICKED_ARTICLES.call(
               targetUserId
@@ -105,7 +104,7 @@ public class DefaultSchema extends SchemaImpl {
      * Get <code>list_picked_articles</code> as a table.
      */
     public static ListPickedArticles LIST_PICKED_ARTICLES(
-          UUID targetUserId
+          Long targetUserId
     ) {
         return kr.seheon.joobjoob.db.tables.ListPickedArticles.LIST_PICKED_ARTICLES.call(
             targetUserId
@@ -116,7 +115,7 @@ public class DefaultSchema extends SchemaImpl {
      * Get <code>list_picked_articles</code> as a table.
      */
     public static ListPickedArticles LIST_PICKED_ARTICLES(
-          Field<UUID> targetUserId
+          Field<Long> targetUserId
     ) {
         return kr.seheon.joobjoob.db.tables.ListPickedArticles.LIST_PICKED_ARTICLES.call(
             targetUserId
@@ -224,7 +223,7 @@ public class DefaultSchema extends SchemaImpl {
     @Override
     public final List<Sequence<?>> getSequences() {
         return Arrays.asList(
-            Sequences.PERSONAL_ADDRESS_NUMBER_SEQ
+            Sequences.USER_ID_SEQ
         );
     }
 

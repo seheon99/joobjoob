@@ -4,8 +4,6 @@
 package kr.seheon.joobjoob.db.routines;
 
 
-import java.util.UUID;
-
 import javax.annotation.processing.Generated;
 
 import kr.seheon.joobjoob.db.DefaultSchema;
@@ -43,7 +41,7 @@ public class ListPickedArticles extends AbstractRoutine<UserArticleStatesRecord>
     /**
      * The parameter <code>list_picked_articles.target_user_id</code>.
      */
-    public static final Parameter<UUID> TARGET_USER_ID = Internal.createParameter("target_user_id", SQLDataType.UUID, false);
+    public static final Parameter<Long> TARGET_USER_ID = Internal.createParameter("target_user_id", SQLDataType.BIGINT, false);
 
     /**
      * Create a new routine call instance
@@ -58,7 +56,7 @@ public class ListPickedArticles extends AbstractRoutine<UserArticleStatesRecord>
     /**
      * Set the <code>target_user_id</code> parameter IN value to the routine
      */
-    public void setTargetUserId(UUID value) {
+    public void setTargetUserId(Long value) {
         setValue(TARGET_USER_ID, value);
     }
 
@@ -66,7 +64,7 @@ public class ListPickedArticles extends AbstractRoutine<UserArticleStatesRecord>
      * Set the <code>target_user_id</code> parameter to the function to be used
      * with a {@link org.jooq.Select} statement
      */
-    public void setTargetUserId(Field<UUID> field) {
+    public void setTargetUserId(Field<Long> field) {
         setField(TARGET_USER_ID, field);
     }
 }

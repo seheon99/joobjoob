@@ -8,7 +8,6 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -79,7 +78,7 @@ public class SignInNonces extends TableImpl<SignInNoncesRecord> {
     /**
      * The column <code>sign_in_nonces.user_id</code>.
      */
-    public final TableField<SignInNoncesRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<SignInNoncesRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>sign_in_nonces.expires_at</code>.

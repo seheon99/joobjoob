@@ -81,7 +81,7 @@ public class Articles extends TableImpl<ArticlesRecord> {
     /**
      * The column <code>articles.owner_id</code>.
      */
-    public final TableField<ArticlesRecord, UUID> OWNER_ID = createField(DSL.name("owner_id"), SQLDataType.UUID, this, "");
+    public final TableField<ArticlesRecord, Long> OWNER_ID = createField(DSL.name("owner_id"), SQLDataType.BIGINT, this, "");
 
     /**
      * The column <code>articles.title</code>.

@@ -6,7 +6,6 @@ package kr.seheon.joobjoob.db.tables;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -30,6 +29,7 @@ import kr.seheon.joobjoob.db.tables.records.UsersRecord;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Identity;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -81,7 +81,7 @@ public class Users extends TableImpl<UsersRecord> {
     /**
      * The column <code>users.id</code>.
      */
-    public final TableField<UsersRecord, UUID> ID = createField(DSL.name("id"), SQLDataType.UUID.nullable(false).defaultValue(DSL.field(DSL.raw("uuidv7()"), SQLDataType.UUID)), this, "");
+    public final TableField<UsersRecord, Long> ID = createField(DSL.name("id"), SQLDataType.BIGINT.nullable(false).generatedByDefaultAsIdentity(), this, "");
 
     /**
      * The column <code>users.created_at</code>.
@@ -165,6 +165,11 @@ public class Users extends TableImpl<UsersRecord> {
     @Override
     public Schema getSchema() {
         return aliased() ? null : DefaultSchema.DEFAULT_SCHEMA;
+    }
+
+    @Override
+    public Identity<UsersRecord, Long> getIdentity() {
+        return (Identity<UsersRecord, Long>) super.getIdentity();
     }
 
     @Override

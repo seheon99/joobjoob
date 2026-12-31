@@ -36,7 +36,7 @@ class Identities {
 	record Identity(UUID id, String provider, String email, String name) {
 	}
 
-	List<Identity> of(UUID user) {
+	List<Identity> of(Long user) {
 		return sql.select(USER_IDENTITIES.ID, USER_IDENTITIES.PROVIDER,
 				when(USER_IDENTITIES.PROVIDER.eq("email"), USER_IDENTITIES.SUBJECT),
 				USER_IDENTITIES.NAME)
@@ -48,7 +48,7 @@ class Identities {
 
 	/** Adds the address of a mail this user asked for, spending it. */
 	@Transactional
-	void addEmail(UUID user, SignInEmails.Proof proof) {
+	void addEmail(Long user, SignInEmails.Proof proof) {
 		if (!emails.consume(proof.id())) {
 			throw new ResponseStatusException(HttpStatus.GONE);
 		}
@@ -57,9 +57,9 @@ class Identities {
 
 	/** Adds a verified Google or Apple account. */
 	@Transactional
-	void add(UUID user, String provider, String subject, String name) {
+	void add(Long user, String provider, String subject, String name) {
 		lock(user);
-		UUID owner = sql.select(USER_IDENTITIES.USER_ID)
+		Long owner = sql.select(USER_IDENTITIES.USER_ID)
 			.from(USER_IDENTITIES)
 			.where(USER_IDENTITIES.PROVIDER.eq(provider).and(USER_IDENTITIES.SUBJECT.eq(subject)))
 			.fetchOne(USER_IDENTITIES.USER_ID);
@@ -81,7 +81,7 @@ class Identities {
 
 	/** Removes one way in, but never the last one. */
 	@Transactional
-	void remove(UUID user, UUID identity) {
+	void remove(Long user, UUID identity) {
 		lock(user);
 		List<UUID> own = of(user).stream().map(Identity::id).toList();
 		if (!own.contains(identity)) {
@@ -98,7 +98,7 @@ class Identities {
 	 * method when it returns false, and nothing changes.
 	 */
 	@Transactional
-	boolean removeAppleIfAnotherRemains(UUID user) {
+	boolean removeAppleIfAnotherRemains(Long user) {
 		lock(user);
 		List<Identity> own = of(user);
 		if (own.stream().allMatch(identity -> "apple".equals(identity.provider()))) {
@@ -111,7 +111,7 @@ class Identities {
 	}
 
 	// One change at a time per user, so two removals can't both leave "the other one".
-	private void lock(UUID user) {
+	private void lock(Long user) {
 		sql.select(USERS.ID).from(USERS).where(USERS.ID.eq(user)).forUpdate().fetch();
 	}
 

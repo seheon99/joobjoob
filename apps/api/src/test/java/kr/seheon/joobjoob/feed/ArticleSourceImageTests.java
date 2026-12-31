@@ -102,7 +102,7 @@ class ArticleSourceImageTests {
 		assertThat(sourceOf(feedArticle(guest, article))).doesNotContainKey("imageUrl");
 	}
 
-	private record Guest(String token, UUID id) {
+	private record Guest(String token, Long id) {
 	}
 
 	private Guest guest() {
@@ -116,7 +116,7 @@ class ArticleSourceImageTests {
 			.header("Authorization", "Bearer " + token)
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {});
-		return new Guest(token, UUID.fromString((String) me.get("id")));
+		return new Guest(token, Long.valueOf(me.get("id").toString()));
 	}
 
 	private UUID feed(String url) {
@@ -167,7 +167,7 @@ class ArticleSourceImageTests {
 		}
 		return jdbc.queryForObject("""
 				insert into personal_addresses (user_id, handle, stalwart_account_id) values (?, ?, ?) returning id
-				""", UUID.class, guest.id(), "img" + randomBase32(6) + "-" + randomBase32(6), UUID.randomUUID().toString());
+				""", UUID.class, guest.id(), guest.id() + "+img" + randomBase32(6), UUID.randomUUID().toString());
 	}
 
 	private static String randomBase32(int length) {

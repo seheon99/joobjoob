@@ -1,6 +1,6 @@
 "use client";
 import { DocumentDuplicateIcon } from "@heroicons/react/24/outline";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@/components/base/link";
 import { AddressBox } from "@/components/dialog/address-box";
 import { CenterDialog } from "@/components/dialog/center-dialog";
@@ -13,7 +13,6 @@ import { subscribeNewsletter } from "@/lib/api/subscribe-newsletter";
 import type { CatalogNewsletter, PersonalAddress } from "@/lib/api/types";
 
 const HANDLE = /^[a-z0-9]{3,20}$/;
-const DOMAIN = "joobjoob.seheon.kr";
 
 /**
  * Making the personal address: pick a name and handle, confirm it (it can't be changed later),
@@ -37,8 +36,13 @@ export function AddressFlow({
   const [displayName, setDisplayName] = useState("");
   const [handle, setHandle] = useState("");
   const [issued, setIssued] = useState("");
+  const [suggestion, setSuggestion] = useState<{
+    handle: string;
+    address: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const suggestionRequest = useRef(0);
   const valid = HANDLE.test(handle);
 
   useEffect(() => {
@@ -49,14 +53,21 @@ export function AddressFlow({
   }, [open]);
 
   useEffect(() => {
+    const request = ++suggestionRequest.current;
+    setSuggestion(null);
     if (!valid) return;
     const timer = setTimeout(() => {
       getAddressSuggestion(handle, window.localStorage)
-        .then((suggestion) =>
-          setDisplayName((current) => current || suggestion.displayName),
-        )
-        .catch((error) =>
-          setFeedback(error instanceof Error ? error.message : "실패했어요."),
+        .then((suggestion) => {
+          if (request !== suggestionRequest.current) return;
+          setSuggestion({ handle, address: suggestion.address });
+          setDisplayName((current) => current || suggestion.displayName);
+          setFeedback("");
+        })
+        .catch(
+          (error) =>
+            request === suggestionRequest.current &&
+            setFeedback(error instanceof Error ? error.message : "실패했어요."),
         );
     }, 300);
     return () => clearTimeout(timer);
@@ -87,7 +98,8 @@ export function AddressFlow({
     }
   }
 
-  const address = valid ? `번호-${handle}@${DOMAIN}` : null;
+  const address =
+    valid && suggestion?.handle === handle ? suggestion.address : null;
   const createLabel = newsletter ? "주소 만들고 구독하기" : "주소 만들기";
   const status = (
     <p role="status" className="text-u-small text-negative empty:hidden">
@@ -101,7 +113,6 @@ export function AddressFlow({
         onClose={onClose}
         closable
         title="뉴스레터 주소"
-        description="뉴스레터 주소 번호는 만들 때 정해져요."
         actions={
           <>
             <DialogButton onClick={onClose}>취소</DialogButton>
@@ -133,20 +144,11 @@ export function AddressFlow({
             setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))
           }
         />
-        <AddressBox
-          address={
-            address ? (
-              <>
-                <span className="text-ink-muted">번호</span>-{handle}
-                <br />@{DOMAIN}
-              </>
-            ) : (
-              <span className="font-normal text-ink-muted">
-                아이디를 입력하면 주소를 만들어 드려요
-              </span>
-            )
-          }
-        />
+        {address ? (
+          <p className="text-u-small text-ink-secondary" role="status">
+            {address}
+          </p>
+        ) : null}
         {status}
       </CenterDialog>
       <CenterDialog
@@ -159,9 +161,8 @@ export function AddressFlow({
             <span className="font-bold wrap-anywhere text-primary">
               {address}
             </span>{" "}
-            이름으로 주소를 만들게요. 번호는 서버에서 정해져요.{" "}
-            {newsletter ? "만들고 구독할까요?" : "만들까요?"} 주소를 한 번 만든
-            뒤에는 바꿀 수 없어요.
+            주소를 만들게요. {newsletter ? "만들고 구독할까요?" : "만들까요?"}{" "}
+            주소를 한 번 만든 뒤에는 바꿀 수 없어요.
           </>
         }
         actions={

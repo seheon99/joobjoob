@@ -32,31 +32,15 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
     /**
      * Setter for <code>personal_address_issuance_reservations.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(0, value);
     }
 
     /**
      * Getter for <code>personal_address_issuance_reservations.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(0);
-    }
-
-    /**
-     * Setter for
-     * <code>personal_address_issuance_reservations.address_number</code>.
-     */
-    public void setAddressNumber(Long value) {
-        set(1, value);
-    }
-
-    /**
-     * Getter for
-     * <code>personal_address_issuance_reservations.address_number</code>.
-     */
-    public Long getAddressNumber() {
-        return (Long) get(1);
+    public Long getUserId() {
+        return (Long) get(0);
     }
 
     /**
@@ -64,7 +48,7 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
      * <code>personal_address_issuance_reservations.user_handle</code>.
      */
     public void setUserHandle(String value) {
-        set(2, value);
+        set(1, value);
     }
 
     /**
@@ -72,7 +56,7 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
      * <code>personal_address_issuance_reservations.user_handle</code>.
      */
     public String getUserHandle() {
-        return (String) get(2);
+        return (String) get(1);
     }
 
     /**
@@ -80,7 +64,7 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
      * <code>personal_address_issuance_reservations.display_name</code>.
      */
     public void setDisplayName(String value) {
-        set(3, value);
+        set(2, value);
     }
 
     /**
@@ -88,7 +72,7 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
      * <code>personal_address_issuance_reservations.display_name</code>.
      */
     public String getDisplayName() {
-        return (String) get(3);
+        return (String) get(2);
     }
 
     /**
@@ -96,7 +80,7 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
      * <code>personal_address_issuance_reservations.reservation_marker</code>.
      */
     public void setReservationMarker(UUID value) {
-        set(4, value);
+        set(3, value);
     }
 
     /**
@@ -104,7 +88,7 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
      * <code>personal_address_issuance_reservations.reservation_marker</code>.
      */
     public UUID getReservationMarker() {
-        return (UUID) get(4);
+        return (UUID) get(3);
     }
 
     // -------------------------------------------------------------------------
@@ -112,7 +96,7 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
     // -------------------------------------------------------------------------
 
     @Override
-    public Record1<UUID> key() {
+    public Record1<Long> key() {
         return (Record1) super.key();
     }
 
@@ -130,11 +114,10 @@ public class PersonalAddressIssuanceReservationsRecord extends UpdatableRecordIm
     /**
      * Create a detached, initialised PersonalAddressIssuanceReservationsRecord
      */
-    public PersonalAddressIssuanceReservationsRecord(UUID userId, Long addressNumber, String userHandle, String displayName, UUID reservationMarker) {
+    public PersonalAddressIssuanceReservationsRecord(Long userId, String userHandle, String displayName, UUID reservationMarker) {
         super(PersonalAddressIssuanceReservations.PERSONAL_ADDRESS_ISSUANCE_RESERVATIONS);
 
         setUserId(userId);
-        setAddressNumber(addressNumber);
         setUserHandle(userHandle);
         setDisplayName(displayName);
         setReservationMarker(reservationMarker);

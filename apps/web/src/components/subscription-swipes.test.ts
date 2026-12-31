@@ -32,13 +32,13 @@ function swipe(row: HTMLElement, distance: number) {
   fireEvent.pointerMove(row, {
     pointerId: 1,
     pointerType: "touch",
-    clientX: 120 + distance,
+    clientX: 120 - distance,
     clientY: 100,
   });
   fireEvent.pointerUp(row, {
     pointerId: 1,
     pointerType: "touch",
-    clientX: 120 + distance,
+    clientX: 120 - distance,
     clientY: 100,
   });
 }
@@ -181,9 +181,12 @@ test("a full RSS swipe unsubscribes and Undo subscribes again without importing 
 test("More offers the same RSS unsubscribe action", async () => {
   const methods = renderRss();
   await screen.findByRole("listitem");
+  assert.equal(screen.queryByRole("button", { name: "구독 해지" }), null);
   fireEvent.click(screen.getByRole("button", { name: "더 보기: Example RSS" }));
+  const unsubscribe = screen.getByRole("button", { name: "구독 해지" });
+  assert.ok(unsubscribe.closest(".overflow-hidden") === null);
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "구독 해지" }));
+    fireEvent.click(unsubscribe);
   });
 
   assert.ok(await screen.findByText("Example RSS 구독을 해지했어요"));

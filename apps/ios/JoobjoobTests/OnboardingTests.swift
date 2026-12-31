@@ -159,7 +159,7 @@ struct OnboardingSignInTests {
 
     @Test func aSignInTheAPITakesBackStartsOnboardingOver() async throws {
         let (app, _) = try await guest()
-        app.server["GET /v1/me"] = .status(401)
+        app.server.replies["GET /v1/me"] = [.status(401), me(guestID)]
 
         try await app.session.signIn(with: .apple, idToken: "id-token")
 

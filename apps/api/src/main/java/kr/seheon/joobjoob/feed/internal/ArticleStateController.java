@@ -30,7 +30,7 @@ class ArticleStateController {
 	 */
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND })
 	@PutMapping("/v1/articles/{id}/state")
-	ArticleStates.Stored write(@AuthenticationPrincipal UUID user, @PathVariable UUID id,
+	ArticleStates.Stored write(@AuthenticationPrincipal Long user, @PathVariable UUID id,
 			@RequestBody StateWrite request) {
 		Instant arrivedAt = Instant.now();
 		if (request.state() == null) {

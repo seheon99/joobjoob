@@ -79,7 +79,7 @@ public class NewsletterRequests extends TableImpl<NewsletterRequestsRecord> {
     /**
      * The column <code>newsletter_requests.user_id</code>.
      */
-    public final TableField<NewsletterRequestsRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<NewsletterRequestsRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>newsletter_requests.name_or_url</code>.

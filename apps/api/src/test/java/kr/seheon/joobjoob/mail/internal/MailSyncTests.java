@@ -260,7 +260,7 @@ class MailSyncTests {
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
 			.get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		jdbc.update("update users set linked_at = now() where id = ?", id);
 		String front = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).replaceAll("[^a-z0-9]", "0");
 		Map<String, Object> issued = client().post()
 			.uri("/v1/address")
@@ -277,12 +277,12 @@ class MailSyncTests {
 			.body(new ParameterizedTypeReference<Map<String, String>>() {}).get("token");
 		Object id = client().get().uri("/v1/me").header("Authorization", "Bearer " + token)
 			.retrieve().body(new ParameterizedTypeReference<Map<String, Object>>() {}).get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		jdbc.update("update users set linked_at = now() where id = ?", id);
 		String handle = "numbered";
 		Map<String, Object> issued = client().post().uri("/v1/address").header("Authorization", "Bearer " + token)
 			.contentType(MediaType.APPLICATION_JSON).body(Map.of("handle", handle)).retrieve()
 			.body(new ParameterizedTypeReference<>() {});
-		assertThat(issued.get("address")).asString().matches("[1-9][0-9]*-numbered@mail\\.example\\.test");
+		assertThat(issued.get("address")).asString().isEqualTo(id + "+numbered@mail.example.test");
 		return new User(token, (String) issued.get("address"));
 	}
 

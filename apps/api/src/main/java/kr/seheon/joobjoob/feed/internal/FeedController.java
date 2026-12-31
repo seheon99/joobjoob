@@ -36,7 +36,7 @@ class FeedController {
 	/** The caller's Received articles in their feed order, newest first unless they chose oldest first. */
 	// shortcut: no pagination; add a cursor on (sort_at, article_id) once feeds get long.
 	@GetMapping("/v1/feed")
-	Feed feed(@AuthenticationPrincipal UUID user) {
+	Feed feed(@AuthenticationPrincipal Long user) {
 		var oldestFirst = field(select(USER_PREFERENCES.FEED_ORDER).from(USER_PREFERENCES)
 			.where(USER_PREFERENCES.USER_ID.eq(user))).eq("oldest_first");
 		var subscribed = exists(selectOne().from(RSS_SUBSCRIPTIONS)

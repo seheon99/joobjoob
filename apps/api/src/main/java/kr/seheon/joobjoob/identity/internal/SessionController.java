@@ -44,7 +44,7 @@ class SessionController {
 
 	/** The caller, and for an Account User the provider they signed in with and its profile name (Apple gives none). */
 	@GetMapping("/v1/me")
-	Me me(@AuthenticationPrincipal UUID user) {
+	Me me(@AuthenticationPrincipal Long user) {
 		Optional<Sessions.Identity> identity = sessions.identity(user);
 		return new Me(user, sessions.linked(user), identity.map(Sessions.Identity::provider).orElse(null),
 				identity.map(Sessions.Identity::name).orElse(null));
@@ -53,20 +53,20 @@ class SessionController {
 	/** Withdraws an Account User, or deletes a Guest User's data: the user and everything they own are deleted. */
 	@DeleteMapping("/v1/me")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void withdraw(@AuthenticationPrincipal UUID user) {
+	void withdraw(@AuthenticationPrincipal Long user) {
 		withdrawals.withdraw(user);
 	}
 
 	/** A nonce to pass to Google or Apple, which copy it into the ID token that {@code /v1/sessions} then accepts. */
 	@PostMapping("/v1/sign-in-nonces")
 	@ResponseStatus(HttpStatus.CREATED)
-	SignInNonce issueSignInNonce(@AuthenticationPrincipal UUID user) {
+	SignInNonce issueSignInNonce(@AuthenticationPrincipal Long user) {
 		return new SignInNonce(nonces.issue(user));
 	}
 
 	@ErrorResponses({ HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT })
 	@PostMapping("/v1/sessions/{provider}")
-	Token signIn(@AuthenticationPrincipal UUID user,
+	Token signIn(@AuthenticationPrincipal Long user,
 			@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @PathVariable String provider,
 			@RequestBody SignInRequest request) {
 		Jwt idToken = idTokens.require(user, provider, request.idToken());
@@ -76,7 +76,7 @@ class SessionController {
 	@ErrorResponses({ HttpStatus.CONFLICT })
 	@PostMapping("/v1/logout")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void logout(@AuthenticationPrincipal UUID user, @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+	void logout(@AuthenticationPrincipal Long user, @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
 		sessions.logout(user, bearer(authorization));
 	}
 
@@ -99,6 +99,6 @@ class SessionController {
 
 	/** {@code provider} and {@code name} are null for a Guest User; Apple gives no name. */
 	@Schema(requiredProperties = { "id", "linked" })
-	record Me(UUID id, boolean linked, String provider, String name) {
+	record Me(Long id, boolean linked, String provider, String name) {
 	}
 }

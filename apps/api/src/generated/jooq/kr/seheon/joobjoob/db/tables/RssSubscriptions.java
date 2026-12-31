@@ -74,7 +74,7 @@ public class RssSubscriptions extends TableImpl<RssSubscriptionsRecord> {
     /**
      * The column <code>rss_subscriptions.user_id</code>.
      */
-    public final TableField<RssSubscriptionsRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<RssSubscriptionsRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>rss_subscriptions.feed_id</code>.

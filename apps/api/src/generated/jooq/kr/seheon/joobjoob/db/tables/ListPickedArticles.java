@@ -55,7 +55,7 @@ public class ListPickedArticles extends TableImpl<UserArticleStatesRecord> {
     /**
      * The column <code>list_picked_articles.user_id</code>.
      */
-    public final TableField<UserArticleStatesRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<UserArticleStatesRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>list_picked_articles.article_id</code>.
@@ -99,7 +99,7 @@ public class ListPickedArticles extends TableImpl<UserArticleStatesRecord> {
 
     private ListPickedArticles(Name alias, Table<UserArticleStatesRecord> aliased) {
         this(alias, aliased, new Field[] {
-            DSL.val(null, SQLDataType.UUID)
+            DSL.val(null, SQLDataType.BIGINT)
         });
     }
 
@@ -180,10 +180,10 @@ public class ListPickedArticles extends TableImpl<UserArticleStatesRecord> {
      * Call this table-valued function
      */
     public ListPickedArticles call(
-          UUID targetUserId
+          Long targetUserId
     ) {
         ListPickedArticles result = new ListPickedArticles(DSL.name("list_picked_articles"), null, new Field[] {
-            DSL.val(targetUserId, SQLDataType.UUID)
+            DSL.val(targetUserId, SQLDataType.BIGINT)
         });
 
         return aliased() ? result.as(getUnqualifiedName()) : result;
@@ -193,7 +193,7 @@ public class ListPickedArticles extends TableImpl<UserArticleStatesRecord> {
      * Call this table-valued function
      */
     public ListPickedArticles call(
-          Field<UUID> targetUserId
+          Field<Long> targetUserId
     ) {
         ListPickedArticles result = new ListPickedArticles(DSL.name("list_picked_articles"), null, new Field[] {
             targetUserId

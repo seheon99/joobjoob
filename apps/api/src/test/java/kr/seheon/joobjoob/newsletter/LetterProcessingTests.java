@@ -200,7 +200,7 @@ class LetterProcessingTests {
 
 	/** Puts an article from an RSS feed in the user's feed, the way a snapshot delivers it. */
 	private UUID rssArticle(User user) {
-		UUID owner = jdbc.queryForObject("select user_id from personal_addresses where handle = ?", UUID.class,
+		Long owner = jdbc.queryForObject("select user_id from personal_addresses where handle = ?", Long.class,
 				user.handle());
 		UUID feed = jdbc.queryForObject("""
 				insert into rss_feeds (owner_id, title, feed_url) values (?, 'Example', 'https://example.org/feed')
@@ -268,7 +268,7 @@ class LetterProcessingTests {
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
 			.get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		jdbc.update("update users set linked_at = now() where id = ?", id);
 		String front = "n" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
 		Map<String, Object> issued = client().post()
 			.uri("/v1/address")

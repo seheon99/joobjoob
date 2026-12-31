@@ -75,15 +75,15 @@ public class SignInEmailsRecord extends UpdatableRecordImpl<SignInEmailsRecord> 
     /**
      * Setter for <code>sign_in_emails.requester_id</code>.
      */
-    public void setRequesterId(UUID value) {
+    public void setRequesterId(Long value) {
         set(3, value);
     }
 
     /**
      * Getter for <code>sign_in_emails.requester_id</code>.
      */
-    public UUID getRequesterId() {
-        return (UUID) get(3);
+    public Long getRequesterId() {
+        return (Long) get(3);
     }
 
     /**
@@ -193,7 +193,7 @@ public class SignInEmailsRecord extends UpdatableRecordImpl<SignInEmailsRecord> 
     /**
      * Create a detached, initialised SignInEmailsRecord
      */
-    public SignInEmailsRecord(UUID id, String email, String purpose, UUID requesterId, byte[] tokenHash, byte[] codeHash, Integer codeAttempts, OffsetDateTime createdAt, OffsetDateTime expiresAt, OffsetDateTime consumedAt) {
+    public SignInEmailsRecord(UUID id, String email, String purpose, Long requesterId, byte[] tokenHash, byte[] codeHash, Integer codeAttempts, OffsetDateTime createdAt, OffsetDateTime expiresAt, OffsetDateTime consumedAt) {
         super(SignInEmails.SIGN_IN_EMAILS);
 
         setId(id);

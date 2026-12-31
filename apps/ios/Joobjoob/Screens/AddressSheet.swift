@@ -17,6 +17,8 @@ struct AddressSheet: View {
     @Query private var addresses: [PersonalAddress]
     @State private var displayName = ""
     @State private var handle = ""
+    @State private var suggestedAddress: String?
+    @State private var suggestedHandle: String?
     @State private var isConfirming = false
     @State private var isDone = false
     @State private var request = UserRequest()
@@ -24,6 +26,10 @@ struct AddressSheet: View {
     private var isValidHandle: Bool { (3...20).contains(handle.count) }
 
     private var createLabel: LocalizedStringKey { newsletter == nil ? "주소 만들기" : "주소 만들고 구독하기" }
+    private var currentSuggestedAddress: String? {
+        guard suggestedHandle == handle else { return nil }
+        return suggestedAddress
+    }
 
     var body: some View {
         NavigationStack {
@@ -56,13 +62,9 @@ struct AddressSheet: View {
                     .onChange(of: handle) { handle = addressHandle(handle) }
             }
             Section {
-                if isValidHandle {
-                    Text("번호-\(handle)@joobjoob.seheon.kr")
+                if let currentSuggestedAddress {
+                    Text(verbatim: currentSuggestedAddress)
                         .textStyle(.uiLabel)
-                } else {
-                    Text("주소 번호는 만들 때 정해져요")
-                        .textStyle(.uiSmall)
-                        .foregroundStyle(Color.inkMuted)
                 }
             } footer: {
                 if let failure = request.failure {
@@ -70,13 +72,21 @@ struct AddressSheet: View {
                 }
             }
             Button(createLabel) { isConfirming = true }
-                .disabled(!isValidHandle || request.isBusy || sync.outage != nil)
+                .buttonStyle(.borderedProminent)
+                .disabled(
+                    !isValidHandle || currentSuggestedAddress == nil || request.isBusy || sync.outage != nil
+                )
         }
         .task(id: handle) {
+            suggestedAddress = nil
+            suggestedHandle = nil
             guard isValidHandle, (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
             do {
                 let suggestion = try await sync.addressSuggestion(handle: handle)
-                if displayName.isEmpty { displayName = suggestion }
+                guard !Task.isCancelled else { return }
+                suggestedAddress = suggestion.address
+                suggestedHandle = handle
+                if displayName.isEmpty { displayName = suggestion.displayName }
                 request.failure = nil
             } catch {
                 if !Task.isCancelled { request.failure = error.localizedDescription }
@@ -86,7 +96,7 @@ struct AddressSheet: View {
             Button("취소", role: .cancel) {}
             Button(createLabel, action: create)
         } message: {
-            Text("\(handle) 이름으로 주소를 만들게요. 번호는 서버에서 정해져요. 주소를 한 번 만든 뒤에는 바꿀 수 없어요.")
+            Text("\(currentSuggestedAddress ?? "") 주소를 만들게요. 주소를 한 번 만든 뒤에는 바꿀 수 없어요.")
         }
     }
 

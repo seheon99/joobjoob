@@ -1,33 +1,59 @@
-# Personal address rollout checklist
+# Personal address and User ID rollout checklist
 
-This is a blocking manual preflight for rollout of numbered Personal addresses (#201). Do not roll out while any gate below is open. This checklist describes checks for the operator; it does not assert that production has been checked.
+This is a blocking manual preflight for #217. The migration deletes all Users and their owned data, changes User IDs to positive `bigint`, and preserves Catalog data. The owner approved a reset in principle; the operations lead must prepare the production deletion inventory and obtain the owner's separate approval before deploying this migration. Do not treat this checklist as evidence that production was checked.
 
 ## Before rollout
 
-1. **Confirm the production database is clear of previously issued addresses.** Run this read-only query against the production application database:
+1. **Record the production deletion inventory.** Run these read-only queries against the production application database and record the results in the release record:
 
    ```sql
-   SELECT COUNT(*) AS issued_address_rows
-   FROM personal_addresses;
+   SELECT COUNT(*) AS users,
+          (SELECT COUNT(*) FROM sessions) AS sessions,
+          (SELECT COUNT(*) FROM user_identities) AS identities,
+          (SELECT COUNT(*) FROM user_preferences) AS preferences,
+          (SELECT COUNT(*) FROM rss_subscriptions) AS rss_subscriptions,
+          (SELECT COUNT(*) FROM newsletter_subscriptions) AS newsletter_subscriptions,
+          (SELECT COUNT(*) FROM newsletter_requests) AS newsletter_requests,
+          (SELECT COUNT(*) FROM personal_addresses) AS personal_addresses,
+          (SELECT COUNT(*) FROM mails) AS mails,
+          (SELECT COUNT(*) FROM articles WHERE owner_id IS NOT NULL) AS private_articles,
+          (SELECT COUNT(*) FROM user_article_states) AS article_states;
    ```
 
-   The result must be `0`. If it is greater than `0`, stop the rollout. Do not backfill or delete rows to satisfy this gate; resolve the existing-address rollout plan first.
+   Inventory current Stalwart personal-address accounts separately. The operations lead presents the database counts, affected account list, Catalog preservation counts below, and backup plan to the owner. Stop until the owner approves this exact deletion inventory. Take a database backup before deployment unless the owner declines it. Do not put credentials or mailbox contents in the release record.
 
-2. **Reconcile every current and retired full local part against Stalwart.** Run this read-only query:
+2. **Record Catalog preservation counts.** Capture the following before deployment and compare after the migration:
 
    ```sql
-   SELECT 'current' AS status, handle AS local_part
-   FROM personal_addresses
+   SELECT COUNT(*) AS recommended_feeds FROM rss_feeds WHERE recommended;
+   SELECT COUNT(*) AS official_feeds FROM rss_feeds WHERE owner_id IS NULL;
+   SELECT COUNT(*) AS shared_articles FROM articles WHERE owner_id IS NULL;
+   ```
+
+   The recommended RSS list is stored only in production. Any count difference blocks rollout completion and must be resolved before opening traffic.
+
+3. **Reconcile Stalwart personal-address accounts.** List the database local parts and compare with the Stalwart account listing:
+
+   ```sql
+   SELECT 'current' AS status, handle AS local_part FROM personal_addresses
    UNION ALL
-   SELECT 'retired' AS status, handle AS local_part
-   FROM retired_handles
+   SELECT 'retired' AS status, handle AS local_part FROM retired_handles
    ORDER BY status, local_part;
    ```
 
-   Compare the returned full local parts with Stalwart account names using its read-only account listing (admin UI or `x:Account/get`), and investigate every Stalwart personal-address account that does not appear in either database result. Each current local part must map to its intended existing account. A retired local part remains reserved indefinitely, whether or not its corresponding Stalwart account still exists. If that account is present, operator records must establish that the withdrawal was within the 30-day post-withdrawal cleanup window in [ADR 0003](adr/0003-withdrawal.md). An overdue account or an account whose withdrawal age cannot be verified blocks rollout. A retired account may be absent after cleanup. Resolve any mismatch, unexplained account, or retired local part assigned to another user before rollout. Do not include account credentials or mailbox contents in release notes or this checklist.
+   Account local parts use `<user-id>+<handle>`. Investigate every unexplained Stalwart personal-address account and every mismatch. After the reset, old account names must be deleted by the operator before opening traffic. Retired local parts remain reserved indefinitely.
 
-3. **Coordinate API, web, and iOS deployment.** The API removes the random-options contract; old clients may still call it. Plan a coordinated rollout so clients using the removed contract are not left against the new API. Verify the deployed web and iOS versions request and display/copy the server-issued full address.
+4. **Prepare receiving mail and compatible clients.** Add and verify DNS receiving records for `users.joobjoob.seheon.kr` before cutover. Coordinate API, web and iOS deployment; sessions end at reset. Verify the new web build replaces an ended session with a Guest User and the updated iOS app discards its old UUID-format credential and local data, then starts as a Guest User. Verify test mail sent to the exact issued plus address reaches its mailbox, while the bare ID and a different Handle are refused. Confirm the deployment's own Stalwart accounts continue working after changing `STALWART_MAIL_DOMAIN`.
+
+   Stalwart's default domain configuration strips plus tags before recipient lookup. The managed `users.joobjoob.seheon.kr` domain must have `subAddressing` set to `Disabled`, so `<user-id>+<handle>` resolves to the exact account provisioned by the API. Review that domain setting as part of the Stalwart reconciliation.
+
+## After migration and restore
+
+- Compare Catalog counts with the recorded preflight values and verify there are no Users or user-owned rows left.
+- Verify the ID sequence starts at a positive value and advances for both Guest Users and Account Users. Gaps are expected; IDs are never reused.
+- On every database restore, keep the withdrawal-ledger volume. Before traffic resumes, advance `user_id_seq` past the highest User ID ever issued, using the durable operator high-water record (never only the restored database). Then let the API replay the numeric withdrawal ledger, check for errors, and verify withdrawn Users remain absent.
+- Continue the Stalwart retired-account sweep in [ADR 0003](adr/0003-withdrawal.md).
 
 ## Stop conditions
 
-Do not proceed with rollout if the production `personal_addresses` count is above zero, if the current/retired local-part reconciliation has unresolved discrepancies or unexplained Stalwart personal-address accounts, if a present retired account is overdue or its withdrawal age cannot be verified from operator records, or if API and client deployment coordination is not in place. Record the operator, check time, query result, reconciliation outcome, and deployment plan in the release record without recording credentials or mailbox contents.
+Do not deploy without the owner's approval of the recorded production deletion inventory, an agreed backup plan, a completed Stalwart account reconciliation, verified receiving DNS, and coordinated API/client rollout. Do not open traffic after migration or restore until Catalog counts match, mail delivery checks pass, the ID sequence cannot reuse an issued ID, and withdrawal replay completes without errors. Record the operator, check time, query results, owner approval, reconciliation, and deployment plan without credentials or mailbox contents.

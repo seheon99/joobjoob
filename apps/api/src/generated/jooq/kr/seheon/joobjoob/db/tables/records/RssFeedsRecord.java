@@ -47,15 +47,15 @@ public class RssFeedsRecord extends UpdatableRecordImpl<RssFeedsRecord> {
     /**
      * Setter for <code>rss_feeds.owner_id</code>.
      */
-    public void setOwnerId(UUID value) {
+    public void setOwnerId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>rss_feeds.owner_id</code>.
      */
-    public UUID getOwnerId() {
-        return (UUID) get(1);
+    public Long getOwnerId() {
+        return (Long) get(1);
     }
 
     /**
@@ -193,7 +193,7 @@ public class RssFeedsRecord extends UpdatableRecordImpl<RssFeedsRecord> {
     /**
      * Create a detached, initialised RssFeedsRecord
      */
-    public RssFeedsRecord(UUID id, UUID ownerId, String title, String description, String siteUrl, String feedUrl, Boolean recommended, OffsetDateTime lastCheckedAt, OffsetDateTime lastSuccessfulFetchAt, OffsetDateTime createdAt) {
+    public RssFeedsRecord(UUID id, Long ownerId, String title, String description, String siteUrl, String feedUrl, Boolean recommended, OffsetDateTime lastCheckedAt, OffsetDateTime lastSuccessfulFetchAt, OffsetDateTime createdAt) {
         super(RssFeeds.RSS_FEEDS);
 
         setId(id);

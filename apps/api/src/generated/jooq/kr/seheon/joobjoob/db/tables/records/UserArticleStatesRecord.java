@@ -33,15 +33,15 @@ public class UserArticleStatesRecord extends UpdatableRecordImpl<UserArticleStat
     /**
      * Setter for <code>user_article_states.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(0, value);
     }
 
     /**
      * Getter for <code>user_article_states.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(0);
+    public Long getUserId() {
+        return (Long) get(0);
     }
 
     /**
@@ -161,7 +161,7 @@ public class UserArticleStatesRecord extends UpdatableRecordImpl<UserArticleStat
     // -------------------------------------------------------------------------
 
     @Override
-    public Record2<UUID, UUID> key() {
+    public Record2<Long, UUID> key() {
         return (Record2) super.key();
     }
 
@@ -179,7 +179,7 @@ public class UserArticleStatesRecord extends UpdatableRecordImpl<UserArticleStat
     /**
      * Create a detached, initialised UserArticleStatesRecord
      */
-    public UserArticleStatesRecord(UUID userId, UUID articleId, byte[] urlHash, OffsetDateTime sortAt, String state, OffsetDateTime readAt, OffsetDateTime decidedAt, OffsetDateTime changedAt, OffsetDateTime createdAt) {
+    public UserArticleStatesRecord(Long userId, UUID articleId, byte[] urlHash, OffsetDateTime sortAt, String state, OffsetDateTime readAt, OffsetDateTime decidedAt, OffsetDateTime changedAt, OffsetDateTime createdAt) {
         super(UserArticleStates.USER_ARTICLE_STATES);
 
         setUserId(userId);
