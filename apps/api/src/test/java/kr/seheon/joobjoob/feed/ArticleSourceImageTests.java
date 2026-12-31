@@ -28,6 +28,8 @@ class ArticleSourceImageTests {
 
 	private static final String RSS_WITH_FEEDBURNER_ADDRESS = "https://feeds.feedburner.com/geeknews-feed";
 
+	private static final String RSS_WITH_OTHER_FEEDBURNER_ADDRESS = "https://feeds.feedburner.com/other-publication";
+
 	private static final String RSS_WITHOUT_IMAGE = "https://no-image.test/rss";
 
 	private static final String NEWSLETTER = "geeknews-weekly";
@@ -71,6 +73,17 @@ class ArticleSourceImageTests {
 		pick(guest, receive(guest, article));
 
 		assertThat(libraryArticle(guest, article)).containsEntry("source", Map.of("kind", "rss", "title", "Feed", "feedId", feed.toString(), "imageUrl", HADA_IMAGE));
+	}
+
+	@Test
+	void anArticleFromAnotherFeedburnerFeedHasNoGeekNewsImage() {
+		Guest guest = guest();
+		UUID feed = feed(RSS_WITH_OTHER_FEEDBURNER_ADDRESS);
+		subscribe(guest, feed, false);
+		UUID article = rssArticle(feed, "Other article");
+		receive(guest, article);
+
+		assertThat(sourceOf(feedArticle(guest, article))).doesNotContainKey("imageUrl");
 	}
 
 	@Test
