@@ -88,7 +88,9 @@ function renderRss(options: { fail?: boolean; hold?: Promise<void> } = {}) {
   return methods;
 }
 
-function renderNewsletter() {
+function renderNewsletter(
+  actions: Array<"RETRY" | "UNSUBSCRIBE"> = ["UNSUBSCRIBE"],
+) {
   window.localStorage.setItem(TOKEN_KEY, "reader");
   const methods: string[] = [];
   vi.stubGlobal(
@@ -107,7 +109,7 @@ function renderNewsletter() {
               lastError: null,
               latestLetterAt: null,
               unsubscribeUrl: "https://publisher.example/unsubscribe",
-              actions: ["UNSUBSCRIBE"],
+              actions,
               signup: null,
             },
           ],
@@ -236,6 +238,27 @@ test("a newsletter full swipe only reveals its tap-only publisher link", async (
     "https://publisher.example/unsubscribe",
   );
   assert.deepEqual(methods, ["GET /v1/subscriptions"]);
+});
+
+test("a newsletter with retry keeps retry visible and reveals unsubscribe only in More", async () => {
+  renderNewsletter(["RETRY", "UNSUBSCRIBE"]);
+  await screen.findByRole("listitem");
+
+  assert.ok(screen.getByRole("button", { name: "다시 시도" }));
+  assert.equal(screen.queryByRole("link", { name: "구독 해지" }), null);
+  assert.equal(screen.queryByRole("button", { name: "구독 해지" }), null);
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "더 보기: Example Letter" }),
+  );
+  assert.ok(screen.getByRole("button", { name: "다시 시도" }));
+  const unsubscribe = screen.getByRole("link", {
+    name: "Example Letter 구독 해지",
+  });
+  assert.equal(
+    unsubscribe.getAttribute("href"),
+    "https://publisher.example/unsubscribe",
+  );
 });
 
 test("tapping the revealed newsletter action records its unsubscription", async () => {
