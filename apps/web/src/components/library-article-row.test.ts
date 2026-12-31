@@ -57,6 +57,27 @@ test("a short right swipe reveals a labeled action without discarding", () => {
   assert.ok(screen.getByRole("button", { name: "더 보기: First article" }));
 });
 
+test("a regular row tap is allowed, but a swipe suppresses its follow-up click", () => {
+  const { down, move, up, onDiscard } = setup();
+  const original = screen.getByRole("link", { name: /First article/ });
+
+  const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
+  original.dispatchEvent(tap);
+  assert.equal(tap.defaultPrevented, false);
+
+  down(120);
+  move(190);
+  up(190);
+  const swipeClick = new MouseEvent("click", {
+    bubbles: true,
+    cancelable: true,
+  });
+  original.dispatchEvent(swipeClick);
+
+  assert.equal(swipeClick.defaultPrevented, true);
+  assert.equal(onDiscard.mock.calls.length, 0);
+});
+
 test("a full right swipe discards and a More menu offers the same action", () => {
   const { down, move, up, onDiscard } = setup();
   down(120);
