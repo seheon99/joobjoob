@@ -92,6 +92,18 @@ test("a full right swipe discards and a More menu offers the same action", () =>
   assert.equal(onDiscard.mock.calls.length, 2);
 });
 
+test("the More discard action is outside the clipped swipe row", () => {
+  const { onDiscard } = setup();
+  fireEvent.click(
+    screen.getByRole("button", { name: "더 보기: First article" }),
+  );
+
+  const discard = screen.getByRole("button", { name: "버리기" });
+  assert.ok(discard.closest(".overflow-hidden") === null);
+  fireEvent.click(discard);
+  assert.equal(onDiscard.mock.calls.length, 1);
+});
+
 test("vertical movement and both browser edge gestures cannot discard", () => {
   const { down, move, up, onDiscard, row } = setup();
   down(120);

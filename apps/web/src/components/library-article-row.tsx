@@ -75,73 +75,75 @@ export function LibraryArticleRow({
       onPointerMove={move}
       onPointerUp={(event) => end(event)}
       onPointerCancel={(event) => end(event, true)}
-      className="relative touch-pan-y overflow-hidden"
+      className="relative touch-pan-y"
     >
-      <button
-        type="button"
-        tabIndex={offset ? 0 : -1}
-        aria-label={`버리기: ${article.title}`}
-        onClick={() => {
-          setOffset(0);
-          onDiscard(article);
-        }}
-        className="absolute inset-y-0 left-0 flex w-16 items-center justify-center bg-swipe-discard text-on-decision"
-      >
-        <TrashIcon className="size-5" aria-hidden="true" />
-      </button>
-      <div
-        style={{ transform: `translateX(${offset}px)` }}
-        className="relative flex items-center gap-4 bg-canvas pl-6 transition-transform duration-150 [li+li_&]:border-t [li+li_&]:border-divider"
-      >
-        <SourceMark name={article.source.title} />
-        <a
-          href={article.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          draggable={false}
-          onClick={(event) => {
-            if (!suppressClick.current) return;
-            event.preventDefault();
-            event.stopPropagation();
+      <div className="relative overflow-hidden">
+        <button
+          type="button"
+          tabIndex={offset ? 0 : -1}
+          aria-label={`버리기: ${article.title}`}
+          onClick={() => {
+            setOffset(0);
+            onDiscard(article);
           }}
-          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pr-1 text-ink-muted"
+          className="absolute inset-y-0 left-0 flex w-16 items-center justify-center bg-swipe-discard text-on-decision"
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-u-body font-medium wrap-anywhere text-ink">
-              {article.title}
-            </span>
-            <span className="text-u-small text-ink-secondary">
-              {article.source.title}
-            </span>
-          </span>
-        </a>
-        <div className="relative pr-4">
-          <button
-            type="button"
-            aria-label={`더 보기: ${article.title}`}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-            className="flex size-10 items-center justify-center rounded-full hover:bg-ink/5"
+          <TrashIcon className="size-5" aria-hidden="true" />
+        </button>
+        <div
+          style={{ transform: `translateX(${offset}px)` }}
+          className="relative flex items-center gap-4 bg-canvas pl-6 transition-transform duration-150 [li+li_&]:border-t [li+li_&]:border-divider"
+        >
+          <SourceMark name={article.source.title} />
+          <a
+            href={article.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            draggable={false}
+            onClick={(event) => {
+              if (!suppressClick.current) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pr-1 text-ink-muted"
           >
-            <EllipsisHorizontalIcon className="size-5" aria-hidden="true" />
-          </button>
-          {menuOpen && (
-            <div className="absolute top-full right-0 z-20 min-w-32 rounded-lg border border-hairline bg-surface p-1 shadow-lg">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onDiscard(article);
-                }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-u-small hover:bg-ink/5"
-              >
-                <TrashIcon className="size-4" aria-hidden="true" />
-                버리기
-              </button>
-            </div>
-          )}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-u-body font-medium wrap-anywhere text-ink">
+                {article.title}
+              </span>
+              <span className="text-u-small text-ink-secondary">
+                {article.source.title}
+              </span>
+            </span>
+          </a>
+          <div className="relative pr-4">
+            <button
+              type="button"
+              aria-label={`더 보기: ${article.title}`}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+              className="flex size-10 items-center justify-center rounded-full hover:bg-ink/5"
+            >
+              <EllipsisHorizontalIcon className="size-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
+      {menuOpen && (
+        <div className="absolute top-full right-0 z-20 min-w-32 rounded-lg border border-hairline bg-surface p-1 shadow-lg">
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              onDiscard(article);
+            }}
+            className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-u-small hover:bg-ink/5"
+          >
+            <TrashIcon className="size-4" aria-hidden="true" />
+            버리기
+          </button>
+        </div>
+      )}
     </li>
   );
 }
