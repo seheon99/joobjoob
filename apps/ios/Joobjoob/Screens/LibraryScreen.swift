@@ -71,10 +71,10 @@ struct LibraryScreen: View {
                     HStack {
                         Text("버렸어요.")
                         Spacer()
-                        Button("실행 취소") {
+                        Button("되돌리기") {
                             if user.library.undo() { undoMessage = false }
                         }
-                        .accessibilityLabel("버린 글 실행 취소")
+                        .accessibilityLabel("되돌리기")
                     }
                     .padding(Spacing.gutter)
                     .background(Color.ink, in: Capsule())
