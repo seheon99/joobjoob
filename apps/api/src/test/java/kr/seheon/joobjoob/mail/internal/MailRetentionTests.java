@@ -65,9 +65,9 @@ class MailRetentionTests {
 		Mail mail = await().atMost(WAIT).until(() -> mailOf("retention-1@weekly.test"), Mail::present);
 		assertThat(eventsOf(mail.id())).isPositive();
 
-		String blob = jdbc.queryForObject("select blob_id from mails where id = ?::uuid", String.class,
-				mail.id().toString());
-		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+		String blob = jdbc.queryForObject("select blob_id from mails where id = ?", String.class,
+				mail.id());
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?", mail.id());
 		retention.purge();
 
 		assertThat(rowsOf(mail.id())).isZero();
@@ -84,7 +84,7 @@ class MailRetentionTests {
 		stalwart.deliver(user.address(), "news@weekly.test", "retention-2@weekly.test", null, "Recent");
 		Mail mail = await().atMost(WAIT).until(() -> mailOf("retention-2@weekly.test"), Mail::present);
 
-		jdbc.update("update mails set received_at = now() - interval '364 days' where id = ?::uuid", mail.id());
+		jdbc.update("update mails set received_at = now() - interval '364 days' where id = ?", mail.id());
 		retention.purge();
 
 		assertThat(rowsOf(mail.id())).isEqualTo(1);
@@ -100,7 +100,7 @@ class MailRetentionTests {
 		mails.markFailed(mail.id(), "weekly-news");
 		assertThat(inMailbox(mail.account(), mail.email())).isEqualTo("Failed");
 
-		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?", mail.id());
 		retention.purge();
 
 		assertThat(rowsOf(mail.id())).isZero();
@@ -115,7 +115,7 @@ class MailRetentionTests {
 		Mail mail = await().atMost(WAIT).until(() -> mailOf("retention-4@weekly.test"), Mail::present);
 		mailServer.destroy(mail.account(), mail.email());
 
-		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?", mail.id());
 		retention.purge();
 
 		assertThat(rowsOf(mail.id())).isZero();
@@ -130,7 +130,7 @@ class MailRetentionTests {
 		Mail mail = await().atMost(WAIT).until(() -> mailOf("retention-5@weekly.test"), Mail::present);
 		jdbc.update("update personal_addresses set stalwart_account_id = 'no-such-account' where handle = ?",
 				user.handle());
-		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?", mail.id());
 
 		retention.purge();
 
@@ -151,7 +151,7 @@ class MailRetentionTests {
 		stalwart.deliver(user.address(), "news@weekly.test", "retention-6@weekly.test", null, "Reprocessed");
 		Mail mail = await().atMost(WAIT).until(() -> mailOf("retention-6@weekly.test"), Mail::present);
 
-		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?", mail.id());
 		retention.purge();
 
 		Map<String, List<String>> response = client().post()
@@ -175,16 +175,16 @@ class MailRetentionTests {
 		await().atMost(WAIT).until(() -> eventsOf(mail.id()) > 0);
 		String event = jdbc.queryForObject("select id::text from event_publication where serialized_event like ? limit 1",
 				String.class, "%" + mail.id() + "%");
-		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?::uuid", mail.id());
+		jdbc.update("update mails set received_at = now() - interval '366 days' where id = ?", mail.id());
 
 		var executor = Executors.newSingleThreadExecutor();
 		try {
 			Future<?> purge = transactions.execute(status -> {
-				jdbc.update("update mails set in_mail_list = in_mail_list where id = ?::uuid", mail.id());
+				jdbc.update("update mails set in_mail_list = in_mail_list where id = ?", mail.id());
 				Future<?> started = executor.submit(retention::purge);
 				await().atMost(WAIT).until(() -> jdbc.queryForObject("select count(*) from pg_stat_activity"
 						+ " where wait_event_type = 'Lock' and query ilike '%delete from%'", Integer.class) > 0);
-				jdbc.update("update event_publication set status = status where id = ?::uuid", UUID.fromString(event));
+				jdbc.update("update event_publication set status = status where id = ?", UUID.fromString(event));
 				return started;
 			});
 			purge.get(WAIT.toSeconds(), TimeUnit.SECONDS);
@@ -220,7 +220,7 @@ class MailRetentionTests {
 	}
 
 	private int rowsOf(UUID mail) {
-		return jdbc.queryForObject("select count(*) from mails where id = ?::uuid", Integer.class, mail.toString());
+		return jdbc.queryForObject("select count(*) from mails where id = ?", Integer.class, mail);
 	}
 
 	private int eventsOf(UUID mail) {
@@ -278,7 +278,7 @@ class MailRetentionTests {
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
 			.get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		jdbc.update("update users set linked_at = now() where id = ?", id);
 		String front = "r" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).replaceAll("[^a-z0-9]", "0");
 		Map<String, Object> issued = client().post()
 			.uri("/v1/address")

@@ -22,7 +22,7 @@ public class Users {
 	}
 
 	/** True for an Account User (signed in with Google, Apple or a sign-in link), false for a Guest User. */
-	public boolean isAccountUser(UUID user) {
+	public boolean isAccountUser(Long user) {
 		return sql.select(field(USERS.LINKED_AT.isNotNull()))
 			.from(USERS)
 			.where(USERS.ID.eq(user))
@@ -31,14 +31,14 @@ public class Users {
 	}
 
 	/** Refuses a Guest User with 403 and {@code message}, for what only an Account User may do. */
-	public void requireAccountUser(UUID user, String message) {
+	public void requireAccountUser(Long user, String message) {
 		if (!isAccountUser(user)) {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, message);
 		}
 	}
 
 	/** The name from the user's Google or Apple profile, if a provider gave one. */
-	public Optional<String> profileName(UUID user) {
+	public Optional<String> profileName(Long user) {
 		return sql.select(USER_IDENTITIES.NAME)
 			.from(USER_IDENTITIES)
 			.where(USER_IDENTITIES.USER_ID.eq(user).and(USER_IDENTITIES.NAME.isNotNull()))

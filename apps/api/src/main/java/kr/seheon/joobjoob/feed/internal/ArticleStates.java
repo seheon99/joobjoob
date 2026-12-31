@@ -46,7 +46,7 @@ class ArticleStates {
 	 * unchanged changes nothing. Empty when the article isn't among the user's articles.
 	 */
 	@Transactional
-	Optional<Stored> write(UUID user, UUID article, State target, Instant arrivedAt) {
+	Optional<Stored> write(Long user, UUID article, State target, Instant arrivedAt) {
 		var articleForUser = USER_ARTICLE_STATES.USER_ID.eq(user).and(USER_ARTICLE_STATES.ARTICLE_ID.eq(article));
 		Optional<Stored> current = db.select(USER_ARTICLE_STATES.STATE, USER_ARTICLE_STATES.CHANGED_AT)
 			.from(USER_ARTICLE_STATES)

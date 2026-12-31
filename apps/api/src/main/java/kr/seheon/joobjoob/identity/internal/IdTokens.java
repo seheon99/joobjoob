@@ -21,7 +21,7 @@ class IdTokens {
 	}
 
 	/** The verified token, spending its nonce: 400 without one, 404 for an unknown provider, 401 if it doesn't hold. */
-	Jwt require(UUID user, String provider, String value) {
+	Jwt require(Long user, String provider, String value) {
 		if (value == null) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "idToken is required");
 		}

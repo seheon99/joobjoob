@@ -5,7 +5,7 @@ import type { ApiStorage } from "./types";
 export async function getAddressSuggestion(
   handle: string,
   storage: ApiStorage,
-): Promise<{ displayName: string }> {
+): Promise<{ displayName: string; address: string }> {
   const response = await apiFetch(
     `/v1/address/suggestion?handle=${encodeURIComponent(handle)}`,
     storage,

@@ -12,6 +12,6 @@ import java.util.UUID;
  * @param from the sender address, or an empty string when the mail had none
  * @param jmapAccountId the Stalwart account, for moving the mail or downloading it by {@code blobId}
  */
-public record MailReceived(UUID mail, UUID user, String messageId, String from, String listId, String subject,
+public record MailReceived(UUID mail, Long user, String messageId, String from, String listId, String subject,
 		Instant receivedAt, String jmapAccountId, String jmapEmailId, String blobId) {
 }

@@ -36,7 +36,7 @@ class LetterController {
 	 */
 	@ErrorResponses({ HttpStatus.NOT_FOUND })
 	@GetMapping("/v1/articles/{id}/letter")
-	Letter read(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
+	Letter read(@AuthenticationPrincipal Long user, @PathVariable UUID id) {
 		return db.select(ARTICLE_OCCURRENCES.MAIL_ID)
 			.from(USER_ARTICLE_STATES)
 			.join(ARTICLE_OCCURRENCES).on(ARTICLE_OCCURRENCES.ARTICLE_ID.eq(USER_ARTICLE_STATES.ARTICLE_ID))

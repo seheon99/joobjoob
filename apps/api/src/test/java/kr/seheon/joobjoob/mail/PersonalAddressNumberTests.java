@@ -30,25 +30,37 @@ class PersonalAddressNumberTests {
 	StalwartAdmin stalwart;
 
 	@Test
-	void issuanceAddsAGlobalNumberToTheChosenHandleAndProvisionsThatLocalPart() {
+	void theNumericUserIdAndSameHandleProduceDistinctExactAddresses() {
 		String first = accountUser();
 		String second = accountUser();
+		long firstId = id(first);
+		long secondId = id(second);
 
 		var firstAddress = issue(first, "alice");
 		var secondAddress = issue(second, "alice");
 
-		Number firstNumber = (Number) firstAddress.get("addressNumber");
-		Number secondNumber = (Number) secondAddress.get("addressNumber");
-		assertThat(firstAddress.get("handle")).isEqualTo("alice");
-		assertThat(firstNumber.longValue()).isPositive();
-		assertThat(firstAddress.get("address")).isEqualTo(firstNumber + "-alice@mail.example.test");
-		assertThat(secondAddress.get("handle")).isEqualTo("alice");
-		assertThat(secondNumber.longValue()).isGreaterThan(firstNumber.longValue());
-		assertThat(secondAddress.get("address")).isEqualTo(secondNumber + "-alice@mail.example.test");
-		assertThat(stalwart.account(firstNumber + "-alice").path("emailAddress").asString())
+		assertThat(firstAddress).containsEntry("handle", "alice")
+			.containsEntry("address", firstId + "+alice@mail.example.test")
+			.doesNotContainKey("addressNumber");
+		assertThat(secondAddress).containsEntry("handle", "alice")
+			.containsEntry("address", secondId + "+alice@mail.example.test")
+			.doesNotContainKey("addressNumber");
+		assertThat(secondId).isGreaterThan(firstId);
+		assertThat(stalwart.account(firstId + "+alice").path("emailAddress").asString())
 			.isEqualTo(firstAddress.get("address"));
-		assertThat(stalwart.account(secondNumber + "-alice").path("emailAddress").asString())
+		assertThat(stalwart.account(secondId + "+alice").path("emailAddress").asString())
 			.isEqualTo(secondAddress.get("address"));
+	}
+
+	@Test
+	void currentUserResponseKeepsIdsAboveJavaScriptSafeIntegerRangeAsIntegerValues() {
+		jdbc.queryForObject("select setval('user_id_seq', 9007199254740992)", Long.class);
+		String token = client().post().uri("/v1/guest-tokens").retrieve()
+			.body(new ParameterizedTypeReference<Map<String, String>>() {}).get("token");
+
+		long id = id(token);
+
+		assertThat(id).isEqualTo(9007199254740993L);
 	}
 
 	private String accountUser() {
@@ -56,10 +68,15 @@ class PersonalAddressNumberTests {
 			.body(new ParameterizedTypeReference<Map<String, String>>() {}).get("token");
 		Object id = client().get().uri("/v1/me").header("Authorization", "Bearer " + token).retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {}).get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
-		jdbc.update("insert into user_identities (user_id, provider, subject) values (?::uuid, 'google', ?)", id,
+		jdbc.update("update users set linked_at = now() where id = ?", id);
+		jdbc.update("insert into user_identities (user_id, provider, subject) values (?, 'google', ?)", id,
 				"g-" + id);
 		return token;
+	}
+
+	private long id(String token) {
+		return ((Number) client().get().uri("/v1/me").header("Authorization", "Bearer " + token).retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {}).get("id")).longValue();
 	}
 
 	private Map<String, Object> issue(String token, String handle) {

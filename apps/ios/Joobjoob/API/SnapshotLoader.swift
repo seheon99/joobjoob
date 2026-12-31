@@ -166,7 +166,7 @@ final class SnapshotLoader {
 
     func account() async throws -> ApplySnapshot {
         let me = try await client.sessionMe().ok.body.json
-        let id = try uuid(me.id)
+        let id = UserIdentifier.localID(me.id)
         let address = me.linked ? try await personalAddress() : nil
         let identities = me.linked ? try await client.identityList().ok.body.json.identities : []
         let storeMethods = try storingSignInMethods(identities)

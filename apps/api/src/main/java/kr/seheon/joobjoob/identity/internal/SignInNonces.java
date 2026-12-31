@@ -31,7 +31,7 @@ class SignInNonces {
 		this.sql = sql;
 	}
 
-	String issue(UUID user) {
+	String issue(Long user) {
 		byte[] bytes = new byte[32];
 		RANDOM.nextBytes(bytes);
 		String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -61,7 +61,7 @@ class SignInNonces {
 	 * the nonce itself on the web, or its SHA-256 in hex from Sign in with Apple on iOS, which hashes the nonce it's
 	 * given. Runs outside the sign-in transaction so a refused sign-in still spends the nonce.
 	 */
-	boolean consume(UUID user, String claim) {
+	boolean consume(Long user, String claim) {
 		if (claim == null) {
 			return false;
 		}

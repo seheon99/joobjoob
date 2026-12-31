@@ -13,7 +13,6 @@ import kr.seheon.joobjoob.db.tables.EventPublication;
 import kr.seheon.joobjoob.db.tables.Mails;
 import kr.seheon.joobjoob.db.tables.NewsletterRequests;
 import kr.seheon.joobjoob.db.tables.NewsletterSubscriptions;
-import kr.seheon.joobjoob.db.tables.PersonalAddresses;
 import kr.seheon.joobjoob.db.tables.RssFeeds;
 import kr.seheon.joobjoob.db.tables.RssSnapshots;
 import kr.seheon.joobjoob.db.tables.RssSubscriptions;
@@ -57,7 +56,6 @@ public class Indexes {
     public static final Index MAILS_STATUS_RECEIVED_IDX = Internal.createIndex(DSL.name("mails_status_received_idx"), Mails.MAILS, new OrderField[] { Mails.MAILS.PROCESSING_STATUS, Mails.MAILS.RECEIVED_AT }, false);
     public static final Index NEWSLETTER_REQUESTS_USER_ID_IDX = Internal.createIndex(DSL.name("newsletter_requests_user_id_idx"), NewsletterRequests.NEWSLETTER_REQUESTS, new OrderField[] { NewsletterRequests.NEWSLETTER_REQUESTS.USER_ID }, false);
     public static final Index NEWSLETTER_SUBSCRIPTIONS_NEWSLETTER_ID_IDX = Internal.createIndex(DSL.name("newsletter_subscriptions_newsletter_id_idx"), NewsletterSubscriptions.NEWSLETTER_SUBSCRIPTIONS, new OrderField[] { NewsletterSubscriptions.NEWSLETTER_SUBSCRIPTIONS.NEWSLETTER_ID }, false);
-    public static final Index PERSONAL_ADDRESSES_ADDRESS_NUMBER_KEY = Internal.createIndex(DSL.name("personal_addresses_address_number_key"), PersonalAddresses.PERSONAL_ADDRESSES, new OrderField[] { PersonalAddresses.PERSONAL_ADDRESSES.ADDRESS_NUMBER }, true);
     public static final Index RSS_FEEDS_FEED_URL_IDX = Internal.createIndex(DSL.name("rss_feeds_feed_url_idx"), RssFeeds.RSS_FEEDS, new OrderField[] { RssFeeds.RSS_FEEDS.FEED_URL }, false);
     public static final Index RSS_FEEDS_OFFICIAL_FEED_URL_UQ = Internal.createIndex(DSL.name("rss_feeds_official_feed_url_uq"), RssFeeds.RSS_FEEDS, new OrderField[] { RssFeeds.RSS_FEEDS.FEED_URL }, true);
     public static final Index RSS_SNAPSHOTS_FEED_CAPTURED_IDX = Internal.createIndex(DSL.name("rss_snapshots_feed_captured_idx"), RssSnapshots.RSS_SNAPSHOTS, new OrderField[] { RssSnapshots.RSS_SNAPSHOTS.FEED_ID, RssSnapshots.RSS_SNAPSHOTS.CAPTURED_AT }, false);

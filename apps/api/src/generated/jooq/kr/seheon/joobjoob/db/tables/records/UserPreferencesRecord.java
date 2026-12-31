@@ -5,7 +5,6 @@ package kr.seheon.joobjoob.db.tables.records;
 
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -33,15 +32,15 @@ public class UserPreferencesRecord extends UpdatableRecordImpl<UserPreferencesRe
     /**
      * Setter for <code>user_preferences.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(0, value);
     }
 
     /**
      * Getter for <code>user_preferences.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(0);
+    public Long getUserId() {
+        return (Long) get(0);
     }
 
     /**
@@ -91,7 +90,7 @@ public class UserPreferencesRecord extends UpdatableRecordImpl<UserPreferencesRe
     // -------------------------------------------------------------------------
 
     @Override
-    public Record1<UUID> key() {
+    public Record1<Long> key() {
         return (Record1) super.key();
     }
 
@@ -109,7 +108,7 @@ public class UserPreferencesRecord extends UpdatableRecordImpl<UserPreferencesRe
     /**
      * Create a detached, initialised UserPreferencesRecord
      */
-    public UserPreferencesRecord(UUID userId, String feedOrder, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+    public UserPreferencesRecord(Long userId, String feedOrder, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
         super(UserPreferences.USER_PREFERENCES);
 
         setUserId(userId);

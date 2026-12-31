@@ -900,11 +900,6 @@ components:
       properties:
         address:
           type: string
-        addressNumber:
-          type:
-          - integer
-          - "null"
-          format: int64
         displayName:
           type: string
         handle:
@@ -1123,8 +1118,8 @@ components:
       type: object
       properties:
         id:
-          type: string
-          format: uuid
+          type: integer
+          format: int64
         linked:
           type: boolean
         name:
@@ -1459,9 +1454,12 @@ components:
     Suggestion:
       type: object
       properties:
+        address:
+          type: string
         displayName:
           type: string
       required:
+      - address
       - displayName
     Token:
       type: object

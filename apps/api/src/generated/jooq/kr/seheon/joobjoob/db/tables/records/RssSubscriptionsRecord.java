@@ -33,15 +33,15 @@ public class RssSubscriptionsRecord extends UpdatableRecordImpl<RssSubscriptions
     /**
      * Setter for <code>rss_subscriptions.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(0, value);
     }
 
     /**
      * Getter for <code>rss_subscriptions.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(0);
+    public Long getUserId() {
+        return (Long) get(0);
     }
 
     /**
@@ -91,7 +91,7 @@ public class RssSubscriptionsRecord extends UpdatableRecordImpl<RssSubscriptions
     // -------------------------------------------------------------------------
 
     @Override
-    public Record2<UUID, UUID> key() {
+    public Record2<Long, UUID> key() {
         return (Record2) super.key();
     }
 
@@ -109,7 +109,7 @@ public class RssSubscriptionsRecord extends UpdatableRecordImpl<RssSubscriptions
     /**
      * Create a detached, initialised RssSubscriptionsRecord
      */
-    public RssSubscriptionsRecord(UUID userId, UUID feedId, OffsetDateTime subscribedAt, OffsetDateTime unsubscribedAt) {
+    public RssSubscriptionsRecord(Long userId, UUID feedId, OffsetDateTime subscribedAt, OffsetDateTime unsubscribedAt) {
         super(RssSubscriptions.RSS_SUBSCRIPTIONS);
 
         setUserId(userId);

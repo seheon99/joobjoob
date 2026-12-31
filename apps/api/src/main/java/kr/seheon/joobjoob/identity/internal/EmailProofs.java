@@ -19,7 +19,7 @@ class EmailProofs {
 	}
 
 	/** The mail behind a link {@code user} may use, or 410. */
-	SignInEmails.Proof link(String linkToken, UUID user) {
+	SignInEmails.Proof link(String linkToken, Long user) {
 		if (linkToken == null) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "linkToken is required");
 		}
@@ -27,7 +27,7 @@ class EmailProofs {
 	}
 
 	/** The mail behind a link or code, if it was sent for {@code purpose}. A code that doesn't fit is 400. */
-	SignInEmails.Proof require(EmailProofRequest request, SignInPurpose purpose, UUID user) {
+	SignInEmails.Proof require(EmailProofRequest request, SignInPurpose purpose, Long user) {
 		if (request.linkToken() != null) {
 			SignInEmails.Proof proof = link(request.linkToken(), user);
 			if (proof.purpose() != purpose) {

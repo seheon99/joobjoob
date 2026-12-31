@@ -47,15 +47,15 @@ public class ArticlesRecord extends UpdatableRecordImpl<ArticlesRecord> {
     /**
      * Setter for <code>articles.owner_id</code>.
      */
-    public void setOwnerId(UUID value) {
+    public void setOwnerId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>articles.owner_id</code>.
      */
-    public UUID getOwnerId() {
-        return (UUID) get(1);
+    public Long getOwnerId() {
+        return (Long) get(1);
     }
 
     /**
@@ -221,7 +221,7 @@ public class ArticlesRecord extends UpdatableRecordImpl<ArticlesRecord> {
     /**
      * Create a detached, initialised ArticlesRecord
      */
-    public ArticlesRecord(UUID id, UUID ownerId, String title, String summary, String url, byte[] urlHash, String imageUrl, Boolean ad, String parserVersion, String sourceTitle, OffsetDateTime publishedAt, OffsetDateTime collectedAt) {
+    public ArticlesRecord(UUID id, Long ownerId, String title, String summary, String url, byte[] urlHash, String imageUrl, Boolean ad, String parserVersion, String sourceTitle, OffsetDateTime publishedAt, OffsetDateTime collectedAt) {
         super(Articles.ARTICLES);
 
         setId(id);

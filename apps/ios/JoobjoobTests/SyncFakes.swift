@@ -69,7 +69,7 @@ let emptyUser: [String: [Reply]] = [
     "GET /v1/newsletters": [.ok(#"{"newsletters":[]}"#)],
     "GET /v1/rss-catalog": [.ok(#"{"feeds":[]}"#)],
     "GET /v1/identities": [.ok(#"{"identities":[]}"#)],
-    "GET /v1/me": [.ok(#"{"id":"0193a5b0-0000-7000-8000-0000000000aa","linked":false}"#)],
+    "GET /v1/me": [.ok(#"{"id":1,"linked":false}"#)],
 ]
 
 @MainActor

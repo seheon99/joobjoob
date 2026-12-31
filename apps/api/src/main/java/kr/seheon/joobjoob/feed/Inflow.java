@@ -20,7 +20,7 @@ public class Inflow {
 	}
 
 	/** Articles that became available to the user in {@code [from, to)}. */
-	public long count(UUID user, Instant from, Instant to) {
+	public long count(Long user, Instant from, Instant to) {
 		return db.select(countLarge())
 			.from(USER_ARTICLE_STATES)
 			.where(USER_ARTICLE_STATES.USER_ID.eq(user))

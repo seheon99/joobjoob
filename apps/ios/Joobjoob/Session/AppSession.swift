@@ -348,21 +348,23 @@ final class AppSession {
         phase = .starting
         do {
             var credential = try await keptOrGuestCredential()
-            let userID: UUID
-            if let known = credential.userID {
-                userID = known
-            } else {
-                let answer: Components.Schemas.Me
-                do {
-                    answer = try await client(token: credential.token).sessionMe().ok.body.json
-                } catch where (cause(of: error) as? HTTPFailure)?.status == 401 {
-                    return await end()
-                }
-                guard let asked = UUID(uuidString: answer.id) else { throw URLError(.badServerResponse) }
-                userID = asked
-                credential.userID = asked
+            let answer: Components.Schemas.Me
+            do {
+                answer = try await client(token: credential.token).sessionMe().ok.body.json
+            } catch where (cause(of: error) as? HTTPFailure)?.status == 401 {
+                // The UUID-era session ended at the #217 reset. Clear its local snapshot and
+                // continue with a fresh Guest User so an installed app can recover in place.
+                try credentials.clear()
+                try stores.deleteAll()
+                let token = try await pendingGuestToken()
+                credential = Credential(token: token)
                 try credentials.save(credential)
+                answer = try await client(token: token).sessionMe().ok.body.json
             }
+            let userID = credential.userID ?? UserIdentifier.localID(answer.id)
+            credential.userID = userID
+            credential.serverUserID = answer.id
+            try credentials.save(credential)
             try stores.deleteAll(except: userID)
             let store = try stores.container(for: userID)
             let sync = SyncCoordinator(

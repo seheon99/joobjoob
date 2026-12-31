@@ -135,7 +135,7 @@ class AccountSignInTests {
 	@Test
 	void expiredSessionsAreRejected() {
 		String account = googleAccount("g-expired");
-		jdbc.update("update sessions set expires_at = now() - interval '1 second' where user_id = ?::uuid",
+		jdbc.update("update sessions set expires_at = now() - interval '1 second' where user_id = ?",
 				me(account).get("id"));
 
 		assertThat(meStatus(account)).isEqualTo(401);

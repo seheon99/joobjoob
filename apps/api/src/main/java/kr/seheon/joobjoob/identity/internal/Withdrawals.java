@@ -3,7 +3,6 @@ package kr.seheon.joobjoob.identity.internal;
 import static kr.seheon.joobjoob.db.Tables.EVENT_PUBLICATION;
 import static kr.seheon.joobjoob.db.Tables.USERS;
 
-import java.util.UUID;
 import kr.seheon.joobjoob.identity.UserWithdrawing;
 import org.jooq.DSLContext;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,7 +31,7 @@ class Withdrawals {
 
 	/** Records the withdrawal in the ledger, then deletes the user. */
 	@Transactional
-	void withdraw(UUID user) {
+	void withdraw(Long user) {
 		if (lock(user)) {
 			// Written before the commit: if the deletion then fails, the next start's replay finishes it.
 			ledger.record(user);
@@ -42,14 +41,14 @@ class Withdrawals {
 
 	/** Deletes a user the ledger already holds, as a replay after a backup restore does. */
 	@Transactional
-	void erase(UUID user) {
+	void erase(Long user) {
 		if (lock(user)) {
 			delete(user);
 		}
 	}
 
 	// Locks the user, so a concurrent request can't add rows the cascade would miss.
-	private boolean lock(UUID user) {
+	private boolean lock(Long user) {
 		return sql.select(USERS.ID)
 			.from(USERS)
 			.where(USERS.ID.eq(user))
@@ -58,12 +57,12 @@ class Withdrawals {
 			.isPresent();
 	}
 
-	private void delete(UUID user) {
+	private void delete(Long user) {
 		events.publishEvent(new UserWithdrawing(user));
 		// Completed publications are kept. MailReceived, the only persisted event, carries the user id and mail
 		// metadata; a new persisted event must carry the user id too, or be purged here some other way.
 		sql.deleteFrom(EVENT_PUBLICATION)
-			.where(EVENT_PUBLICATION.SERIALIZED_EVENT.like("%" + user + "%"))
+			.where(org.jooq.impl.DSL.condition("serialized_event::jsonb @> jsonb_build_object('user', {0})", user))
 			.execute();
 		sql.deleteFrom(USERS).where(USERS.ID.eq(user)).execute();
 	}

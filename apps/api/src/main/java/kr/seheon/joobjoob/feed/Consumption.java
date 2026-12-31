@@ -35,7 +35,7 @@ public class Consumption {
 	}
 
 	/** {@code user}'s consumption from state changes that arrived in {@code [from, to)}. */
-	public long count(UUID user, Instant from, Instant to) {
+	public long count(Long user, Instant from, Instant to) {
 		return db.select(coalesce(sum(ARTICLE_STATE_CHANGES.CONSUMPTION), 0).cast(Long.class))
 			.from(ARTICLE_STATE_CHANGES)
 			.where(ARTICLE_STATE_CHANGES.USER_ID.eq(user))

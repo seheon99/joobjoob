@@ -6,6 +6,8 @@ export type ArticleState = "RECEIVED" | "PICKED" | "DISCARDED";
 
 /** The caller: an Account User names the provider they signed in with and its profile name (Apple gives none). */
 export type Me = {
+  /** Decimal form preserves the full 64-bit API value through JavaScript storage. */
+  id: string;
   linked: boolean;
   provider: "google" | "apple" | "email" | null;
   name: string | null;
@@ -30,7 +32,6 @@ export type SignInLink = { email: string; purpose: "SIGN_IN" | "LINK" };
 export type PersonalAddress = {
   handle: string;
   address: string;
-  addressNumber: number | null;
   displayName: string | null;
 };
 

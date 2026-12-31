@@ -105,8 +105,8 @@ struct AddressActionTests {
         let harness = try Harness()
         await harness.launch()
         harness.server["POST /v1/address"] = Reply(
-            status: 201, json: #"{"handle":"me","address":"17-me@a.test","addressNumber":17,"displayName":"나"}"#)
-        harness.server["PATCH /v1/address"] = .ok(#"{"handle":"me","address":"17-me@a.test","addressNumber":17}"#)
+            status: 201, json: #"{"handle":"me","address":"17+me@a.test","displayName":"나"}"#)
+        harness.server["PATCH /v1/address"] = .ok(#"{"handle":"me","address":"17+me@a.test"}"#)
 
         try await harness.coordinator.issueAddress(handle: "me", displayName: "나")
         #expect(try harness.all(PersonalAddress.self).map(\.address) == ["17-me@a.test"])

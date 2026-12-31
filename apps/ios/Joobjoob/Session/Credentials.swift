@@ -5,6 +5,8 @@ import Security
 struct Credential: Codable, Equatable {
     var token: String
     var userID: UUID?
+    /// Exact API User ID. Kept as Int64 rather than a floating point value.
+    var serverUserID: Int64? = nil
 }
 
 @MainActor

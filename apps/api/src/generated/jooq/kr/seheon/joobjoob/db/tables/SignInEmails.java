@@ -89,7 +89,7 @@ public class SignInEmails extends TableImpl<SignInEmailsRecord> {
     /**
      * The column <code>sign_in_emails.requester_id</code>.
      */
-    public final TableField<SignInEmailsRecord, UUID> REQUESTER_ID = createField(DSL.name("requester_id"), SQLDataType.UUID, this, "");
+    public final TableField<SignInEmailsRecord, Long> REQUESTER_ID = createField(DSL.name("requester_id"), SQLDataType.BIGINT, this, "");
 
     /**
      * The column <code>sign_in_emails.token_hash</code>.

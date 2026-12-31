@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -203,7 +204,7 @@ class SubscribeTests {
 		jdbc.update("""
 				update newsletter_subscriptions set last_letter_at = now() - interval '15 days',
 				    confirming_at = now() - interval '15 days', active_at = now() - interval '15 days'
-				where user_id = ?::uuid""", id(user));
+				where user_id = ?""", id(user));
 		staleCheck.run();
 		staleCheck.run();
 
@@ -222,13 +223,13 @@ class SubscribeTests {
 		jdbc.update("""
 				update newsletter_subscriptions set last_letter_at = now() - interval '15 days',
 				    confirming_at = now() - interval '15 days', active_at = now() - interval '15 days'
-				where user_id = ?::uuid""", id(user));
+				where user_id = ?""", id(user));
 
 		deliver(user, "stub-captcha", "Stub Captcha #2", "<p>No links, so the parser finds nothing.</p>");
 		// The status lands at commit, unlike the move to Failed in Stalwart, which happens inside the transaction.
 		await().atMost(WAIT).until(() -> jdbc.queryForList("""
 				select m.processing_status from mails m join personal_addresses p on p.id = m.personal_address_id
-				where p.user_id = ?::uuid and m.subject = 'Stub Captcha #2'""", String.class, id(user))
+				where p.user_id = ? and m.subject = 'Stub Captcha #2'""", String.class, id(user))
 			.contains("failed"));
 		staleCheck.run();
 
@@ -255,7 +256,7 @@ class SubscribeTests {
 		deliver(user, "stub-captcha", "Stub Captcha #1", "<a href=\"https://example.org/one\">One</a>",
 				"List-Unsubscribe: <https://newsletter.test/unsubscribe/1>\n");
 		await().atMost(WAIT).until(() -> feed(user).size() == 1);
-		jdbc.update("update user_article_states set state = 'discarded', decided_at = now() where user_id = ?::uuid",
+		jdbc.update("update user_article_states set state = 'discarded', decided_at = now() where user_id = ?",
 				id(user));
 
 		Map<String, Object> unsubscribed = unsubscribe(user, "stub-captcha");
@@ -280,7 +281,7 @@ class SubscribeTests {
 
 		String letter = jdbc.queryForObject("""
 				select m.id::text from mails m join personal_addresses p on p.id = m.personal_address_id
-				where p.user_id = ?::uuid and m.subject = 'Stub Captcha #1'""", String.class, id(user));
+				where p.user_id = ? and m.subject = 'Stub Captcha #1'""", String.class, id(user));
 		client().post()
 			.uri("/internal/reprocess")
 			.contentType(MediaType.APPLICATION_JSON)
@@ -329,7 +330,7 @@ class SubscribeTests {
 	}
 
 	private static List<String> requests(User user) {
-		String encoded = user.address().replace("@", "%40");
+		String encoded = URLEncoder.encode(user.address(), StandardCharsets.UTF_8);
 		return REQUESTS.stream()
 			.filter(r -> r.contains(encoded) || r.contains(user.address()))
 			.map(r -> URLDecoder.decode(r, StandardCharsets.UTF_8))
@@ -375,7 +376,7 @@ class SubscribeTests {
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
 			.get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
+		jdbc.update("update users set linked_at = now() where id = ?", id);
 		String front = "s" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
 		Map<String, Object> request = new java.util.HashMap<>();
 		request.put("handle", front);
@@ -421,13 +422,13 @@ class SubscribeTests {
 		return list(user, "/v1/subscriptions", "subscriptions");
 	}
 
-	private String id(User user) {
-		return (String) client().get()
+	private Long id(User user) {
+		return ((Number) client().get()
 			.uri("/v1/me")
 			.header("Authorization", "Bearer " + user.token())
 			.retrieve()
 			.body(new ParameterizedTypeReference<Map<String, Object>>() {})
-			.get("id");
+			.get("id")).longValue();
 	}
 
 	private Map<String, Object> entry(User user, String newsletter) {

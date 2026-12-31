@@ -81,7 +81,7 @@ public class RssFeeds extends TableImpl<RssFeedsRecord> {
     /**
      * The column <code>rss_feeds.owner_id</code>.
      */
-    public final TableField<RssFeedsRecord, UUID> OWNER_ID = createField(DSL.name("owner_id"), SQLDataType.UUID, this, "");
+    public final TableField<RssFeedsRecord, Long> OWNER_ID = createField(DSL.name("owner_id"), SQLDataType.BIGINT, this, "");
 
     /**
      * The column <code>rss_feeds.title</code>.

@@ -29,7 +29,7 @@ class Requests {
 		this.db = db;
 	}
 
-	Request create(UUID user, String nameOrUrl) {
+	Request create(Long user, String nameOrUrl) {
 		return db.insertInto(NEWSLETTER_REQUESTS, NEWSLETTER_REQUESTS.USER_ID, NEWSLETTER_REQUESTS.NAME_OR_URL)
 			.values(user, nameOrUrl)
 			.returningResult(NEWSLETTER_REQUESTS.ID, NEWSLETTER_REQUESTS.NAME_OR_URL, NEWSLETTER_REQUESTS.STATUS,
@@ -38,7 +38,7 @@ class Requests {
 	}
 
 	/** The user's requests, oldest first. */
-	List<Request> of(UUID user) {
+	List<Request> of(Long user) {
 		return db.select(NEWSLETTER_REQUESTS.ID, NEWSLETTER_REQUESTS.NAME_OR_URL, NEWSLETTER_REQUESTS.STATUS,
 				NEWSLETTER_REQUESTS.NEWSLETTER_ID, NEWSLETTER_REQUESTS.REASON)
 			.from(NEWSLETTER_REQUESTS)

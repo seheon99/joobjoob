@@ -68,7 +68,7 @@ class SignInEmails {
 
 	/** Records a mail about to be sent to {@code email}, or refuses it with 429. */
 	@Transactional
-	Issued issue(String email, SignInPurpose purpose, UUID requester) {
+	Issued issue(String email, SignInPurpose purpose, Long requester) {
 		// Serializes requests for one address, so two at once can't both pass the limits.
 		sql.select(field("pg_advisory_xact_lock(hashtextextended({0}, 0))", Object.class, val(email)))
 			.fetch();
@@ -105,7 +105,7 @@ class SignInEmails {
 	}
 
 	/** The live mail a link belongs to, if {@code user} may use it. */
-	Optional<Proof> byLink(String linkToken, UUID user) {
+	Optional<Proof> byLink(String linkToken, Long user) {
 		return sql.select(SIGN_IN_EMAILS.ID, SIGN_IN_EMAILS.EMAIL, SIGN_IN_EMAILS.PURPOSE, SIGN_IN_EMAILS.REQUESTER_ID)
 			.from(SIGN_IN_EMAILS)
 			.where(SIGN_IN_EMAILS.TOKEN_HASH.eq(sha256(linkToken)).and(live()))
@@ -120,7 +120,7 @@ class SignInEmails {
 	 * The live mail {@code code} belongs to. Every call counts as a guess, right or wrong. Call it outside any
 	 * transaction, so a refusal doesn't roll the count back.
 	 */
-	Optional<Proof> byCode(String email, String code, SignInPurpose purpose, UUID user) {
+	Optional<Proof> byCode(String email, String code, SignInPurpose purpose, Long user) {
 		Condition mails = SIGN_IN_EMAILS.EMAIL.eq(email).and(SIGN_IN_EMAILS.PURPOSE.eq(purpose.stored()));
 		if (purpose == SignInPurpose.LINK) {
 			mails = mails.and(SIGN_IN_EMAILS.REQUESTER_ID.eq(user));

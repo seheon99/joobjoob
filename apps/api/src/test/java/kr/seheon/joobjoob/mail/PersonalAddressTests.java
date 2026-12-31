@@ -45,7 +45,7 @@ class PersonalAddressTests {
 	StalwartAdmin stalwart;
 
 	@Test
-	void accountUserIssuesANumberedAddressAndGetsAStalwartAccount() {
+	void accountUserIssuesTheirExactSuggestedAddressAndGetsAStalwartAccount() {
 		String user = accountUser(null);
 
 		var issued = issue(user, "alice", "Alice");
@@ -53,8 +53,8 @@ class PersonalAddressTests {
 		assertThat(issued.getStatusCode().value()).isEqualTo(201);
 		String localPart = (String) issued.getBody().get("address");
 		assertThat(issued.getBody()).containsEntry("handle", "alice");
-		assertThat(issued.getBody().get("addressNumber")).isInstanceOf(Number.class);
-		assertThat(localPart).matches("[1-9][0-9]*-alice@mail\\.example\\.test");
+		assertThat(issued.getBody()).doesNotContainKey("addressNumber");
+		assertThat(localPart).matches("[1-9][0-9]*\\+alice@mail\\.example\\.test");
 		localPart = localPart.substring(0, localPart.indexOf('@'));
 		assertThat(issued.getBody()).containsEntry("address", localPart + "@mail.example.test")
 			.containsEntry("displayName", "Alice");
@@ -65,18 +65,19 @@ class PersonalAddressTests {
 		assertThat(mailbox.at("/roles/@type").asString()).isEqualTo("Custom");
 		assertThat(mailbox.at("/permissions/enabledPermissions/emailReceive").asBoolean()).isTrue();
 		assertThat(address(user).getBody()).containsEntry("address", localPart + "@mail.example.test");
+		assertThat(suggestion(user, "alice")).containsEntry("address", localPart + "@mail.example.test");
 	}
 
 	@Test
-	void sameHandleCanBeIssuedToDifferentUsersWithDistinctNumbers() {
+	void sameHandleCanBeIssuedToDifferentUsersWithDistinctIds() {
 		String first = accountUser(null);
 		String second = accountUser(null);
 		String firstHandle = (String) issue(first, "carol", null).getBody().get("address");
 		String secondHandle = (String) issue(second, "carol", null).getBody().get("address");
 
-		assertThat(firstHandle).matches("[1-9][0-9]*-carol@mail\\.example\\.test");
-		assertThat(secondHandle).matches("[1-9][0-9]*-carol@mail\\.example\\.test").isNotEqualTo(firstHandle);
-		assertThat(jdbc.queryForObject("select count(*) from personal_addresses where address_number is not null", Integer.class))
+		assertThat(firstHandle).matches("[1-9][0-9]*\\+carol@mail\\.example\\.test");
+		assertThat(secondHandle).matches("[1-9][0-9]*\\+carol@mail\\.example\\.test").isNotEqualTo(firstHandle);
+		assertThat(jdbc.queryForObject("select count(*) from personal_addresses", Integer.class))
 			.isGreaterThanOrEqualTo(2);
 	}
 
@@ -85,8 +86,10 @@ class PersonalAddressTests {
 		String namedUser = accountUser("Erin Kim");
 		String unnamedUser = accountUser(null);
 
-		assertThat(suggestion(namedUser, "erin")).containsEntry("displayName", "Erin Kim");
-		assertThat(suggestion(unnamedUser, "erin")).containsEntry("displayName", "erin");
+		assertThat(suggestion(namedUser, "erin")).containsEntry("displayName", "Erin Kim")
+			.containsEntry("address", me(namedUser).get("id") + "+erin@mail.example.test");
+		assertThat(suggestion(unnamedUser, "erin")).containsEntry("displayName", "erin")
+			.containsEntry("address", me(unnamedUser).get("id") + "+erin@mail.example.test");
 	}
 
 	@Test
@@ -101,7 +104,7 @@ class PersonalAddressTests {
 		assertThat(second.getStatusCode().value()).isEqualTo(201);
 		assertThat(first.getBody()).isEqualTo(second.getBody());
 		String localPart = ((String) first.getBody().get("address")).split("@", 2)[0];
-		assertThat(jdbc.queryForObject("select count(*) from personal_addresses where user_id = ?::uuid", Integer.class,
+		assertThat(jdbc.queryForObject("select count(*) from personal_addresses where user_id = ?", Integer.class,
 				me(user).get("id"))).isEqualTo(1);
 		assertThat(stalwart.account(localPart).path("emailAddress").asString())
 			.isEqualTo(localPart + "@mail.example.test");
@@ -126,55 +129,31 @@ class PersonalAddressTests {
 	}
 
 	@Test
-	void existingLegacyAddressRowsRemainUnnumberedAndUnchanged() {
-		String user = accountUser(null);
-		UUID id = UUID.fromString((String) me(user).get("id"));
-		jdbc.update("insert into personal_addresses (user_id, handle, stalwart_account_id) values (?, ?, ?)", id,
-				"legacy-abcdef", "legacy-account-" + id);
-
-		assertThat(address(user).getBody()).containsEntry("handle", "legacy")
-			.containsEntry("address", "legacy-abcdef@mail.example.test");
-		assertThat(jdbc.queryForObject("select address_number from personal_addresses where user_id = ?", Long.class, id))
-			.isNull();
-	}
-
-	@Test
-	void migrationKeepsAnAddressIssuedBeforeNumberingWithoutBackfillingIt() {
-		String schema = "address_migration_" + UUID.randomUUID().toString().replace("-", "");
+	void resetMigrationDeletesUsersAndTheirDataButPreservesRecommendedCatalogAndSharedArticles() {
+		String schema = "user_id_migration_" + UUID.randomUUID().toString().replace("-", "");
 		jdbc.execute("create schema " + schema);
 		try {
 			Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").schemas(schema)
-				.defaultSchema(schema).target(MigrationVersion.fromVersion("6")).load().migrate();
-			UUID account = UUID.randomUUID();
-			UUID guest = UUID.randomUUID();
-			UUID withoutAddress = UUID.randomUUID();
-			jdbc.update("insert into " + schema + ".users (id, linked_at) values (?, now()), (?, null), (?, now())",
-					account, guest, withoutAddress);
-			jdbc.update("insert into " + schema + ".user_identities (user_id, provider, subject, name) "
-					+ "values (?, 'google', 'legacy-account-subject', 'Account User')", account);
-			jdbc.update("insert into " + schema + ".sessions (user_id, token_hash, platform, expires_at) "
-					+ "values (?, ?, 'web', now() + interval '1 day'), (?, ?, 'ios', now() + interval '1 day')",
-					account, new byte[32], guest, new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-							0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
-			jdbc.update("insert into " + schema + ".personal_addresses (user_id, handle, display_name, stalwart_account_id) "
-					+ "values (?, 'legacy-abcdef', 'Legacy name', 'legacy-account')", account);
-
+				.defaultSchema(schema).target(MigrationVersion.fromVersion("8")).load().migrate();
+			UUID user = UUID.randomUUID();
+			UUID sharedArticle = UUID.randomUUID();
+			jdbc.update("insert into " + schema + ".users (id) values (?)", user);
+			jdbc.update("insert into " + schema + ".rss_feeds (id, title, feed_url, recommended) values "
+					+ "('" + UUID.randomUUID() + "', 'Catalog feed', 'https://catalog.example/feed', true)");
+			jdbc.update("insert into " + schema + ".articles (id, title, url, url_hash) values (?, 'Shared', "
+					+ "'https://catalog.example/article', decode(repeat('00', 32), 'hex'))", sharedArticle);
+			jdbc.update("insert into " + schema + ".newsletter_requests (user_id, name_or_url) values (?, 'Mine')", user);
 			Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").schemas(schema)
 				.defaultSchema(schema).load().migrate();
 
-			assertThat(jdbc.queryForMap("select handle, display_name, stalwart_account_id, address_number, user_handle "
-					+ "from " + schema + ".personal_addresses where user_id = ?", account))
-				.containsEntry("handle", "legacy-abcdef")
-				.containsEntry("display_name", "Legacy name")
-				.containsEntry("stalwart_account_id", "legacy-account")
-				.containsEntry("address_number", null)
-				.containsEntry("user_handle", null);
-			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".users", Integer.class)).isEqualTo(3);
-			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".user_identities where user_id = ?",
-					Integer.class, account)).isEqualTo(1);
-			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".sessions", Integer.class)).isEqualTo(2);
-			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".personal_addresses where user_id = ?",
-					Integer.class, withoutAddress)).isZero();
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".users", Integer.class)).isZero();
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".newsletter_requests", Integer.class)).isZero();
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".rss_feeds where recommended", Integer.class))
+				.isEqualTo(1);
+			assertThat(jdbc.queryForObject("select count(*) from " + schema + ".articles where id = ?", Integer.class,
+					sharedArticle)).isEqualTo(1);
+			assertThat(jdbc.queryForObject("select data_type from information_schema.columns where table_schema = ? "
+					+ "and table_name = 'users' and column_name = 'id'", String.class, schema)).isEqualTo("bigint");
 		} finally {
 			jdbc.execute("drop schema " + schema + " cascade");
 		}
@@ -182,16 +161,12 @@ class PersonalAddressTests {
 
 	@Test
 	void aStalwartAccountAlreadyUsingTheNextFullLocalPartIsNotAdopted() {
-		long number = jdbc.queryForObject(
-				"select case when is_called then last_value + 1 else last_value end from personal_address_number_seq",
-				Long.class);
-		String localPart = number + "-dave";
+		String user = accountUser(null);
+		String localPart = me(user).get("id") + "+dave";
 		String domain = stalwart.jmap("[[\"x:Domain/query\",{\"filter\":{\"name\":\"mail.example.test\"}},\"0\"]]")
 			.at("/0/1/ids/0").asString();
 		stalwart.jmap("[[\"x:Account/set\",{\"create\":{\"u\":{\"@type\":\"User\",\"name\":\"%s\",\"domainId\":\"%s\"}}},\"0\"]]"
 			.formatted(localPart, domain));
-		String user = accountUser(null);
-
 		assertThat(issue(user, "dave", null).getStatusCode().value()).isEqualTo(409);
 		assertThat(address(user).getStatusCode().value()).isEqualTo(404);
 		assertThat(stalwart.account(localPart).path("emailAddress").asString()).isEqualTo(localPart + "@mail.example.test");
@@ -199,16 +174,14 @@ class PersonalAddressTests {
 
 	@Test
 	void anAmbiguousProvisioningReservationFailsClosedWithoutAdoptingOrCreatingAnotherAccount() {
-		long number = jdbc.queryForObject("select nextval('personal_address_number_seq')", Long.class);
-		String localPart = number + "-reserved";
+		String user = accountUser(null);
+		Long id = Long.valueOf(me(user).get("id").toString());
+		String localPart = id + "+reserved";
 		String domain = stalwart.jmap("[[\"x:Domain/query\",{\"filter\":{\"name\":\"mail.example.test\"}},\"0\"]]")
 			.at("/0/1/ids/0").asString();
 		stalwart.jmap("[[\"x:Account/set\",{\"create\":{\"u\":{\"@type\":\"User\",\"name\":\"%s\",\"domainId\":\"%s\"}}},\"0\"]]"
 			.formatted(localPart, domain));
-		String user = accountUser(null);
-		UUID id = UUID.fromString((String) me(user).get("id"));
-		jdbc.update("insert into personal_address_issuance_reservations (user_id, address_number, user_handle) "
-				+ "values (?, ?, 'reserved')", id, number);
+		jdbc.update("insert into personal_address_issuance_reservations (user_id, user_handle) values (?, 'reserved')", id);
 
 		assertThat(issue(user, "reserved", null).getStatusCode().value()).isEqualTo(409);
 		assertThat(issue(user, "reserved", null).getStatusCode().value()).isEqualTo(409);
@@ -222,7 +195,7 @@ class PersonalAddressTests {
 	@Test
 	void retriesAnAccountCreatedBeforeDatabaseFinalizationFailed() {
 		String user = accountUser(null);
-		UUID id = UUID.fromString((String) me(user).get("id"));
+		Long id = Long.valueOf(me(user).get("id").toString());
 		String function = "fail_address_finalization_" + UUID.randomUUID().toString().replace("-", "");
 		jdbc.execute("create function " + function + "() returns trigger language plpgsql as $$ begin "
 				+ "if new.user_id = '" + id + "' then raise exception 'injected finalization failure'; end if; "
@@ -235,12 +208,11 @@ class PersonalAddressTests {
 			jdbc.execute("drop trigger fail_address_finalization on personal_addresses");
 			jdbc.execute("drop function " + function + "()");
 		}
-		long reservedNumber = jdbc.queryForObject("select address_number from personal_address_issuance_reservations where user_id = ?",
-				Long.class, id);
+		String reservedLocalPart = id + "+recover";
 		String reservedMarker = jdbc.queryForObject("select 'joobjoob:personal-address-reservation:' || reservation_marker "
 				+ "from personal_address_issuance_reservations where user_id = ?", String.class, id);
-		assertThat(stalwart.account(reservedNumber + "-recover").path("description").asString())
-			.withFailMessage("Created account: %s", stalwart.account(reservedNumber + "-recover"))
+		assertThat(stalwart.account(reservedLocalPart).path("description").asString())
+			.withFailMessage("Created account: %s", stalwart.account(reservedLocalPart))
 			.isEqualTo(reservedMarker);
 		var retried = issue(user, "recover", null);
 
@@ -258,20 +230,18 @@ class PersonalAddressTests {
 	@Test
 	void aReservedAddressCanBeRetriedAfterStalwartWasUnavailableBeforeProvisioning() {
 		String user = accountUser(null);
-		UUID id = UUID.fromString((String) me(user).get("id"));
-		long number = jdbc.queryForObject("select nextval('personal_address_number_seq')", Long.class);
-		jdbc.update("insert into personal_address_issuance_reservations (user_id, address_number, user_handle) "
-				+ "values (?, ?, 'recover')", id, number);
+		Long id = Long.valueOf(me(user).get("id").toString());
+		jdbc.update("insert into personal_address_issuance_reservations (user_id, user_handle) values (?, 'recover')", id);
 
 		var issued = issue(user, "recover", null);
 
 		assertThat(issued.getStatusCode().value()).isEqualTo(201);
-		assertThat(issued.getBody()).containsEntry("address", number + "-recover@mail.example.test")
+		assertThat(issued.getBody()).containsEntry("address", id + "+recover@mail.example.test")
 			.containsEntry("handle", "recover");
 		assertThat(jdbc.queryForObject("select count(*) from personal_address_issuance_reservations where user_id = ?",
 				Integer.class, id)).isZero();
-		assertThat(stalwart.account(number + "-recover").path("emailAddress").asString())
-			.isEqualTo(number + "-recover@mail.example.test");
+		assertThat(stalwart.account(id + "+recover").path("emailAddress").asString())
+			.isEqualTo(id + "+recover@mail.example.test");
 	}
 
 	@Test
@@ -280,7 +250,7 @@ class PersonalAddressTests {
 		String localPart = ((String) issue(user, "henry", null).getBody().get("address")).split("@", 2)[0];
 
 		org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
-				"update personal_addresses set handle = ? where user_id = ?::uuid", "changed-handle", me(user).get("id")))
+		"update personal_addresses set handle = ? where user_id = ?", "changed-handle", me(user).get("id")))
 			.isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
 		assertThat(address(user).getBody()).containsEntry("handle", "henry");
 	}
@@ -316,8 +286,8 @@ class PersonalAddressTests {
 	private String accountUser(String profileName) {
 		String token = guest();
 		Object id = me(token).get("id");
-		jdbc.update("update users set linked_at = now() where id = ?::uuid", id);
-		jdbc.update("insert into user_identities (user_id, provider, subject, name) values (?::uuid, 'google', ?, ?)",
+		jdbc.update("update users set linked_at = now() where id = ?", id);
+		jdbc.update("insert into user_identities (user_id, provider, subject, name) values (?, 'google', ?, ?)",
 				id, "g-" + id, profileName);
 		return token;
 	}

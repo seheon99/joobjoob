@@ -5,7 +5,6 @@ package kr.seheon.joobjoob.db.tables.records;
 
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 import javax.annotation.processing.Generated;
 
@@ -47,15 +46,15 @@ public class SignInNoncesRecord extends UpdatableRecordImpl<SignInNoncesRecord> 
     /**
      * Setter for <code>sign_in_nonces.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>sign_in_nonces.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(1);
+    public Long getUserId() {
+        return (Long) get(1);
     }
 
     /**
@@ -95,7 +94,7 @@ public class SignInNoncesRecord extends UpdatableRecordImpl<SignInNoncesRecord> 
     /**
      * Create a detached, initialised SignInNoncesRecord
      */
-    public SignInNoncesRecord(byte[] nonceHash, UUID userId, OffsetDateTime expiresAt) {
+    public SignInNoncesRecord(byte[] nonceHash, Long userId, OffsetDateTime expiresAt) {
         super(SignInNonces.SIGN_IN_NONCES);
 
         setNonceHash(nonceHash);

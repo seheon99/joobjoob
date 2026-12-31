@@ -47,15 +47,15 @@ public class NewsletterRequestsRecord extends UpdatableRecordImpl<NewsletterRequ
     /**
      * Setter for <code>newsletter_requests.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>newsletter_requests.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(1);
+    public Long getUserId() {
+        return (Long) get(1);
     }
 
     /**
@@ -165,7 +165,7 @@ public class NewsletterRequestsRecord extends UpdatableRecordImpl<NewsletterRequ
     /**
      * Create a detached, initialised NewsletterRequestsRecord
      */
-    public NewsletterRequestsRecord(UUID id, UUID userId, String nameOrUrl, String status, String newsletterId, String reason, OffsetDateTime requestedAt, OffsetDateTime decidedAt) {
+    public NewsletterRequestsRecord(UUID id, Long userId, String nameOrUrl, String status, String newsletterId, String reason, OffsetDateTime requestedAt, OffsetDateTime decidedAt) {
         super(NewsletterRequests.NEWSLETTER_REQUESTS);
 
         setId(id);

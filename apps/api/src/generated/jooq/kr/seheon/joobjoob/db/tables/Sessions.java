@@ -79,7 +79,7 @@ public class Sessions extends TableImpl<SessionsRecord> {
     /**
      * The column <code>sessions.user_id</code>.
      */
-    public final TableField<SessionsRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<SessionsRecord, Long> USER_ID = createField(DSL.name("user_id"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
      * The column <code>sessions.token_hash</code>.

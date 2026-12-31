@@ -47,15 +47,15 @@ public class PersonalAddressesRecord extends UpdatableRecordImpl<PersonalAddress
     /**
      * Setter for <code>personal_addresses.user_id</code>.
      */
-    public void setUserId(UUID value) {
+    public void setUserId(Long value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>personal_addresses.user_id</code>.
      */
-    public UUID getUserId() {
-        return (UUID) get(1);
+    public Long getUserId() {
+        return (Long) get(1);
     }
 
     /**
@@ -128,34 +128,6 @@ public class PersonalAddressesRecord extends UpdatableRecordImpl<PersonalAddress
         return (OffsetDateTime) get(6);
     }
 
-    /**
-     * Setter for <code>personal_addresses.address_number</code>.
-     */
-    public void setAddressNumber(Long value) {
-        set(7, value);
-    }
-
-    /**
-     * Getter for <code>personal_addresses.address_number</code>.
-     */
-    public Long getAddressNumber() {
-        return (Long) get(7);
-    }
-
-    /**
-     * Setter for <code>personal_addresses.user_handle</code>.
-     */
-    public void setUserHandle(String value) {
-        set(8, value);
-    }
-
-    /**
-     * Getter for <code>personal_addresses.user_handle</code>.
-     */
-    public String getUserHandle() {
-        return (String) get(8);
-    }
-
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -179,7 +151,7 @@ public class PersonalAddressesRecord extends UpdatableRecordImpl<PersonalAddress
     /**
      * Create a detached, initialised PersonalAddressesRecord
      */
-    public PersonalAddressesRecord(UUID id, UUID userId, String handle, String displayName, String stalwartAccountId, String jmapEmailState, OffsetDateTime createdAt, Long addressNumber, String userHandle) {
+    public PersonalAddressesRecord(UUID id, Long userId, String handle, String displayName, String stalwartAccountId, String jmapEmailState, OffsetDateTime createdAt) {
         super(PersonalAddresses.PERSONAL_ADDRESSES);
 
         setId(id);
@@ -189,8 +161,6 @@ public class PersonalAddressesRecord extends UpdatableRecordImpl<PersonalAddress
         setStalwartAccountId(stalwartAccountId);
         setJmapEmailState(jmapEmailState);
         setCreatedAt(createdAt);
-        setAddressNumber(addressNumber);
-        setUserHandle(userHandle);
         resetTouchedOnNotNull();
     }
 }

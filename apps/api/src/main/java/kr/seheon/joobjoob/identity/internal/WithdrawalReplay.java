@@ -23,6 +23,9 @@ class WithdrawalReplay {
 	@EventListener(ApplicationReadyEvent.class)
 	void replay() {
 		ledger.users().forEach(withdrawals::erase);
+		// Older deployments wrote UUIDs. They cannot refer to numeric IDs after #217's reset;
+		// rewriting the ledger leaves only valid numeric entries and starts the new format cleanly.
+		ledger.prune();
 	}
 
 }
