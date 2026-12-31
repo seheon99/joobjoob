@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 /// The feed just unsubscribed from, which the notice offers to subscribe to again.
 struct RemovedFeed: Equatable {
@@ -29,6 +30,39 @@ struct UnsubscribeButton: View {
         .buttonStyle(RowButtonStyle())
         .disabled(request.isBusy || sync.outage != nil)
         .accessibilityLabel("\(title) 구독 해지")
+    }
+}
+
+/// An RSS subscription row whose leading swipe runs the same unsubscribe operation as the Catalog button.
+struct SubscriptionFeedRow: View {
+    let sync: SyncCoordinator
+    let id: UUID
+    let url: String
+    let title: String
+    let image: SourceImage
+    @Binding var removed: RemovedFeed?
+    @Binding var failure: String?
+
+    @State private var request = UserRequest()
+
+    var body: some View {
+        SourceRow(name: title, detail: urlHost(url), image: image)
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button("구독 해지", systemImage: "trash", action: unsubscribe)
+                    .tint(.red)
+                    .disabled(request.isBusy || sync.outage != nil)
+                    .accessibilityLabel("\(title) 구독 해지")
+            }
+    }
+
+    private func unsubscribe() {
+        request.run {
+            try await sync.unsubscribeFeed(id)
+            removed = RemovedFeed(url: url, title: title)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } report: {
+            failure = $0
+        }
     }
 }
 

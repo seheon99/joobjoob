@@ -42,6 +42,19 @@ struct RssSubscriptionActionTests {
 
         #expect(try harness.all(RssSubscription.self).isEmpty)
     }
+
+    @Test func aFailedUnsubscribeKeepsTheStoredFeed() async throws {
+        let harness = try Harness()
+        harness.server["GET /v1/rss-subscriptions"] = .ok(#"{"subscriptions":[\#(subscribed)]}"#)
+        await harness.launch()
+        harness.server["DELETE /v1/rss-subscriptions/\(feedID.uuidString)"] = problem(503, "잠시 후 다시 시도해 주세요.")
+
+        await #expect(throws: ActionFailure(message: "잠시 후 다시 시도해 주세요.", status: 503)) {
+            try await harness.coordinator.unsubscribeFeed(feedID)
+        }
+
+        #expect(try harness.all(RssSubscription.self).map(\.id) == [feedID])
+    }
 }
 
 @MainActor

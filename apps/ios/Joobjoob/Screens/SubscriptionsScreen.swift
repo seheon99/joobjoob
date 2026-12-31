@@ -100,14 +100,10 @@ struct SubscriptionsScreen: View {
                         .foregroundStyle(Color.inkMuted)
                 }
                 ForEach(feeds) { feed in
-                    SourceRow(
-                        name: feed.title, detail: urlHost(feed.url),
-                        image: SourceImage(url: catalogFeeds.imageURL(ofFeed: feed.url))
-                    ) {
-                        UnsubscribeButton(
-                            sync: sync, id: feed.id, url: feed.url, title: feed.title, removed: $removed,
-                            failure: $request.failure)
-                    }
+                    SubscriptionFeedRow(
+                        sync: sync, id: feed.id, url: feed.url, title: feed.title,
+                        image: SourceImage(url: catalogFeeds.imageURL(ofFeed: feed.url)), removed: $removed,
+                        failure: $request.failure)
                 }
             }
             if !newsletters.isEmpty || !requests.isEmpty {
@@ -153,13 +149,13 @@ struct SubscriptionsScreen: View {
         }
     }
 
-    private func row(_ newsletter: NewsletterSubscription) -> some View {
+    @ViewBuilder private func row(_ newsletter: NewsletterSubscription) -> some View {
         let detail = [
             newsletter.state.label,
             newsletter.latestLetterAt.map { String(localized: "최근 레터 \(shortDate($0))") },
             newsletter.lastError,
         ].compactMap(\.self).joined(separator: " · ")
-        return SourceRow(
+        let sourceRow = SourceRow(
             name: newsletter.name, detail: detail,
             image: SourceImage(url: catalogNewsletters.imageURL(ofNewsletter: newsletter.newsletterID))
         ) {
@@ -169,15 +165,21 @@ struct SubscriptionsScreen: View {
                 }
                 .buttonStyle(RowButtonStyle())
                 .disabled(sync.outage != nil || request.isBusy)
-            } else if newsletter.actions.contains(.unsubscribe), let link = unsubscribeLink(newsletter) {
-                Button("구독 해지") {
+            }
+        }
+        if newsletter.actions.contains(.unsubscribe), let link = unsubscribeLink(newsletter) {
+            sourceRow.swipeActions(edge: .leading, allowsFullSwipe: false) {
+                Button("구독 해지", systemImage: "trash") {
                     // The link opens the newsletter's own page; this only records that the user went there.
                     openURL(link)
                     request.run { try await sync.markUnsubscribed(newsletter.newsletterID) }
                 }
-                .buttonStyle(RowButtonStyle())
+                .tint(.red)
                 .disabled(sync.outage != nil || request.isBusy)
+                .accessibilityLabel("\(newsletter.name) 구독 해지")
             }
+        } else {
+            sourceRow
         }
     }
 
