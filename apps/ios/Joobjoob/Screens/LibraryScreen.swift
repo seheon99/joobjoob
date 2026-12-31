@@ -13,7 +13,7 @@ struct LibraryScreen: View {
     @Query(sort: \Article.decidedAt, order: .reverse) private var articles: [Article]
     @State private var shelf = Shelf.picked
     @Environment(\.openURL) private var openURL
-    @State private var undoMessage = false
+    @State private var undoMessage = LibraryUndoMessage()
     @State private var lastHapticCount = 0
     @State private var failureToast: Int?
 
@@ -46,16 +46,12 @@ struct LibraryScreen: View {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
             .onChange(of: user.library.successfulDiscards) { _, _ in
-                undoMessage = true
-                Task {
-                    try? await Task.sleep(for: .seconds(4))
-                    undoMessage = false
-                }
+                undoMessage.show()
             }
             .overlay(alignment: .bottom) {
                 if failureToast != nil {
                     Toast(message: String(localized: "저장하지 못해 되돌렸어요."))
-                        .padding(.bottom, undoMessage && user.library.canUndo ? 64 : 0)
+                        .padding(.bottom, undoMessage.isVisible && user.library.canUndo ? 64 : 0)
                 }
             }
             .onChange(of: user.library.saveFailures) { _, count in
@@ -67,12 +63,12 @@ struct LibraryScreen: View {
                 failureToast = nil
             }
             .overlay(alignment: .bottom) {
-                if undoMessage && user.library.canUndo {
+                if undoMessage.isVisible && user.library.canUndo {
                     HStack {
                         Text("버렸어요.")
                         Spacer()
                         Button("되돌리기") {
-                            if user.library.undo() { undoMessage = false }
+                            if user.library.undo() { undoMessage.dismiss() }
                         }
                         .accessibilityLabel("되돌리기")
                     }
@@ -119,7 +115,7 @@ struct LibraryScreen: View {
             image: SourceImage(url: article.sourceImageURL))
         if article.letterHTML != nil || article.letterText != nil {
             NavigationLink(value: article.persistentModelID) { content }
-                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     if shelf == .picked {
                         Button("버리기", systemImage: "trash") { discard(article) }
                             .tint(.red)
@@ -132,7 +128,7 @@ struct LibraryScreen: View {
             } label: {
                 content
             }
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 if shelf == .picked {
                     Button("버리기", systemImage: "trash") { discard(article) }
                         .tint(.red)

@@ -47,7 +47,7 @@ struct SubscriptionFeedRow: View {
 
     var body: some View {
         SourceRow(name: title, detail: urlHost(url), image: image)
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button("구독 해지", systemImage: "trash", action: unsubscribe)
                     .tint(.red)
                     .disabled(request.isBusy || sync.outage != nil)

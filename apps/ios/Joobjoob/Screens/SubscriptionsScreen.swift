@@ -168,7 +168,7 @@ struct SubscriptionsScreen: View {
             }
         }
         if newsletter.actions.contains(.unsubscribe), let link = unsubscribeLink(newsletter) {
-            sourceRow.swipeActions(edge: .leading, allowsFullSwipe: false) {
+            sourceRow.swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button("구독 해지", systemImage: "trash") {
                     // The link opens the newsletter's own page; this only records that the user went there.
                     openURL(link)
