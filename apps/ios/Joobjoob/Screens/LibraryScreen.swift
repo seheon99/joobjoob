@@ -13,7 +13,7 @@ struct LibraryScreen: View {
     @Query(sort: \Article.decidedAt, order: .reverse) private var articles: [Article]
     @State private var shelf = Shelf.picked
     @Environment(\.openURL) private var openURL
-    @State private var undoMessage = false
+    @State private var undoMessage = LibraryUndoMessage()
     @State private var lastHapticCount = 0
     @State private var failureToast: Int?
 
@@ -45,17 +45,12 @@ struct LibraryScreen: View {
                 lastHapticCount = count
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
-            .onChange(of: user.library.successfulDiscards) { _, _ in
-                undoMessage = true
-                Task {
-                    try? await Task.sleep(for: .seconds(4))
-                    undoMessage = false
-                }
-            }
+            .onChange(of: user.library.successfulDiscards) { _, _ in undoMessage.show() }
+            .onDisappear { undoMessage.dismiss() }
             .overlay(alignment: .bottom) {
                 if failureToast != nil {
                     Toast(message: String(localized: "저장하지 못해 되돌렸어요."))
-                        .padding(.bottom, undoMessage && user.library.canUndo ? 64 : 0)
+                        .padding(.bottom, undoMessage.isVisible && user.library.canUndo ? 64 : 0)
                 }
             }
             .onChange(of: user.library.saveFailures) { _, count in
@@ -67,12 +62,12 @@ struct LibraryScreen: View {
                 failureToast = nil
             }
             .overlay(alignment: .bottom) {
-                if undoMessage && user.library.canUndo {
+                if undoMessage.isVisible && user.library.canUndo {
                     HStack {
                         Text("버렸어요.")
                         Spacer()
                         Button("실행 취소") {
-                            if user.library.undo() { undoMessage = false }
+                            if user.library.undo() { undoMessage.dismiss() }
                         }
                         .accessibilityLabel("버린 글 실행 취소")
                     }
