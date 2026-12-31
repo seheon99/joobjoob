@@ -128,12 +128,19 @@ test("me names the provider and profile name an Account User signed in with", as
   const me = await getMe(memoryStorage({ [TOKEN_KEY]: "account" }));
 
   assert.equal(fetchMock.mock.calls[0][0], "/v1/me");
-  assert.deepEqual(me, { id: "u1", linked: true, provider: "google", name: "Seheon" });
+  assert.deepEqual(me, {
+    id: "u1",
+    linked: true,
+    provider: "google",
+    name: "Seheon",
+  });
 });
 
 test("me preserves a 64-bit ID above JavaScript's safe integer range", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response('{"id":9223372036854775000,"linked":false,"provider":null,"name":null}'),
+    new Response(
+      '{"id":9223372036854775000,"linked":false,"provider":null,"name":null}',
+    ),
   );
 
   const me = await getMe(memoryStorage({ [TOKEN_KEY]: "guest" }));

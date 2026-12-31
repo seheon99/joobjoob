@@ -13,7 +13,7 @@ const storage = {
 };
 
 const issued = {
-    handle: "alice",
+  handle: "alice",
   address: "12+alice@users.joobjoob.seheon.kr",
   displayName: "Alice",
 };
@@ -52,9 +52,12 @@ test("issuing sends the chosen handle and returns the server-assigned address", 
 });
 
 test("address name suggestion uses the chosen handle", async () => {
-  const fetchMock = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(Response.json({ displayName: "Alice", address: "12+alice@users.joobjoob.seheon.kr" }));
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      displayName: "Alice",
+      address: "12+alice@users.joobjoob.seheon.kr",
+    }),
+  );
 
   assert.deepEqual(await getAddressSuggestion("alice", storage), {
     displayName: "Alice",

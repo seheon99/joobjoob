@@ -45,8 +45,9 @@ struct LibraryScreen: View {
                 lastHapticCount = count
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
-            .onChange(of: user.library.successfulDiscards) { _, _ in undoMessage.show() }
-            .onDisappear { undoMessage.dismiss() }
+            .onChange(of: user.library.successfulDiscards) { _, _ in
+                undoMessage.show()
+            }
             .overlay(alignment: .bottom) {
                 if failureToast != nil {
                     Toast(message: String(localized: "저장하지 못해 되돌렸어요."))
@@ -66,10 +67,10 @@ struct LibraryScreen: View {
                     HStack {
                         Text("버렸어요.")
                         Spacer()
-                        Button("실행 취소") {
+                        Button("되돌리기") {
                             if user.library.undo() { undoMessage.dismiss() }
                         }
-                        .accessibilityLabel("버린 글 실행 취소")
+                        .accessibilityLabel("되돌리기")
                     }
                     .padding(Spacing.gutter)
                     .background(Color.ink, in: Capsule())
