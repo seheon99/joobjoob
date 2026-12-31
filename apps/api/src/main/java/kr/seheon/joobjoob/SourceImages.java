@@ -19,8 +19,15 @@ public class SourceImages implements WebMvcConfigurer {
 
 	private static final String DIRECTORY = "source-images/";
 
+	private static final URI GEEKNEWS_REDIRECT = URI.create("https://feeds.feedburner.com/geeknews-feed");
+
+	private static final URI GEEKNEWS_FEED = URI.create("https://news.hada.io/rss/news");
+
 	/** Where this API serves the image of the source at {@code address}, or null when none is stored. */
 	public static String of(URI address) {
+		if (address.equals(GEEKNEWS_REDIRECT)) {
+			address = GEEKNEWS_FEED;
+		}
 		String file = address.getHost() + ".png";
 		return new ClassPathResource(DIRECTORY + file).exists() ? PATH + file : null;
 	}

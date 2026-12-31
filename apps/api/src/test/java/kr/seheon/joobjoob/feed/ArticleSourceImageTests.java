@@ -26,6 +26,8 @@ class ArticleSourceImageTests {
 
 	private static final String RSS_WITH_IMAGE = "https://news.hada.io/rss/news";
 
+	private static final String RSS_WITH_FEEDBURNER_ADDRESS = "https://feeds.feedburner.com/geeknews-feed";
+
 	private static final String RSS_WITHOUT_IMAGE = "https://no-image.test/rss";
 
 	private static final String NEWSLETTER = "geeknews-weekly";
@@ -47,6 +49,28 @@ class ArticleSourceImageTests {
 		receive(guest, article);
 
 		assertThat(feedArticle(guest, article)).containsEntry("source", Map.of("kind", "rss", "title", "Feed", "feedId", feed.toString(), "imageUrl", HADA_IMAGE));
+	}
+
+	@Test
+	void anRssArticleFromTheGeekNewsFeedburnerAddressHasTheGeekNewsImage() {
+		Guest guest = guest();
+		UUID feed = feed(RSS_WITH_FEEDBURNER_ADDRESS);
+		subscribe(guest, feed, false);
+		UUID article = rssArticle(feed, "GeekNews article");
+		receive(guest, article);
+
+		assertThat(feedArticle(guest, article)).containsEntry("source", Map.of("kind", "rss", "title", "Feed", "feedId", feed.toString(), "imageUrl", HADA_IMAGE));
+	}
+
+	@Test
+	void aGeekNewsArticleFromTheFeedburnerAddressKeepsItsImageInTheLibrary() {
+		Guest guest = guest();
+		UUID feed = feed(RSS_WITH_FEEDBURNER_ADDRESS);
+		subscribe(guest, feed, true);
+		UUID article = rssArticle(feed, "GeekNews article");
+		pick(guest, receive(guest, article));
+
+		assertThat(libraryArticle(guest, article)).containsEntry("source", Map.of("kind", "rss", "title", "Feed", "feedId", feed.toString(), "imageUrl", HADA_IMAGE));
 	}
 
 	@Test
