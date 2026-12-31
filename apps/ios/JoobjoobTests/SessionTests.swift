@@ -54,7 +54,7 @@ struct SessionTests {
         await app.session.start()
 
         #expect(app.user?.userID == accountID)
-        #expect(app.server.requests.isEmpty)
+        #expect(app.server.requests == ["GET /v1/me"])
     }
 
     @Test func a401ReturnsToSignInAndDeletesTheStore() async {
@@ -71,7 +71,7 @@ struct SessionTests {
 
     @Test func anEndedPreResetSessionStartsAgainAsANewGuest() async {
         let app = SessionHarness(signedIn: Credential(token: "old-token", userID: accountID))
-        app.server["GET /v1/me"] = .status(401)
+        app.server.replies["GET /v1/me"] = [.status(401), me(guestID)]
 
         await app.session.start()
         await app.settle()
@@ -97,7 +97,7 @@ struct SessionTests {
         #expect(app.server.count("POST /v1/guest-tokens") == 1)
         #expect(app.server.authorization["POST /v1/sessions/\(provider.rawValue)"] == "Bearer guest-token")
         #expect(app.server.bodies["POST /v1/sessions/\(provider.rawValue)"]?.first?.contains("id-token") == true)
-        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID))
+        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID, serverUserID: 2))
         #expect(app.user?.userID == accountID)
     }
 
@@ -186,7 +186,7 @@ struct SessionTests {
         await app.session.foreground()
 
         #expect(app.user?.userID == accountID)
-        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID))
+        #expect(app.credentials.credential == Credential(token: "account-token", userID: accountID, serverUserID: 2))
     }
 
     @Test func theMailedCodeSignsIn() async throws {

@@ -67,9 +67,9 @@ struct SyncDatasetTests {
             """)
         app.server["GET /v1/rss-catalog"] = .ok(#"{"feeds":[{"url":"https://f.test/rss","title":"Feed","imageUrl":"/v1/source-images/f.test.png"}]}"#)
         app.server["GET /v1/me"] = .ok("""
-            {"id":"\(articleID(6).uuidString)","linked":true,"provider":"google","name":"Seo"}
+            {"id":6,"linked":true,"provider":"google","name":"Seo"}
             """)
-        app.server["GET /v1/address"] = .ok(#"{"address":"abc.xy@j.test","handle":"abc.xy"}"#)
+        app.server["GET /v1/address"] = .ok(#"{"address":"6+abc.xy@j.test","handle":"abc.xy"}"#)
         app.server["GET /v1/identities"] = .ok("""
             {"identities":[{"id":"\(articleID(5).uuidString)","provider":"google","name":"Seo"}]}
             """)
