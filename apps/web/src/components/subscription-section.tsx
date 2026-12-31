@@ -164,7 +164,7 @@ export function SubscriptionSection() {
                     </>
                   }
                   trailing={
-                    item.actions.includes("RETRY") ? (
+                    item.actions.includes("RETRY") && (
                       <button
                         type="button"
                         className={smallButton}
@@ -173,19 +173,6 @@ export function SubscriptionSection() {
                       >
                         다시 시도
                       </button>
-                    ) : (
-                      item.actions.includes("UNSUBSCRIBE") &&
-                      item.unsubscribeUrl && (
-                        <a
-                          className={smallButton}
-                          href={item.unsubscribeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => unsubscribed(item)}
-                        >
-                          구독 해지
-                        </a>
-                      )
                     )
                   }
                 />
