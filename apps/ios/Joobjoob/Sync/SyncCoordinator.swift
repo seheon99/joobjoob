@@ -53,6 +53,7 @@ final class SyncCoordinator {
     @ObservationIgnored private var notBefore = Date.distantPast
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var refreshes: [SyncDataset: Task<Void, Never>] = [:]
 
     init(
         baseURL: URL, token: String, store: ModelContainer, transport: any ClientTransport = URLSessionTransport(),
@@ -115,6 +116,36 @@ final class SyncCoordinator {
         sync(dataset)
     }
 
+    /// Reloads a snapshot from the server after its screen is opened again.
+    func refresh(_ dataset: SyncDataset) async {
+        guard !isStopped, let load = loads[dataset] else { return }
+        if let flight = flights[dataset] { await flight.value }
+        if let refresh = refreshes[dataset] {
+            await refresh.value
+            return
+        }
+        let refresh = Task { @MainActor in
+            edits[dataset] = nil
+            defer {
+                edits[dataset] = nil
+                refreshes[dataset] = nil
+            }
+            do {
+                let apply = try await load()
+                try save { context in
+                    try apply(context)
+                    for edit in edits[dataset] ?? [] { try edit(context) }
+                }
+                synced.insert(dataset)
+                failures[dataset] = nil
+            } catch {
+                failures[dataset] = classify(cause(of: error))
+            }
+        }
+        refreshes[dataset] = refresh
+        await refresh.value
+    }
+
     /// Adds a dataset this doesn't store itself. `load` uses `client`; what it returns runs once it has succeeded.
     func register(_ dataset: SyncDataset, load: @escaping () async throws -> ApplySnapshot) {
         loads[dataset] = load
@@ -125,7 +156,9 @@ final class SyncCoordinator {
     /// time, over a sync that was under way, so it makes its models itself. Does nothing once stopped.
     func update(_ dataset: SyncDataset, _ edit: @escaping ApplySnapshot) throws {
         guard !isStopped else { return }
-        if flights[dataset] != nil { edits[dataset, default: []].append(edit) }
+        if flights[dataset] != nil || refreshes[dataset] != nil {
+            edits[dataset, default: []].append(edit)
+        }
         try save(edit)
     }
 

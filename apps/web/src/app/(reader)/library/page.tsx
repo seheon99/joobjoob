@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LibrarySection } from "@/components/library-section";
 import { PageHeader } from "@/components/page-header";
 import { useLibrary } from "@/hooks/use-library";
+import { useLibraryDecision } from "@/lib/decision/use-library-decision";
 import { groupByDay } from "@/lib/group-by-day";
 
 const TABS = [
@@ -12,7 +13,20 @@ const TABS = [
 
 export default function Library() {
   const { picked, read, discarded, isLoading } = useLibrary();
+  const { libraryDiscard, toast, dismissToast, discard, undo, expire } =
+    useLibraryDecision();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("picked");
+  useEffect(() => {
+    if (!libraryDiscard) return;
+    const delay = Math.max(0, libraryDiscard.expiresAt - Date.now());
+    const timer = setTimeout(() => expire(libraryDiscard.id), delay);
+    return () => clearTimeout(timer);
+  }, [libraryDiscard, expire]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => dismissToast(toast.id), 3000);
+    return () => clearTimeout(timer);
+  }, [toast, dismissToast]);
   // Read articles were picked first, so 챙긴 글 lists them too, newest decision on top.
   const lists = {
     picked: [...picked, ...read].sort((a, b) =>
@@ -63,9 +77,30 @@ export default function Library() {
             key={day.key}
             label={day.label}
             articles={day.articles}
+            onDiscard={tab === "picked" ? discard : undefined}
           />
         ))}
       </div>
+      {toast && (
+        <p
+          role="alert"
+          className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-canvas shadow-lg"
+        >
+          {toast.message}
+        </p>
+      )}
+      {libraryDiscard && tab === "picked" && (
+        <div className="absolute inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-sm items-center justify-between gap-4 rounded-full bg-ink px-4 py-2 text-sm text-canvas shadow-lg">
+          <span>버렸어요.</span>
+          <button
+            type="button"
+            onClick={undo}
+            className="min-h-10 px-2 font-bold text-canvas underline underline-offset-4"
+          >
+            되돌리기
+          </button>
+        </div>
+      )}
     </>
   );
 }

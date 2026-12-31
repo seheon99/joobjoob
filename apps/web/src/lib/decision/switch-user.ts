@@ -14,5 +14,8 @@ export function switchUser() {
     undone: {},
     history: [],
     toast: null,
+    hiddenLibrary: {},
+    restoredLibrary: {},
+    libraryDiscard: null,
   }));
 }
