@@ -46,22 +46,43 @@ function setup() {
   return { row, onDiscard, down, move, up };
 }
 
-test("a short right swipe reveals a labeled action without discarding", () => {
+test("a short left swipe reveals a labeled action without discarding", () => {
   const { down, move, up, onDiscard } = setup();
-  down(120);
-  move(180);
-  up(180);
+  down(180);
+  move(120);
+  up(120);
 
   assert.equal(onDiscard.mock.calls.length, 0);
   assert.ok(screen.getByRole("button", { name: "버리기: First article" }));
   assert.ok(screen.getByRole("button", { name: "더 보기: First article" }));
 });
 
-test("a full right swipe discards and a More menu offers the same action", () => {
+test("a regular row tap is allowed, but a swipe suppresses its follow-up click", () => {
   const { down, move, up, onDiscard } = setup();
-  down(120);
-  move(240);
-  up(240);
+  const original = screen.getByRole("link", { name: /First article/ });
+
+  const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
+  original.dispatchEvent(tap);
+  assert.equal(tap.defaultPrevented, false);
+
+  down(190);
+  move(120);
+  up(120);
+  const swipeClick = new MouseEvent("click", {
+    bubbles: true,
+    cancelable: true,
+  });
+  original.dispatchEvent(swipeClick);
+
+  assert.equal(swipeClick.defaultPrevented, true);
+  assert.equal(onDiscard.mock.calls.length, 0);
+});
+
+test("a full left swipe discards and a More menu offers the same action", () => {
+  const { down, move, up, onDiscard } = setup();
+  down(240);
+  move(120);
+  up(120);
   assert.equal(onDiscard.mock.calls.length, 1);
 
   fireEvent.click(
@@ -69,6 +90,18 @@ test("a full right swipe discards and a More menu offers the same action", () =>
   );
   fireEvent.click(screen.getByRole("button", { name: "버리기" }));
   assert.equal(onDiscard.mock.calls.length, 2);
+});
+
+test("the More discard action is outside the clipped swipe row", () => {
+  const { onDiscard } = setup();
+  fireEvent.click(
+    screen.getByRole("button", { name: "더 보기: First article" }),
+  );
+
+  const discard = screen.getByRole("button", { name: "버리기" });
+  assert.ok(discard.closest(".overflow-hidden") === null);
+  fireEvent.click(discard);
+  assert.equal(onDiscard.mock.calls.length, 1);
 });
 
 test("vertical movement and both browser edge gestures cannot discard", () => {
