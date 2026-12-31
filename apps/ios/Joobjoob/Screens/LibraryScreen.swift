@@ -114,7 +114,7 @@ struct LibraryScreen: View {
             image: SourceImage(url: article.sourceImageURL))
         if article.letterHTML != nil || article.letterText != nil {
             NavigationLink(value: article.persistentModelID) { content }
-                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     if shelf == .picked {
                         Button("버리기", systemImage: "trash") { discard(article) }
                             .tint(.red)
@@ -127,7 +127,7 @@ struct LibraryScreen: View {
             } label: {
                 content
             }
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 if shelf == .picked {
                     Button("버리기", systemImage: "trash") { discard(article) }
                         .tint(.red)

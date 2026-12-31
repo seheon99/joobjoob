@@ -39,7 +39,7 @@ export function LibraryArticleRow({
   function move(event: PointerEvent<HTMLLIElement>) {
     const start = drag.current;
     if (!start) return;
-    const x = event.clientX - start.x;
+    const x = start.x - event.clientX;
     const y = event.clientY - start.y;
     if (!start.horizontal && (Math.abs(x) > 10 || Math.abs(y) > 10)) {
       if (!isHorizontalSwipe(x, y)) {
@@ -49,14 +49,14 @@ export function LibraryArticleRow({
       start.horizontal = true;
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
-    if (start.horizontal) setOffset(Math.max(0, Math.min(x, FULL_SWIPE)));
+    if (start.horizontal) setOffset(Math.min(0, Math.max(x, -FULL_SWIPE)));
   }
 
   function end(event: PointerEvent<HTMLLIElement>, cancelled = false) {
     const start = drag.current;
     drag.current = null;
     if (!start?.horizontal) return;
-    const distance = event.clientX - start.x;
+    const distance = start.x - event.clientX;
     suppressClick.current = true;
     setTimeout(() => {
       suppressClick.current = false;
@@ -65,7 +65,7 @@ export function LibraryArticleRow({
       setOffset(0);
       onDiscard(article);
     } else {
-      setOffset(!cancelled && distance >= REVEAL ? REVEALED_OFFSET : 0);
+      setOffset(!cancelled && distance >= REVEAL ? -REVEALED_OFFSET : 0);
     }
   }
 
@@ -86,7 +86,7 @@ export function LibraryArticleRow({
             setOffset(0);
             onDiscard(article);
           }}
-          className="absolute inset-y-0 left-0 flex w-16 items-center justify-center bg-swipe-discard text-on-decision"
+          className="absolute inset-y-0 right-0 flex w-16 items-center justify-center bg-swipe-discard text-on-decision"
         >
           <TrashIcon className="size-5" aria-hidden="true" />
         </button>
